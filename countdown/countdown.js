@@ -111,7 +111,8 @@ Views.countdown = (() => {
       <div class="brief-row">${icons.pin}<div><span class="label">Location</span><div>${esc(ev.location || 'Not set')}</div></div></div>
       <div class="brief-desc"><span class="label">Description</span><p>${esc(ev.description || 'No briefing notes.')}</p></div>
       <div class="brief-row">${icons.supplies}<div><span class="label">Supplies</span><div>${ev.supplies.total ? `${ev.supplies.done} of ${ev.supplies.total} complete` : 'No manifest yet'}</div></div></div>
-      <div class="brief-rsvp"><span class="label">Are you coming?</span>${UI.rsvpControl(ev)}${rsvpRoster(ev)}</div>`;
+      <div class="brief-rsvp"><span class="label">Are you coming?</span>${UI.rsvpControl(ev)}${rsvpRoster(ev)}</div>
+      <div class="brief-fleet">${Fleet.panel(ev)}</div>`;
     paintAlerts();
     milestones();
   }

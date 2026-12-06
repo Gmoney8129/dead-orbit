@@ -221,6 +221,7 @@ window.App = (() => {
           const res = await call('rsvp.set', box.dataset.ev, next);
           if (ev) ev.rsvp = res;
           UI.$$(`.rsvp[data-ev="${box.dataset.ev}"]`).forEach((el) => el.outerHTML = UI.rsvpControl(ev, { compact: el.classList.contains('compact') }));
+          if (window.Fleet) Fleet.repaint(box.dataset.ev);
           if (next) FX.spark(e.clientX, e.clientY, 8, 34);
         } catch {}
         return;

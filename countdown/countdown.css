@@ -131,3 +131,51 @@ body.launching #view, body.launching .topbar, body.launching .rail, body.launchi
 .lm-center, .lm-exit { z-index: 2; }
 .brief-rsvp .rsvp { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 6px; }
 .brief-rsvp .rsvp-btn .n { display: none; }
+
+/* Mission fleet: your ship, cargo, and who brings what. */
+.brief-fleet { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(var(--accent-rgb), 0.15); }
+.fleet > .label { display: block; margin-bottom: 8px; }
+.fl-me { display: flex; flex-direction: column; gap: 10px; }
+.fl-pick { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 8px 12px; text-align: left; border-radius: 10px; color: var(--muted); background: rgba(var(--accent-rgb), 0.05); border: 1px dashed rgba(var(--accent-rgb), 0.4); cursor: pointer; font: inherit; font-size: 13px; transition: border-color 0.2s, background 0.2s; }
+.fl-pick:hover { background: rgba(var(--accent-rgb), 0.1); border-color: var(--accent); }
+.fl-pick.set { color: var(--text); border-style: solid; }
+.fl-pick-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fl-pick-text b { color: var(--accent); font-weight: 600; }
+.fl-pick-text small, .fl-ship small { color: var(--muted); font-size: 11px; }
+.fl-chev { color: var(--accent); font-size: 12px; }
+.fl-ico { width: 18px; height: 18px; flex: none; color: var(--accent); }
+.fl-cargo { font-size: 13px; }
+.fl-note-in { width: 100%; }
+.fl-note { color: var(--muted); font-size: 12px; line-height: 1.45; }
+.fl-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 16px 0 8px; }
+.fl-sum { color: var(--muted); font-size: 11px; text-align: right; }
+.fl-list { display: flex; flex-direction: column; gap: 6px; }
+.fl-row { display: flex; align-items: center; gap: 10px; padding: 7px 9px; border-radius: 10px; background: rgba(var(--accent-rgb), 0.04); border: 1px solid rgba(var(--accent-rgb), 0.1); }
+.fl-row .rr-chip { flex: none; --cc: var(--cyan); }
+.fl-row.fl-maybe .rr-chip { --cc: #ffd23f; }
+.fl-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 12.5px; }
+.fl-name { color: var(--muted); font-size: 11px; }
+.fl-name em { color: #ffd23f; font-style: normal; margin-left: 4px; }
+.fl-ship { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl-ship b { color: var(--accent); font-weight: 600; }
+.fl-ship i { color: var(--muted); }
+.fl-ship small { margin-left: 6px; }
+.fl-cargo-tag { flex: none; max-width: 45%; display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; font-size: 11px; color: var(--solar); background: rgba(255, 138, 0, 0.1); border: 1px solid rgba(255, 138, 0, 0.35); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl-cargo-tag .fl-ico { width: 14px; height: 14px; color: var(--solar); }
+
+/* Ship picker */
+.fl-modal { width: min(560px, 94vw); max-height: 86vh; display: flex; flex-direction: column; overflow: hidden; background: linear-gradient(160deg, var(--panel), rgba(5, 6, 10, 0.97)), rgba(5, 6, 10, 0.97); }
+.fl-modal .actions { flex: none; }
+.fl-modal .panel-title .btn-ghost { padding: 2px 8px; }
+.fl-search { width: 100%; margin-bottom: 10px; }
+.fl-results { flex: 1 1 auto; min-height: 0; max-height: 56vh; overscroll-behavior: contain; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin: 0 -4px 12px; padding: 0 4px; }
+.fl-group { font-family: 'Orbitron'; font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); margin: 10px 2px 4px; }
+.fl-group:first-child { margin-top: 0; }
+.fl-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 10px; border-radius: 8px; text-align: left; background: transparent; border: 1px solid transparent; color: var(--text); cursor: pointer; font: inherit; }
+.fl-opt:hover, .fl-opt:focus-visible { background: rgba(var(--accent-rgb), 0.08); border-color: rgba(var(--accent-rgb), 0.3); outline: none; }
+.fl-opt.on { background: rgba(var(--accent-rgb), 0.14); border-color: var(--accent); }
+.fl-opt-name { display: flex; flex-direction: column; min-width: 0; }
+.fl-opt-name small { color: var(--muted); font-size: 10.5px; }
+.fl-opt-name b { font-weight: 600; font-size: 13.5px; }
+.fl-opt-meta { color: var(--muted); font-size: 11px; text-align: right; flex: none; max-width: 50%; }
+.fl-custom b { color: var(--accent); }

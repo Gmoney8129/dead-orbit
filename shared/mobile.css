@@ -121,3 +121,12 @@
 @media (hover: none) {
   .crew-card { transform: none !important; }
 }
+
+@media (max-width: 760px) {
+  .fl-modal { width: calc(100vw - 20px); height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 40px); max-height: none; }
+  .fl-results { max-height: none; }
+  .fl-opt { padding: 10px; }
+  .fl-row { flex-wrap: wrap; row-gap: 6px; }
+  .fl-who { flex: 1 1 calc(100% - 46px); }
+  .fl-cargo-tag { max-width: calc(100% - 36px); margin-left: 36px; }
+}
