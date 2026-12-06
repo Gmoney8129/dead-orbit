@@ -1,0 +1,215 @@
+/* Mission Control Panel */
+.dash { position: relative; display: grid; grid-template-columns: minmax(300px, 360px) 1fr minmax(250px, 290px); gap: 34px; height: 100%; }
+.dash > .panel { display: flex; flex-direction: column; min-height: 0; z-index: 1; }
+.constellation { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+.constellation .cl polyline { fill: none; stroke: rgba(var(--accent-rgb), 0.3); stroke-width: 1; stroke-dasharray: 3 5; }
+.constellation .cs circle { fill: #fff; filter: drop-shadow(0 0 4px var(--accent)); }
+@keyframes dash-flow { to { stroke-dashoffset: -400; } }
+
+/* Upcoming missions */
+.ev-list { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 2px 4px 6px 2px; margin-right: -6px; }
+.card {
+  position: relative; display: flex; gap: 14px; align-items: center; padding: 14px; border-radius: 12px; cursor: pointer; overflow: hidden;
+  background: linear-gradient(120deg, rgba(10, 30, 74, 0.55), rgba(5, 6, 10, 0.55));
+  border: 1px solid rgba(var(--accent-rgb), 0.18);
+  animation: holo-in 0.6s var(--ease-orbit) backwards; animation-delay: calc(var(--k) * 0.07s + 0.2s);
+  transition: transform 0.3s var(--ease-orbit), border-color 0.3s, box-shadow 0.3s;
+}
+.card::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 4px); pointer-events: none; }
+.card:hover { transform: translateY(-3px) scale(1.01); border-color: rgba(var(--accent-rgb), 0.55); box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4), 0 0 18px rgba(var(--accent-rgb), 0.2); }
+.card.warning { border-color: rgba(255, 138, 0, 0.35); }
+.card.critical { border-color: rgba(255, 0, 51, 0.5); animation: holo-in 0.6s var(--ease-orbit) backwards, crit 1.6s ease-in-out infinite; }
+.card.launched { opacity: 0.6; }
+@keyframes crit { 50% { box-shadow: 0 0 18px rgba(255, 0, 51, 0.35); } }
+.card-body { flex: 1; min-width: 0; }
+.card-name { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-when { color: var(--muted); font-size: 12.5px; margin: 3px 0 6px; }
+.card-meta { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.card-meta span { display: inline-flex; align-items: center; gap: 4px; }
+.card-meta svg { width: 13px; height: 13px; }
+.card-meta .t { color: var(--accent); font-family: 'Orbitron'; font-size: 11px; letter-spacing: 0.06em; }
+.card.warning .card-meta .t { color: var(--solar); }
+.card.critical .card-meta .t { color: #ff4d6d; }
+.card-stamp { position: absolute; right: -24px; top: 12px; transform: rotate(90deg); transform-origin: center; font-size: 8px; letter-spacing: 0.3em; color: rgba(var(--accent-rgb), 0.35); }
+.ev-sep { font-size: 10px; letter-spacing: 0.24em; color: var(--muted); text-transform: uppercase; margin: 8px 0 -2px 4px; }
+
+.mini-ring { position: relative; width: 52px; height: 52px; flex: none; display: grid; place-items: center; }
+.mini-ring svg { position: absolute; inset: 0; animation: spin 24s linear infinite; }
+.mini-ring .track { fill: none; stroke: rgba(242, 242, 242, 0.08); stroke-width: 3; }
+.mini-ring .arc { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; filter: drop-shadow(0 0 3px var(--accent)); }
+.mini-ring.warning .arc { stroke: var(--solar); filter: drop-shadow(0 0 3px var(--solar)); }
+.mini-ring.critical .arc { stroke: var(--thruster); }
+.mini-ring .n { font-size: 15px; font-weight: 700; line-height: 1; margin-top: -6px; }
+.mini-ring .u { position: absolute; bottom: 11px; font-size: 7.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+
+/* Calendar */
+.dash-cal { overflow: visible; }
+.cal-month { font-size: 13px; min-width: 170px; text-align: center; color: var(--text); letter-spacing: 0.16em; }
+.cal-dows { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-family: 'Orbitron'; font-size: 10px; letter-spacing: 0.2em; color: var(--muted); padding-bottom: 8px; text-transform: uppercase; }
+.cal-grid {
+  position: relative; flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(6, 1fr); min-height: 0;
+  border-top: 1px solid rgba(var(--accent-rgb), 0.35); border-left: 1px solid rgba(var(--accent-rgb), 0.35);
+  background-image: radial-gradient(1px 1px at 12% 22%, #fff, transparent), radial-gradient(1px 1px at 63% 71%, #fff, transparent), radial-gradient(1.5px 1.5px at 81% 14%, #9ff, transparent),
+    radial-gradient(1px 1px at 37% 88%, #fff, transparent), radial-gradient(1px 1px at 48% 41%, #cff, transparent), radial-gradient(1px 1px at 91% 58%, #fff, transparent);
+  background-size: 210px 170px;
+}
+@keyframes twinkle-bg { 50% { background-position: 2px 1px; filter: brightness(1.3); } }
+.cal-grid .day {
+  position: relative; display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; padding: 7px 9px;
+  border-right: 1px solid rgba(var(--accent-rgb), 0.35); border-bottom: 1px solid rgba(var(--accent-rgb), 0.35);
+  background: rgba(0, 229, 255, 0.01); color: var(--text); transition: background 0.25s, box-shadow 0.25s;
+}
+body.theme-eclipse .cal-grid .day { background: rgba(255, 138, 0, 0.01); }
+.cal-grid .day:hover { background: rgba(var(--accent-rgb), 0.08); box-shadow: inset 0 0 18px rgba(var(--accent-rgb), 0.15); }
+.cal-grid .day.other { color: rgba(242, 242, 242, 0.25); }
+.cal-grid .dn { font-family: 'Orbitron'; font-size: 13px; }
+.cal-grid .day.today .dn { color: var(--accent); text-shadow: 0 0 8px var(--accent); }
+.cal-grid .day.today::before { content: 'TODAY'; position: absolute; left: 8px; top: 8px; font-family: 'Orbitron'; font-size: 7px; letter-spacing: 0.2em; color: var(--accent); }
+.cal-grid .day.sel { background: radial-gradient(circle at 50% 50%, rgba(var(--accent-rgb), 0.28), rgba(10, 30, 74, 0.3) 75%); box-shadow: inset 0 0 0 1px var(--accent), 0 0 24px rgba(var(--accent-rgb), 0.45); z-index: 1; animation: aura 2.6s ease-in-out infinite; }
+@keyframes aura { 50% { box-shadow: inset 0 0 0 1px var(--accent), 0 0 36px rgba(var(--accent-rgb), 0.65); } }
+/* Rotating planet on days with missions */
+.cal-mark { --pc: var(--accent); --pc-rgb: var(--accent-rgb); position: absolute; left: 8px; right: 8px; bottom: 7px; display: flex; align-items: center; gap: 7px; pointer-events: none; }
+.cal-mark.warning { --pc: var(--solar); --pc-rgb: 255, 138, 0; }
+.cal-mark.critical { --pc: var(--thruster); --pc-rgb: 255, 0, 51; }
+.cal-mark.launched { --pc: var(--silver); --pc-rgb: 192, 192, 192; opacity: 0.6; }
+.cplanet { position: relative; width: 30px; height: 30px; flex: none; animation: planet-bob 4s ease-in-out infinite; }
+@keyframes planet-bob { 50% { transform: translateY(-2px); } }
+.cplanet .globe {
+  position: absolute; inset: 4px; border-radius: 50%; overflow: hidden; z-index: 1;
+  box-shadow: inset -5px -4px 8px rgba(0, 0, 0, 0.75), inset 2px 2px 5px rgba(255, 255, 255, 0.25), 0 0 10px rgba(var(--pc-rgb), 0.55);
+}
+.cplanet .surf {
+  position: absolute; top: 0; left: 0; width: 200%; height: 100%;
+  background:
+    radial-gradient(ellipse 12% 18% at 20% 40%, rgba(255, 255, 255, 0.35), transparent 70%),
+    radial-gradient(ellipse 10% 14% at 70% 65%, rgba(255, 255, 255, 0.3), transparent 70%),
+    repeating-linear-gradient(172deg, rgba(var(--pc-rgb), 0.95) 0 14%, rgba(var(--pc-rgb), 0.55) 14% 24%, #0a1e4a 24% 32%, rgba(var(--pc-rgb), 0.75) 32% 44%, #3a1f5d 44% 50%);
+  animation: surf-spin var(--spin, 8s) linear infinite;
+}
+@keyframes surf-spin { to { transform: translateX(-50%); } }
+/* Ring: the back half sits behind the globe, the front half crosses over it. */
+.cplanet .ring { position: absolute; left: -5px; right: -5px; top: 10px; height: 10px; border-radius: 50%; border: 1.6px solid var(--pc); transform: rotate(var(--tilt, -18deg)); }
+.cplanet .ring.back { z-index: 0; opacity: 0.55; }
+.cplanet .ring.front { z-index: 2; border-top-color: transparent; filter: drop-shadow(0 0 3px var(--pc)); }
+.cplanet .moon-dot {
+  position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; z-index: 3;
+  background: #fff; box-shadow: 0 0 5px var(--pc);
+  animation: moon-circle calc(3s + var(--m) * 1.4s) linear infinite; animation-delay: calc(var(--m) * -0.9s);
+}
+@keyframes moon-circle { from { transform: rotate(0deg) translateX(calc(19px + var(--m) * 3px)); } to { transform: rotate(360deg) translateX(calc(19px + var(--m) * 3px)); } }
+.cal-ev-name { min-width: 0; flex: 1; font-size: 11px; line-height: 1.2; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; text-shadow: 0 0 6px rgba(var(--pc-rgb), 0.6); }
+.cal-ev-name small { margin-left: 4px; font-family: 'Orbitron'; font-size: 9px; color: var(--pc); }
+.cal-grid .day.other .cal-mark { opacity: 0.4; }
+.cal-grid .day:hover .cplanet { animation-duration: 1.2s; }
+.cal-grid .day:hover .cplanet .surf { animation-duration: 2.5s; }
+
+/* A newly plotted mission's planet forms with a flash and a shockwave. */
+.cal-mark.born .cplanet { animation: planet-born 1.4s cubic-bezier(0.2, 1.6, 0.4, 1) backwards, planet-bob 4s ease-in-out 1.4s infinite; }
+.cal-mark.born .cal-ev-name { animation: fade 0.6s 0.8s backwards; }
+@keyframes planet-born { 0% { transform: scale(0) rotate(-180deg); filter: brightness(4); } 60% { transform: scale(1.35) rotate(10deg); filter: brightness(1.8); } 100% { transform: none; filter: none; } }
+.cplanet .shock { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; border: 2px solid var(--pc); z-index: 4; animation: shock 1.1s 0.3s ease-out forwards; opacity: 0; }
+@keyframes shock { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(9); } }
+.cal-tip {
+  position: absolute; z-index: 30; width: 220px; padding: 10px 12px; border-radius: 10px; pointer-events: none;
+  background: rgba(5, 10, 24, 0.95); border: 1px solid rgba(var(--accent-rgb), 0.5); box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.3);
+  opacity: 0; transform: translateY(6px); transition: opacity 0.2s, transform 0.2s;
+}
+.cal-tip.show { opacity: 1; transform: none; }
+.cal-tip div + div { margin-top: 6px; }
+.cal-tip b { display: block; font-size: 13px; }
+.cal-tip span { font-family: 'Orbitron'; font-size: 10px; color: var(--accent); letter-spacing: 0.08em; }
+.cal-detail { margin-top: 14px; min-height: 64px; max-height: 150px; overflow-y: auto; animation: holo-in 0.5s var(--ease-orbit); }
+.cd-head { font-size: 11px; letter-spacing: 0.2em; color: var(--accent); text-transform: uppercase; margin-bottom: 8px; }
+.cd-empty { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 10px; }
+.cd-ev { display: flex; gap: 14px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid rgba(var(--accent-rgb), 0.12); }
+.cd-ev b { font-weight: 600; margin-right: 10px; }
+.cd-ev span { color: var(--muted); font-size: 13px; }
+.cd-ev p { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
+.cd-btns { display: flex; gap: 8px; flex: none; align-items: center; }
+.cd-btns .rsvp { margin-right: 6px; }
+
+/* Quick actions */
+.qa { display: flex; flex-direction: column; gap: 12px; }
+.qa-ring { display: flex; justify-content: center; padding: 10px 0 12px; }
+.qa-ring .btn-primary { width: 100%; }
+.qa-btn {
+  position: relative; display: flex; align-items: center; gap: 14px; height: 54px; padding: 0 16px; border-radius: 14px; text-align: left;
+  border: 1px solid rgba(var(--accent-rgb), 0.2); background: linear-gradient(90deg, rgba(10, 30, 74, 0.5), rgba(5, 6, 10, 0.3));
+  font-family: 'Orbitron'; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text);
+  animation: orbit-bob 6s ease-in-out infinite; transition: border-color 0.3s, box-shadow 0.3s, transform 0.3s var(--ease-orbit);
+}
+.qa-btn:nth-child(3) { animation-delay: -1.5s; } .qa-btn:nth-child(4) { animation-delay: -3s; } .qa-btn:nth-child(5) { animation-delay: -4.5s; }
+@keyframes orbit-bob { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(1.5px, -1.5px); } 50% { transform: translate(0, -3px); } 75% { transform: translate(-1.5px, -1.5px); } }
+.qa-btn svg { width: 22px; height: 22px; color: var(--accent); flex: none; z-index: 1; }
+.qa-btn span:last-child { z-index: 1; }
+.qa-orbit { position: absolute; left: 6px; top: 50%; width: 42px; height: 42px; margin-top: -21px; border-radius: 50%; border: 1px dashed rgba(var(--accent-rgb), 0.35); opacity: 0; transform: scale(0.6); transition: 0.4s var(--ease-orbit); }
+.qa-btn:hover { border-color: rgba(var(--accent-rgb), 0.6); box-shadow: 0 0 22px rgba(var(--accent-rgb), 0.25); transform: translateX(3px); }
+.qa-btn:hover .qa-orbit { opacity: 1; transform: scale(1); animation: spin 3s linear infinite; box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.35); }
+.next-launch { margin-top: auto; padding: 16px 4px 2px; border-top: 1px solid rgba(var(--accent-rgb), 0.15); }
+.nl-label { font-size: 10px; letter-spacing: 0.24em; color: var(--muted); text-transform: uppercase; }
+.nl-name { font-weight: 600; margin: 6px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nl-none { color: var(--muted); margin-top: 6px; font-size: 13px; }
+.nl-clock { font-size: 20px; color: var(--accent); text-shadow: 0 0 12px rgba(var(--accent-rgb), 0.6); letter-spacing: 0.04em; }
+.nl-clock small { font-size: 10px; color: var(--muted); margin: 0 3px 0 1px; text-shadow: none; }
+
+/* Panel with an open dropdown floats above its neighbours */
+.panel:has(.hsel.open) { z-index: 30 !important; }
+
+/* Planet kinds: one per day. The surface strip is 200% wide and its pattern
+   repeats every 50%, so the spin loops without a jump. The outer glow keeps the
+   urgency colour (--pc); rings take the planet's own colour. */
+.cplanet .surf { background-size: 50% 100%; }
+.cplanet .feat { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; }
+.cplanet .ring { border-color: var(--ring, var(--pc)); }
+.cplanet .ring.front { filter: drop-shadow(0 0 3px var(--ring, var(--pc))); }
+/* Ringed gas giant: cream and amber bands, gold ring. */
+.pk-gas { --ring: #ffd27a; }
+.pk-gas .surf { background-color: #e9a65e; background-image:
+  radial-gradient(ellipse 22% 12% at 30% 62%, rgba(255, 244, 220, 0.7), transparent 70%),
+  linear-gradient(180deg, #f8e2b8 0 16%, #c9813f 16% 30%, #f3c07a 30% 46%, #a85d2c 46% 58%, #f8e2b8 58% 72%, #c9813f 72% 86%, #8a4a22 86%); }
+/* Rocky world: dusty brown with craters. */
+.pk-rocky .surf { background-color: #8a7560; background-image:
+  radial-gradient(circle at 22% 30%, #5e4c3b 0 9%, #a8927a 10% 13%, transparent 14%),
+  radial-gradient(circle at 68% 62%, #5e4c3b 0 12%, #a8927a 13% 16%, transparent 17%),
+  radial-gradient(circle at 45% 82%, #6b5846 0 6%, transparent 7%),
+  radial-gradient(circle at 85% 20%, #6b5846 0 5%, transparent 6%),
+  linear-gradient(160deg, #9c8670, #6f5c49); }
+/* Ice world: pale blue with white polar caps. */
+.pk-ice .surf { background-color: #bfe8f7; background-image:
+  radial-gradient(ellipse 30% 10% at 30% 45%, rgba(120, 190, 220, 0.6), transparent 70%),
+  radial-gradient(ellipse 20% 8% at 75% 60%, rgba(120, 190, 220, 0.5), transparent 70%),
+  linear-gradient(180deg, #eefaff, #9fd6ec 50%, #eefaff); }
+.pk-ice .feat { background: radial-gradient(ellipse 60% 20% at 50% 0%, #fff 0 60%, transparent 100%), radial-gradient(ellipse 50% 16% at 50% 100%, #fff 0 55%, transparent 100%); }
+/* Lava world: black crust, glowing cracks that pulse. */
+.pk-lava .surf { background-color: #2a0905; background-image:
+  linear-gradient(62deg, transparent 0 30%, #ff6a00 31% 34%, transparent 35% 64%, #ffb000 65% 67%, transparent 68%),
+  linear-gradient(-48deg, transparent 0 46%, #ff3d00 47% 50%, transparent 51%),
+  radial-gradient(circle at 70% 30%, #ff5a00 0 8%, transparent 14%),
+  linear-gradient(160deg, #3d0f06, #160402); }
+.pk-lava .feat { box-shadow: inset 0 0 8px rgba(255, 110, 0, 0.9); }
+@keyframes lava-pulse { 50% { box-shadow: inset 0 0 10px rgba(255, 150, 0, 1); } }
+/* Earth-like: ocean, continents, drifting clouds. */
+.pk-terran .surf { background-color: #0d5cc2; background-image:
+  radial-gradient(ellipse 18% 26% at 25% 40%, #3fae5a 0 60%, transparent 70%),
+  radial-gradient(ellipse 12% 16% at 33% 70%, #2f8f48 0 60%, transparent 70%),
+  radial-gradient(ellipse 16% 22% at 72% 35%, #4fbf63 0 60%, #c9b27a 65%, transparent 72%),
+  linear-gradient(180deg, #2c7be0, #0a4aa0); }
+.pk-terran .feat { overflow: hidden; }
+.pk-terran .feat::before { content: ''; position: absolute; top: 0; left: 0; width: 200%; height: 100%; background-size: 50% 100%;
+  background-image: radial-gradient(ellipse 20% 6% at 30% 28%, rgba(255, 255, 255, 0.85), transparent 70%), radial-gradient(ellipse 26% 7% at 65% 72%, rgba(255, 255, 255, 0.75), transparent 70%);
+  animation: surf-spin calc(var(--spin, 8s) * 0.6) linear infinite; }
+/* Storm giant: beige and rust stripes with a great red storm. */
+.pk-storm .surf { background-color: #d9b38c; background-image:
+  radial-gradient(ellipse 16% 10% at 40% 64%, #c2412b 0 55%, #e7926e 65%, transparent 75%),
+  linear-gradient(180deg, #e8d3b4 0 14%, #b77c52 14% 24%, #f0e0c6 24% 40%, #9e5c3a 40% 48%, #e0c39d 48% 60%, #b77c52 60% 74%, #e8d3b4 74% 88%, #8f5233 88%); }
+/* Ice giant: smooth cyan, ring standing almost upright. */
+.pk-icegiant { --ring: #b8f4ff; }
+.pk-icegiant .surf { background-color: #3fb7cf; background-image:
+  radial-gradient(ellipse 25% 8% at 50% 40%, rgba(220, 255, 255, 0.35), transparent 70%),
+  linear-gradient(180deg, #7ee2ef, #2a93b5 55%, #1c6f95); }
+/* Toxic world: violet with green swirls, green ring. */
+.pk-toxic { --ring: #4dff9a; }
+.pk-toxic .surf { background-color: #5b2391; background-image:
+  radial-gradient(ellipse 26% 14% at 28% 38%, #39d98a 0 35%, transparent 45%, #39d98a 55%, transparent 62%),
+  radial-gradient(ellipse 18% 12% at 72% 70%, #7cff9e 0 40%, transparent 60%),
+  linear-gradient(170deg, #7a35b8, #3a1468); }

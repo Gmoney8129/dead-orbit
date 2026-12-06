@@ -1,0 +1,123 @@
+/* Dead Orbit — phone layout (the web/phone app; the desktop window never gets this
+   narrow). Side rail becomes a bottom tab bar, every screen becomes one scrolling
+   column, and safe areas (notch, home bar) are respected. */
+@media (max-width: 760px) {
+  :root { --top: calc(52px + env(safe-area-inset-top)); --rail: 0px; --nav: calc(60px + env(safe-area-inset-bottom)); }
+  html, body { font-size: 14px; }
+  input, textarea, select { font-size: 16px; } /* stops iPhone zooming into fields */
+
+  /* Top bar: logo, name and the crew badge only. */
+  .topbar { gap: 10px; padding: env(safe-area-inset-top) 12px 0; height: var(--top); }
+  body.mac .topbar, body.win .topbar { padding-left: 12px; padding-right: 12px; }
+  .topbar .tabs { display: none; }
+  .brand svg { width: 30px; height: 30px; }
+  .brand .name { font-size: 13px; letter-spacing: 0.22em; }
+  .crew-badge { padding: 4px; gap: 6px; }
+  .crew-badge .who, .crew-badge > .insignia { display: none; }
+
+  /* Side rail -> bottom tab bar. */
+  .rail {
+    top: auto; bottom: 0; left: 0; right: 0; width: auto; height: var(--nav);
+    flex-direction: row; justify-content: space-around; align-items: flex-start; gap: 0;
+    padding: 6px 4px env(safe-area-inset-bottom);
+    background: linear-gradient(0deg, rgba(5, 6, 10, 0.97), rgba(5, 6, 10, 0.88));
+    border-right: 0; border-top: 1px solid rgba(var(--accent-rgb), 0.16);
+  }
+  .rail .spacer, .rail .tip, .rail-btn[data-go="setup"], .rail-btn[data-go="launch"] { display: none; }
+  .rail-btn { width: 48px; height: 46px; }
+  .rail-btn.active::after { left: 50%; top: auto; bottom: -5px; width: 22px; margin: 0 0 0 -11px; background: var(--accent); }
+  .rail-btn .badge { position: absolute; top: 2px; right: 2px; }
+
+  /* One scrolling column. */
+  #view { left: 0; bottom: var(--nav); padding: 14px 12px 28px; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .view-head { margin-bottom: 12px; flex-wrap: wrap; }
+  .view-head h1 { font-size: 17px; letter-spacing: 0.14em; }
+  .view-head .sub { font-size: 11px; }
+  .panel { padding: 14px; border-radius: 14px; }
+  .scroll { overflow: visible; }
+  .dash, .nav-display, .cargo, .cargo-main, .setup, .setup-grid, .console, .console-grid, .crew, .crew-main, .comms { height: auto; }
+
+  #toasts { left: 10px; right: 10px; top: calc(var(--top) + 8px); width: auto; }
+  .modal { width: calc(100vw - 28px); max-width: none; }
+
+  /* Dashboard */
+  .dash { display: flex; flex-direction: column; gap: 14px; }
+  .dash > .panel { min-height: auto; }
+  .constellation { display: none; }
+  .ev-list { margin-right: 0; }
+  .panel-title { flex-wrap: wrap; row-gap: 6px; }
+  .cal-month { min-width: 0; font-size: 11px; letter-spacing: 0.08em; white-space: nowrap; }
+  .panel-title .btn-ghost { padding: 4px 6px; }
+  .dash-cal .panel-title .grow { flex-basis: 100%; height: 0; }
+  .dash-cal .panel-title .cal-month { flex: 1; }
+  .cal-grid { flex: none; height: 300px; }
+  .cal-grid .day { padding: 3px; }
+  .cal-ev-name { display: none; }
+  .cplanet { width: 22px; height: 22px; }
+
+  /* Countdown */
+  .nav-display { display: flex; flex-direction: column; gap: 14px; }
+  .nav-display .reticle-wrap { order: -1; }
+  .reticle { width: min(100%, 420px); }
+  .nav-display .cd-actions, .nav-display .switches { flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .brief, .alerts { overflow: visible; }
+
+  /* Supplies: each row becomes a card. */
+  .cargo-main { display: flex; flex-direction: column; gap: 14px; }
+  .manifest-head { display: none; }
+  .mrow {
+    grid-template-columns: 1fr auto; grid-template-areas: 'name act' 'commit need' 'who status';
+    gap: 8px 10px; padding: 12px;
+  }
+  .mrow .m-name { grid-area: name; }
+  .mrow .m-num { grid-area: need; justify-self: end; }
+  .mrow .m-num::before { content: 'Need '; font-family: 'Exo 2'; font-size: 11px; color: var(--muted); letter-spacing: 0; }
+  .mrow .m-commit { grid-area: commit; }
+  .mrow .m-who { grid-area: who; }
+  .mrow .m-status { grid-area: status; justify-self: end; min-width: 120px; }
+  .mrow .m-act { grid-area: act; justify-self: end; }
+  .mini { width: 36px; height: 36px; }
+  .add-panel { overflow: visible; }
+  .manifest-sum { flex-wrap: wrap; gap: 8px 14px; }
+
+  /* Mission Setup */
+  .setup-grid { display: flex; flex-direction: column; gap: 14px; }
+  .setup-form, .setup-picker { overflow: visible; }
+  .starpick { grid-template-columns: 1fr; }
+  .sp-rings { max-width: 280px; margin: 0 auto; }
+  .form-actions { flex-wrap: wrap; }
+
+  /* Crew */
+  .crew-main { display: flex; flex-direction: column; gap: 14px; }
+  .crew-grid { height: auto; grid-template-columns: 1fr; padding: 0; }
+  .crew-side-body { overflow: visible; }
+  .rank-pick .rp { height: 32px; padding: 0 10px; font-size: 9.5px; }
+  .perm-grid { grid-template-columns: 1fr; }
+
+  /* Settings */
+  .console-grid { grid-template-columns: 1fr; padding: 0; }
+  .theme-prev { width: 70px; height: 44px; }
+
+  /* Comms: channels as a sideways strip, chat fills the rest of the screen. */
+  .comms { display: flex; flex-direction: column; gap: 10px; }
+  #view:has(.comms) { overflow: hidden; display: flex; flex-direction: column; padding-bottom: 10px; }
+  #view:has(.comms) .comms { flex: 1; min-height: 0; }
+  .ch-panel { flex: none; padding: 10px; }
+  .ch-panel .panel-title { display: none; }
+  .ch-list { flex-direction: row; overflow-x: auto; overflow-y: hidden; gap: 8px; margin: 0; padding: 0 0 4px; scrollbar-width: none; }
+  .ch-list > .ch { flex: none; width: auto; max-width: 160px; padding: 6px 10px; }
+  .ch-list .ch-text b, .ch-list .ch-text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ch-list .ch-sep { display: none; }
+  .chat-head { flex-wrap: wrap; gap: 8px; }
+  .chat-head .head-rsvp { width: 100%; }
+  .chat-panel { flex: 1; min-height: 0; padding: 10px; }
+  .chat-stream { overflow-y: auto; }
+
+  /* Launch Mode */
+  .launch .lm-clock { font-size: clamp(28px, 11vw, 64px); }
+}
+
+/* Hover tilt and cursor sparks mean nothing on touch screens. */
+@media (hover: none) {
+  .crew-card { transform: none !important; }
+}

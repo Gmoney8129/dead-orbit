@@ -1,0 +1,47 @@
+/* Mission Setup */
+.setup { display: flex; flex-direction: column; height: 100%; }
+.setup-grid { flex: 1; display: grid; grid-template-columns: minmax(360px, 1fr) minmax(520px, 1.25fr); gap: 24px; min-height: 0; }
+.setup-form, .setup-picker { overflow-y: auto; }
+.holo-field { animation: project 0.55s var(--ease-orbit) backwards; animation-delay: calc(var(--k) * 0.08s + 0.25s); transform-origin: left center; }
+.mile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; padding: 4px 2px; }
+.setup-when { padding: 14px; margin: 4px 0 18px; border-radius: 12px; background: rgba(5, 6, 10, 0.5); border: 1px solid rgba(var(--accent-rgb), 0.2); }
+.setup-when .orb { font-size: 16px; color: var(--accent); margin: 6px 0 4px; text-shadow: 0 0 10px rgba(var(--accent-rgb), 0.5); }
+.s-rel { color: var(--muted); font-size: 13px; }
+.s-rel.warn { color: var(--solar); }
+.form-actions .grow { flex: 1; }
+
+/* Star-map picker */
+.starpick { display: grid; grid-template-columns: 1fr 290px; gap: 22px; align-items: start; }
+.sp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.sp-month { font-size: 13px; letter-spacing: 0.16em; }
+.sp-dows { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-family: 'Orbitron'; font-size: 10px; color: var(--muted); margin-bottom: 6px; }
+.sp-grid { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.sp-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 2; }
+.sp-lines .cl { fill: none; stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 3 4; filter: drop-shadow(0 0 3px var(--accent)); animation: dash-flow 6s linear infinite; }
+.sp-lines .cs { fill: #fff; filter: drop-shadow(0 0 4px var(--accent)); }
+.sp-grid .day { position: relative; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; color: var(--text); transition: background 0.2s; }
+.sp-grid .day i { position: absolute; width: 4px; height: 4px; border-radius: 50%; top: 18%; background: rgba(242, 242, 242, 0.45); transition: 0.3s; }
+.sp-grid .day span { font-family: 'Orbitron'; font-size: 12px; margin-top: 6px; }
+.sp-grid .day:hover { background: rgba(var(--accent-rgb), 0.1); }
+.sp-grid .day:hover i { background: var(--accent); box-shadow: 0 0 8px var(--accent); transform: scale(1.5); }
+.sp-grid .day.past { color: rgba(242, 242, 242, 0.3); }
+.sp-grid .day.today i { background: var(--solar); box-shadow: 0 0 6px var(--solar); }
+.sp-grid .day.sel { background: radial-gradient(circle, rgba(var(--accent-rgb), 0.35), transparent 70%); box-shadow: 0 0 0 1px var(--accent), 0 0 18px rgba(var(--accent-rgb), 0.5); }
+.sp-grid .day.sel i { background: #fff; box-shadow: 0 0 10px var(--accent), 0 0 18px var(--accent); transform: scale(2); }
+.sp-rings { position: relative; width: 290px; height: 290px; }
+.sp-svg { width: 100%; height: 100%; }
+.sp-svg .ring-h, .sp-svg .ring-m { transform-origin: 110px 110px; transition: transform 0.9s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.sp-orbit { fill: none; stroke: rgba(var(--accent-rgb), 0.25); stroke-width: 1; stroke-dasharray: 2 4; }
+.sp-svg .hit { fill: transparent; cursor: pointer; }
+.sp-svg .st { fill: rgba(242, 242, 242, 0.5); transition: 0.3s; pointer-events: none; }
+.sp-svg text { fill: var(--muted); font-family: 'Orbitron'; font-size: 8.5px; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+.sp-svg g.on .st { fill: #fff; filter: drop-shadow(0 0 4px var(--accent)) drop-shadow(0 0 8px var(--accent)); r: 4.5; }
+.sp-svg g.on text { fill: var(--accent); }
+.sp-svg g.hs:hover .st, .sp-svg g.ms:hover .st { fill: var(--accent); }
+.sp-core { fill: rgba(5, 6, 10, 0.7); stroke: rgba(var(--accent-rgb), 0.4); }
+.sp-rings::before { content: ''; position: absolute; left: 50%; top: 0; width: 0; height: 0; margin-left: -6px; border: 6px solid transparent; border-top: 9px solid var(--accent); filter: drop-shadow(0 0 4px var(--accent)); }
+.sp-readout { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; }
+.sp-hm { display: block; font-size: 20px; color: var(--accent); text-shadow: 0 0 10px rgba(var(--accent-rgb), 0.6); }
+.sp-ampm { margin-top: 4px; font-size: 10px; letter-spacing: 0.2em; padding: 3px 9px; border-radius: 10px; border: 1px solid rgba(var(--accent-rgb), 0.4); color: var(--text); }
+.sp-ampm:hover { background: rgba(var(--accent-rgb), 0.15); }
+.sp-hint { text-align: center; color: var(--muted); font-size: 11.5px; margin-top: 6px; }
