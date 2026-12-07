@@ -233,27 +233,35 @@ Views.crew = (() => {
   // --- Join: paste an invite code from another crew.
   function joinHtml() {
     const c = App.S.cloud || {};
-    return `<p class="side-note">Got an invite code? Paste it here and pick the name your crew will see. That's all: no email or password. Your login stays on this device.</p>
+    return `<p class="side-note">Got an invite code? Paste it here and pick the name your crew will see. That's all: no email or password needed.</p>
       ${c.member ? `<p class="side-warn">This console is already linked to ${esc(c.crewName || 'a crew')}. Joining another crew switches it over.</p>` : ''}
       <div class="field"><label>Invite code</label><textarea class="holo invite-code" id="j-code" rows="3" placeholder="DORB-…"></textarea></div>
       <div class="field"><label>Your name</label><input class="holo" id="j-name" maxlength="60" placeholder="What your crew sees" value="${esc(App.S.me && App.S.me.name !== 'Administrator' ? App.S.me.name : '')}"></div>
       <div class="field"><label>Callsign</label><input class="holo" id="j-call" maxlength="16" placeholder="Optional"></div>
+      <details class="j-saved">
+        <summary>Joined before and saved a login?</summary>
+        <p class="side-note">Enter it to get your own profile and rank back instead of starting a new one. You can leave the name empty.</p>
+        <div class="field"><label>Email</label><input class="holo" id="j-email" type="email" autocomplete="username"></div>
+        <div class="field"><label>Password</label><input class="holo" id="j-pw" type="password" autocomplete="current-password"></div>
+      </details>
       ${primary(`${icons.link} Join crew`, 'id="j-go"')}`;
   }
   function wireJoin(side) {
     const go = side.querySelector('#j-go');
     go.addEventListener('click', async () => {
       const v = (id) => side.querySelector(id).value.trim();
-      for (const id of ['#j-code', '#j-name']) {
+      const email = v('#j-email'), password = side.querySelector('#j-pw').value;
+      for (const id of email || password ? ['#j-code'] : ['#j-code', '#j-name']) {
         const f = side.querySelector(id);
         if (!f.value.trim()) { f.classList.add('error'); UI.shake(f); f.focus(); return; }
       }
       go.disabled = true;
       try {
-        const r = await App.call('crew.join', { code: v('#j-code'), name: v('#j-name'), callsign: v('#j-call') });
+        const r = await App.call('crew.join', { code: v('#j-code'), name: v('#j-name'), callsign: v('#j-call'), ...(email || password ? { email, password } : {}) });
         await App.load();
         tab = 'ranks';
-        UI.toast('Welcome aboard', `You joined ${r.cloud.crewName || 'the crew'} as ${r.me.role}`);
+        if (r.restored) UI.toast('Welcome back', `${r.me.name}, you're back on ${r.cloud.crewName || 'the crew'} as ${r.me.role}`);
+        else UI.toast('Welcome aboard', `You joined ${r.cloud.crewName || 'the crew'} as ${r.me.role}${r.cloud.anonymous ? '. Save a login in Settings → Internet Crew Link to keep this profile on other devices.' : ''}`);
         App.go('dashboard');
       } catch {} finally { go.disabled = false; }
     });

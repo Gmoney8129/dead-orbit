@@ -134,7 +134,17 @@
 /* Requests, Mining Survey, Ship Shops: one column; the bottom bar gets narrower
    buttons (Crew is reached from the crew badge at the top). */
 @media (max-width: 760px) {
-  .rail-btn { width: 38px; }
+  /* Every screen in the bottom bar: it scrolls sideways, each icon has a short label, and
+     the edge with more screens past it fades out. */
+  .rail { justify-content: flex-start; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-snap-type: x proximity; padding-left: 2px; padding-right: 2px; }
+  .rail::-webkit-scrollbar { display: none; }
+  .rail.more-r { -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent); mask-image: linear-gradient(90deg, #000 82%, transparent); }
+  .rail.more-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%); mask-image: linear-gradient(90deg, transparent, #000 18%); }
+  .rail.more-l.more-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
+  .rail-btn { flex: 0 0 auto; width: 56px; height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; scroll-snap-align: start; }
+  .rail-btn svg { width: 20px; height: 20px; }
+  .rail-btn .rl { display: block; font-size: 9.5px; line-height: 1; letter-spacing: 0.02em; white-space: nowrap; max-width: 54px; overflow: hidden; text-overflow: ellipsis; }
+  .rail-btn.active .rl { color: var(--accent); }
   .rail-btn[data-go="crew"] { display: none; }
   .reqs, .mining, .shipyard, .parts, .dps, .trade, .exh, .wk { height: auto; }
   .rq-main, .mn-body { display: flex; flex-direction: column; gap: 14px; }
@@ -154,4 +164,10 @@
   .mn-price { text-align: left; width: 100%; }
   .mn-rs { grid-template-columns: repeat(3, 1fr); }
   .mn-loc { grid-template-columns: minmax(110px, 1.4fr) 1fr 48px; gap: 8px; }
+}
+
+/* Settings buttons wrap onto a new row on phones instead of squeezing their text. */
+@media (max-width: 760px) {
+  .console-actions { flex-wrap: wrap; }
+  .console-actions button { white-space: nowrap; }
 }

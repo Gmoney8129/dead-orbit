@@ -158,6 +158,7 @@ body.glow-off .btn-primary, body.glow-off .brand svg, body.glow-off .brand .app-
   transition: color 0.3s, background 0.3s, border-color 0.3s;
 }
 .rail-btn svg { width: 22px; height: 22px; transition: transform 0.5s var(--ease-orbit); }
+.rail-btn .rl { display: none; } /* labels show only in the phone bottom bar */
 .rail-btn:hover { color: var(--text); background: rgba(var(--accent-rgb), 0.07); }
 .rail-btn:hover svg { transform: rotate(-14deg) scale(1.08); }
 .rail-btn.active { color: var(--accent); border-color: rgba(var(--accent-rgb), 0.35); background: rgba(var(--accent-rgb), 0.08); }

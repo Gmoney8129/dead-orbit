@@ -411,6 +411,31 @@ Views.settings = (() => {
       </div>`;
     paintLinked();
     if (admin) body.querySelector('#cl-sql').addEventListener('click', copySetupSql);
+    // Joined with just the code: offer to save a login so this profile can come back.
+    if (c.anonymous) {
+      const box = document.createElement('div');
+      box.className = 'cl-save';
+      box.innerHTML = `<span class="label">Save your login</span>
+        <p class="hint">You joined with just the code, so this profile is kept only on this device. Save an email and password to get the same profile and rank back on another phone, browser or computer, or if this one's data is cleared: use <b>Crew → Join</b> with an invite code and this login.</p>
+        ${creds.replace('current-password', 'new-password')}
+        <div class="console-actions"><button class="btn-secondary" id="cl-save">Save login</button></div>`;
+      body.appendChild(box);
+      box.querySelector('#cl-save').addEventListener('click', async () => {
+        const em = box.querySelector('#cl-email'), pw = box.querySelector('#cl-pw');
+        if (!em.value.trim()) { UI.shake(em); em.focus(); return; }
+        if (pw.value.length < 6) { UI.shake(pw); pw.focus(); UI.toast('Password too short', 'Use at least 6 characters.', 'warn'); return; }
+        const btn = box.querySelector('#cl-save');
+        btn.disabled = true;
+        try {
+          const r = await App.call('cloud.saveLogin', { email: em.value.trim(), password: pw.value });
+          App.S.cloud = r.cloud;
+          if (r.restored) { await App.load(); UI.toast('Welcome back', `That login belongs to ${r.me.name}: this device is now ${r.me.name} again.`); }
+          else UI.toast('Login saved', `Join with an invite code and ${r.cloud.email} on any device to get this profile back.`);
+          App.paintBadge();
+          onSync();
+        } catch {} finally { btn.disabled = false; }
+      });
+    }
     body.querySelector('#cl-sync').addEventListener('click', async () => {
       const s = await App.call('cloud.syncNow').catch(() => null);
       if (!s) return;

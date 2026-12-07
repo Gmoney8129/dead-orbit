@@ -92,3 +92,6 @@
 /* In-game Helper panel: the hotkey could not be registered. */
 .panel-title .count.bad { color: var(--bad); }
 
+
+/* Internet Crew Link: save a login after joining with just the code. */
+.cl-save { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(var(--accent-rgb), 0.12); }

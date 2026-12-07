@@ -105,6 +105,12 @@ window.App = (() => {
   function showActiveTab() {
     const b = $('nav.tabs .active');
     if (b) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const rail = $('#rail'), r = $('#rail .rail-btn.active');
+    if (rail && r && rail.scrollWidth > rail.clientWidth + 2) {
+      const want = r.offsetLeft - (rail.clientWidth - r.offsetWidth) / 2;
+      rail.scrollTo({ left: Math.max(0, want), behavior: 'smooth' });
+      rail.dispatchEvent(new Event('scroll'));
+    }
   }
   function wireTabScroll() {
     const nav = $('nav.tabs');
@@ -252,12 +258,24 @@ window.App = (() => {
     ['settings', 'Command Console', icons.settings],
   ];
 
+  const SHORT = { '@search': 'Search', '@ai': 'AI', crew: 'Crew', setup: 'New', launch: 'Launch' };
+  const shortName = (id) => SHORT[id] || (TABS.find(([t]) => t === id) || [0, id])[1];
   function paintRail() {
     $('#rail').innerHTML = RAIL.map((r) =>
       !r ? '<div class="spacer"></div>'
-        : r[0][0] === '@' ? `<button class="rail-btn rail-${r[0].slice(1)}">${r[2]}<span class="tip">${r[1]}</span></button>`
-        : `<button class="rail-btn" data-go="${r[0]}">${r[2]}<span class="tip">${r[1]}</span></button>`
+        : r[0][0] === '@' ? `<button class="rail-btn rail-${r[0].slice(1)}">${r[2]}<span class="tip">${r[1]}</span><span class="rl">${shortName(r[0])}</span></button>`
+        : `<button class="rail-btn" data-go="${r[0]}">${r[2]}<span class="tip">${r[1]}</span><span class="rl">${shortName(r[0])}</span></button>`
     ).join('');
+    // Phone bottom bar: it scrolls sideways; fade whichever edge has more screens past it.
+    const rail = $('#rail');
+    const edges = () => {
+      const more = rail.scrollWidth > rail.clientWidth + 2;
+      rail.classList.toggle('more-l', more && rail.scrollLeft > 4);
+      rail.classList.toggle('more-r', more && rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 4);
+    };
+    rail.addEventListener('scroll', edges, { passive: true });
+    addEventListener('resize', edges);
+    setTimeout(edges, 50);
     const sb = $('#rail .rail-search');
     if (sb) sb.addEventListener('click', () => window.Search && Search.open());
     const ab = $('#rail .rail-ai');
