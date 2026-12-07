@@ -1,7 +1,7 @@
 /* Comms — text portal */
 .comms { display: grid; grid-template-columns: 300px 1fr; gap: 24px; height: 100%; }
 .ch-panel, .chat-panel { display: flex; flex-direction: column; min-height: 0; }
-.ch-list { flex: 1; display: flex; flex-direction: column; gap: 6px; margin: 0 -6px; padding: 0 6px; }
+.ch-list { flex: 1 1 auto; min-height: 90px; display: flex; flex-direction: column; gap: 6px; margin: 0 -6px; padding: 0 6px; }
 .ch {
   display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; text-align: left; color: var(--text);
   border: 1px solid transparent; transition: background 0.25s, border-color 0.25s;
@@ -83,3 +83,15 @@
 .me-bar input.holo { height: 32px; width: 200px; }
 .me-bar input.me-call { width: 130px; }
 .me-bar .btn-secondary, .me-bar .btn-ghost { height: 32px; }
+
+/* Crew online, under the channels */
+.on-head { display: flex; align-items: baseline; justify-content: space-between; margin: 14px 0 6px; padding-top: 12px; border-top: 1px solid rgba(var(--accent-rgb), 0.15); }
+.on-head .label { margin: 0; }
+.on-count { font-family: 'Orbitron'; font-size: 10.5px; color: #2ee68c; letter-spacing: 0.08em; }
+.on-list { flex: 0 1 auto; max-height: 34%; display: flex; flex-direction: column; gap: 4px; margin: 0 -6px; padding: 0 6px; }
+.on-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; font-size: 13px; }
+.on-row b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.on-row em { font-style: normal; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+.on-row small { margin-left: auto; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.on-row.away { opacity: 0.6; }
+.on-row .on-dot { width: 8px; height: 8px; }

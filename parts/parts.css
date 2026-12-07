@@ -1,0 +1,13 @@
+/* Component Finder (reuses the Mining Survey and Ship Shops list/detail styles). */
+.parts { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.pt-cats { max-height: 84px; overflow-y: auto; }
+.parts .mn-row-num small { max-width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.parts .mn-row-main { min-width: 120px; }
+.pt-cats .mn-chip small { color: var(--muted); font-size: 10px; margin-left: 2px; }
+.pt-sel { margin-left: 0; flex: 1; min-width: 0; }
+.pt-size { flex: none; width: 34px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid rgba(var(--accent-rgb), 0.3); background: rgba(var(--accent-rgb), 0.06); font-family: 'Orbitron'; font-size: 10.5px; color: var(--accent); }
+.pt-size.big { width: 52px; height: 42px; font-size: 15px; border-radius: 10px; }
+@media (max-width: 760px) {
+  .parts { height: auto; }
+  .pt-cats { max-height: none; }
+}

@@ -1,0 +1,58 @@
+/* Crafting (reuses the Mining Survey list/detail styles). */
+.crafting { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.cr-reward { color: var(--warn) !important; }
+.cr-slots { display: flex; flex-direction: column; gap: 8px; }
+.cr-slot { padding: 9px 11px; border-radius: 10px; background: rgba(var(--accent-rgb), 0.045); border: 1px solid rgba(var(--accent-rgb), 0.14); }
+.cr-slot-h { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.cr-part { font-weight: 600; font-size: 14px; min-width: 150px; }
+.cr-mat { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 20px; border: 1px solid rgba(var(--accent-rgb), 0.35); background: rgba(var(--accent-rgb), 0.08); color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; }
+.cr-mat svg { width: 13px; height: 13px; }
+.cr-mat:hover { border-color: var(--accent); }
+.cr-mat.static { cursor: default; color: var(--text); }
+.cr-amt { font-family: 'Orbitron'; font-size: 12.5px; margin-left: auto; }
+.cr-effs { display: flex; flex-direction: column; gap: 3px; margin-top: 7px; font-size: 12.5px; color: var(--muted); }
+.cr-eff { display: grid; grid-template-columns: minmax(130px, 170px) 150px 1fr; align-items: baseline; gap: 10px; }
+.cr-eff b { color: var(--text); font-weight: 600; }
+.cr-val { display: inline-flex; gap: 8px; align-items: baseline; }
+.cr-val em { font-style: normal; font-family: 'Orbitron'; font-size: 12px; color: var(--text); }
+.cr-val em.good { color: #39e07a; }
+.cr-val em.bad { color: #ff5d73; }
+.cr-val em.zero { color: var(--muted); }
+.cr-finals { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.cr-final { padding: 9px 11px; border-radius: 10px; background: rgba(var(--accent-rgb), 0.05); border: 1px solid rgba(var(--accent-rgb), 0.14); }
+.cr-final-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.cr-final-h small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
+.cr-final-b { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 7px; padding-top: 6px; border-top: 1px solid rgba(var(--accent-rgb), 0.1); font-size: 13px; }
+.cr-final-b span { display: flex; flex-direction: column; }
+.cr-final-b span.r { align-items: flex-end; }
+.cr-final-b small { color: var(--muted); font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.1em; }
+.cr-final-b b { font-family: 'Orbitron'; font-size: 13px; font-weight: 500; }
+.cr-eff small { font-size: 11.5px; }
+.cr-none { margin-top: 5px; font-size: 12px; color: var(--muted); }
+.cr-q { display: flex; align-items: center; gap: 12px; margin: 2px 0 10px; font-size: 13px; color: var(--muted); }
+.cr-q input { flex: 1; max-width: 360px; accent-color: var(--accent); }
+.cr-q b { font-family: 'Orbitron'; font-size: 13px; color: var(--accent); min-width: 40px; }
+.cr-q.slot { margin: 8px 0 2px; font-size: 12px; }
+.cr-q.slot span { min-width: 130px; }
+.cr-q.slot input { max-width: 300px; }
+.cr-q.all { padding: 8px 11px; border-radius: 10px; border: 1px dashed rgba(var(--accent-rgb), 0.3); }
+.cr-slot.has-bonus { border-color: rgba(var(--accent-rgb), 0.28); }
+.cr-res { color: var(--text); }
+.cr-res.up { color: #39e07a; }
+.cr-res.down { color: #ff5d73; }
+.cr-total { margin-top: 10px; font-size: 13px; color: var(--muted); }
+.cr-total b { color: var(--accent); font-weight: 600; }
+.cr-missions { display: flex; flex-direction: column; }
+.cr-mission { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 8px; border-radius: 8px; }
+.cr-mission:nth-child(odd) { background: rgba(var(--accent-rgb), 0.035); }
+.cr-mission span:first-child { display: flex; flex-direction: column; min-width: 0; }
+.cr-mission b { font-weight: 600; font-size: 13.5px; }
+.cr-mission small { color: var(--muted); font-size: 11.5px; }
+.cr-mission.off { opacity: 0.5; }
+.cr-chance { font-family: 'Orbitron'; font-size: 12px; flex: none; }
+@media (max-width: 760px) {
+  .crafting { height: auto; }
+  .cr-part { min-width: 0; }
+  .cr-eff { grid-template-columns: 1fr auto; }
+  .cr-eff small { grid-column: 1 / -1; }
+}

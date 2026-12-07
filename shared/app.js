@@ -1,4 +1,4 @@
-// Dead Orbit — app shell: state, data, router, navigation.
+﻿// Dead Orbit — app shell: state, data, router, navigation.
 window.Views = {};
 
 window.App = (() => {
@@ -53,19 +53,149 @@ window.App = (() => {
     S.cloud = boot.cloud;
     S.events = events;
     S.unread = boot.unread || {};
+    S.requestsNew = boot.requestsNew || 0;
+    S.presence = boot.presence || { mode: 'online', list: [] };
     applyPrefs();
+    paintTabs();
     paintBadge();
+    paintPresence();
     paintUnread();
+    setRequestBadge(S.requestsNew);
   }
 
+  let zoom = 1;
   function applyPrefs() {
     const p = S.prefs;
-    document.body.classList.remove('theme-dark', 'theme-nebula', 'theme-eclipse');
-    document.body.classList.add('theme-' + (p.theme || 'Dark').toLowerCase());
-    FX.setTheme(p.theme);
+    Themes.apply(p.theme || 'Dark', { accent: p.accent || '', opacity: p.opacity == null ? null : p.opacity });
     FX.setMotion(p.motion !== false);
     FX.setSound(p.sound !== false);
+    FX.setStars(p.stars == null ? 1 : p.stars);
+    if (FX.setScene) FX.setScene(p.scene || 'stars');
+    FX.setVolume(p.volume == null ? 0.7 : p.volume);
+    document.body.classList.toggle('glow-off', p.glow === false);
+    // Interface size (the whole window zooms, like Ctrl + / -).
+    const z = Number(p.scale) || 1;
+    if (z !== zoom) { zoom = z; window.orbit.call('app.setZoom', z).catch(() => {}); }
+    if (window.ShipCursor) { ShipCursor.enemies(p.enemies !== false); ShipCursor.set(p.shipCursor !== false); }
     UI.fmt.setClock24(!!p.clock24);
+  }
+
+  // ---------- The tab bar: order and hidden tabs from Settings, drag to reorder ----------
+  const TABS = [['dashboard', 'Events'], ['countdown', 'Countdown'], ['supplies', 'Supplies'], ['comms', 'Comms'], ['requests', 'Requests'], ['mining', 'Mining'],
+    ['shipyard', 'Ships'], ['parts', 'Parts'], ['dps', 'DPS'], ['fleet', 'My Fleet'], ['trade', 'Trade'], ['hangar', 'Exec Hangar'], ['wikelo', 'Wikelo'], ['crafting', 'Crafting'], ['blueprints', 'Blueprints'], ['settings', 'Settings']];
+  // Saved order first, then any tab added since (so new tabs always show up).
+  function tabOrder() {
+    const saved = (S.prefs.tabOrder || []).filter((id) => TABS.some(([t]) => t === id));
+    return [...saved, ...TABS.map(([t]) => t).filter((t) => !saved.includes(t))];
+  }
+  function paintTabs() {
+    const hidden = new Set(S.prefs.hiddenTabs || []);
+    const label = Object.fromEntries(TABS);
+    $('nav.tabs').innerHTML = tabOrder().filter((id) => !hidden.has(id) || id === 'settings')
+      .map((id) => `<button class="btn-secondary" data-go="${id}" data-tabid="${id}">${esc(label[id])}</button>`).join('');
+    markNav();
+    paintUnread();
+    setRequestBadge(S.requestsNew || 0);
+    showActiveTab();
+  }
+
+  // ---------- A tab bar wider than the window scrolls sideways ----------
+  // A slim scroll bar under the tabs (styles.css .tabs); the mouse wheel scrolls it too,
+  // and the open tab is scrolled into view.
+  function showActiveTab() {
+    const b = $('nav.tabs .active');
+    if (b) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  function wireTabScroll() {
+    const nav = $('nav.tabs');
+    nav.addEventListener('wheel', (e) => {
+      if (nav.scrollWidth <= nav.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      nav.scrollLeft += e.deltaY;
+      e.preventDefault();
+    }, { passive: false });
+  }
+  // Press, hold and drag a tab sideways; a press without movement is still a click.
+  function wireTabDrag() {
+    const nav = $('nav.tabs');
+    let drag = null, dragEnded = 0;
+    // The click that ends a drag doesn't open the tab.
+    nav.addEventListener('click', (e) => { if (Date.now() - dragEnded < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+    nav.addEventListener('pointerdown', (e) => {
+      const b = e.target.closest('[data-tabid]');
+      if (!b || e.button !== 0) return;
+      drag = { b, x0: e.clientX, moved: false, id: e.pointerId };
+    });
+    nav.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag.moved) {
+        if (Math.abs(e.clientX - drag.x0) < 6) return;
+        drag.moved = true;
+        try { nav.setPointerCapture(e.pointerId); } catch {}
+        drag.b.classList.add('tab-dragging');
+        nav.classList.add('tabs-dragging');
+      }
+      // Move the dragged tab past whichever neighbour the pointer is over.
+      const sibs = [...nav.querySelectorAll('[data-tabid]')].filter((x) => x !== drag.b);
+      const after = sibs.find((x) => { const r = x.getBoundingClientRect(); return e.clientX < r.left + r.width / 2; });
+      if (after) { if (drag.b.nextElementSibling !== after) nav.insertBefore(drag.b, after); }
+      else if (nav.lastElementChild !== drag.b) nav.appendChild(drag.b);
+      // Scroll the bar when dragging near its edges.
+      const r = nav.getBoundingClientRect();
+      if (e.clientX < r.left + 30) nav.scrollLeft -= 12; else if (e.clientX > r.right - 30) nav.scrollLeft += 12;
+    });
+    const end = async (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const d = drag;
+      drag = null;
+      if (!d.moved) return;
+      d.b.classList.remove('tab-dragging');
+      nav.classList.remove('tabs-dragging');
+      dragEnded = Date.now();
+      const shown = [...nav.querySelectorAll('[data-tabid]')].map((x) => x.dataset.tabid);
+      const rest = tabOrder().filter((t) => !shown.includes(t)); // hidden ones keep their place at the end
+      try { S.prefs = await call('prefs.set', { tabOrder: [...shown, ...rest] }); FX.sound('confirm'); } catch {}
+      if (Views[S.view] && Views[S.view].onPrefs) Views[S.view].onPrefs();
+    };
+    nav.addEventListener('pointerup', end);
+    nav.addEventListener('pointercancel', end);
+  }
+
+  // ---------- Online / Offline ----------
+  const presenceOf = (userId) => (S.presence.list || []).find((r) => r.user_id === userId) || null;
+  // Online only while the heartbeat is fresh, checked against this clock now (rows age between refreshes).
+  function isOnline(userId) {
+    const r = presenceOf(userId);
+    return !!r && r.status === 'online' && Date.now() - r.last_seen < (S.presence.fresh || 150e3);
+  }
+  function lastSeen(userId) {
+    const r = presenceOf(userId);
+    if (!r) return 'Never seen online';
+    if (isOnline(userId)) return 'Online now';
+    const m = Math.round((Date.now() - r.last_seen) / 60e3);
+    return `Last seen ${m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'}`;
+  }
+  function paintPresence() {
+    const btn = $('#presence-btn');
+    if (!btn) return;
+    const on = S.presence.mode !== 'offline';
+    const others = S.users.filter((u) => S.me && u.id !== S.me.id && isOnline(u.id));
+    btn.classList.toggle('off', !on);
+    btn.innerHTML = `<span class="pres-dot"></span><span class="pres-me">${on ? 'Online' : 'Offline'}</span><span class="pres-n" title="Crew online">${others.length}</span>`;
+    btn.title = `${on ? 'Your crew sees you as Online. Click to appear Offline.' : 'You appear Offline to your crew. Click to go Online.'}\n${others.length ? 'Online now: ' + others.map((u) => u.name).join(', ') : 'Nobody else is online right now.'}`;
+    if (Views[S.view] && Views[S.view].onPresence) Views[S.view].onPresence();
+  }
+  async function refreshPresence() {
+    try { S.presence = await window.orbit.call('presence.list'); } catch {}
+    paintPresence();
+  }
+  async function togglePresence() {
+    const next = S.presence.mode === 'offline' ? 'online' : 'offline';
+    try {
+      S.presence = await call('presence.set', next);
+      paintPresence();
+      FX.sound(next === 'online' ? 'confirm' : 'click');
+      toast(next === 'online' ? 'You are Online' : 'You appear Offline', next === 'online' ? 'Your crew can see you are here.' : 'Your crew sees you as offline until you switch back.');
+    } catch {}
   }
 
   function paintBadge() {
@@ -76,13 +206,45 @@ window.App = (() => {
          <span class="avatar">${esc(initials(me.name))}</span>
          <span class="who">${esc(me.name)}<small>${esc(me.role)}</small></span>${UI.insignia(me.role)}`
       : '';
+    // After "Use console": a way back to whoever handed this computer over.
+    const owner = S.boot && S.boot.consoleOwner;
+    const back = $('#console-back');
+    back.hidden = !owner || !me;
+    if (owner && me) {
+      back.textContent = `↩ Back to ${owner.name}`;
+      back.title = `This computer is acting as ${me.name}. Click to switch back to ${owner.name} (${owner.role}).`;
+    }
+  }
+
+  // Return the console to whoever handed it over (the app reloads on the change).
+  async function switchBack() {
+    const owner = S.boot && S.boot.consoleOwner;
+    if (!owner) return;
+    try {
+      await call('users.switchBack');
+      scheduleReload(); // a setting change sends no 'changed' event
+      UI.toast('Welcome back', `This computer acts as ${owner.name} again`);
+    } catch {}
   }
 
   const RAIL = [
+    ['@search', 'Search everything (Ctrl+K)', icons.search],
+    ['@ai', 'Ask the AI (Ctrl+J)', icons.ai],
     ['dashboard', 'Mission Control', icons.dashboard],
     ['countdown', 'Navigation Display', icons.countdown],
     ['supplies', 'Cargo Manifest', icons.supplies],
     ['comms', 'Comms', icons.comms],
+    ['requests', 'Crew Requests', icons.requests],
+    ['mining', 'Mining Survey', icons.mining],
+    ['shipyard', 'Ship Shops', icons.shipyard],
+    ['parts', 'Component Finder', icons.tech],
+    ['dps', 'DPS Calculator', icons.target],
+    ['fleet', 'My Fleet', icons.fleet],
+    ['trade', 'Trade Routes', icons.trade],
+    ['hangar', 'Executive Hangar', icons.hangar],
+    ['wikelo', 'Wikelo Emporium', icons.wikelo],
+    ['crafting', 'Crafting', icons.crafting],
+    ['blueprints', 'Blueprints & Reputation', icons.blueprints],
     ['setup', 'Mission Setup', icons.setup],
     ['crew', 'Crew Roster', icons.crew],
     ['launch', 'Launch Mode', icons.launch],
@@ -92,8 +254,14 @@ window.App = (() => {
 
   function paintRail() {
     $('#rail').innerHTML = RAIL.map((r) =>
-      r ? `<button class="rail-btn" data-go="${r[0]}">${r[2]}<span class="tip">${r[1]}</span></button>` : '<div class="spacer"></div>'
+      !r ? '<div class="spacer"></div>'
+        : r[0][0] === '@' ? `<button class="rail-btn rail-${r[0].slice(1)}">${r[2]}<span class="tip">${r[1]}</span></button>`
+        : `<button class="rail-btn" data-go="${r[0]}">${r[2]}<span class="tip">${r[1]}</span></button>`
     ).join('');
+    const sb = $('#rail .rail-search');
+    if (sb) sb.addEventListener('click', () => window.Search && Search.open());
+    const ab = $('#rail .rail-ai');
+    if (ab) ab.addEventListener('click', () => window.AIChat && AIChat.toggle());
   }
 
   // Unread message count on the Comms rail icon and tab.
@@ -107,9 +275,21 @@ window.App = (() => {
     }
   }
 
+  // New open requests from others since this person last looked.
+  function setRequestBadge(n) {
+    S.requestsNew = S.view === 'requests' ? 0 : n;
+    for (const b of $$('[data-go="requests"]')) {
+      let badge = b.querySelector('.badge');
+      if (!S.requestsNew) { if (badge) badge.remove(); continue; }
+      if (!badge) { badge = document.createElement('span'); badge.className = 'badge'; b.appendChild(badge); }
+      badge.textContent = S.requestsNew > 99 ? '99+' : S.requestsNew;
+    }
+  }
+
   function markNav() {
     const active = S.view === 'setup' && S.params.id ? 'setup' : S.view;
     $$('[data-go]').forEach((b) => b.classList.toggle('active', b.dataset.go === active || (b.dataset.go === 'dashboard' && active === 'dashboard')));
+    showActiveTab();
   }
 
   let leaving = false;
@@ -192,12 +372,19 @@ window.App = (() => {
     });
     window.orbit.on('toast', (t) => toast(t.level === 'error' ? 'Sync problem' : 'Transmission received', t.text, t.level));
     window.orbit.on('open', (o) => go(o.view, { id: o.eventId, channel: o.channel }));
+    // "Open in …" pressed in the in-game helper.
+    window.orbit.on('goto', (o) => { if (o && o.view) go(o.view, o.params || {}); });
     window.orbit.on('message', (m) => {
       const v = Views[S.view];
       if (S.view === 'comms' && v.onMessage && v.onMessage(m)) return; // already looking at it
       S.unread[m.channel] = (S.unread[m.channel] || 0) + 1;
       paintUnread();
       toast(`${m.from} · ${m.channelName}`, m.body, 'info', () => go('comms', { channel: m.channel }), 6000);
+    });
+    window.orbit.on('request', (r) => {
+      if (S.view === 'requests') { const v = Views.requests; if (v && v.refresh) v.refresh(); if (r.kind === 'new') call('requests.seen').catch(() => {}); }
+      else if (r.kind === 'new') setRequestBadge((S.requestsNew || 0) + 1);
+      toast(r.title, r.body, r.kind === 'new' ? 'info' : 'alert', () => go('requests'), 7000);
     });
     window.orbit.on('lan-peers', (peers) => {
       S.lan = { ...S.lan, peers };
@@ -230,6 +417,13 @@ window.App = (() => {
       if (g) go(g.dataset.go, { ...(g.dataset.id ? { id: g.dataset.id } : {}), ...(g.dataset.tab ? { tab: g.dataset.tab } : {}) });
     });
     $('#crew-badge').addEventListener('click', () => go('crew'));
+    $('#console-back').addEventListener('click', switchBack);
+    $('#presence-btn').addEventListener('click', togglePresence);
+    wireTabDrag();
+    wireTabScroll();
+    // Someone's heartbeat arrived (or ours changed): refresh the dots, not the whole screen.
+    window.orbit.on('presence', refreshPresence);
+    setInterval(refreshPresence, 30e3); // others drop to offline when their heartbeat goes stale
     document.addEventListener('keydown', (e) => {
       if (e.target.matches('input, textarea')) return;
       if (e.key === 'Escape' && Launch.isOpen()) Launch.close();
@@ -246,10 +440,12 @@ window.App = (() => {
     $('#view').innerHTML = '<div class="loader"><div class="planet"></div><div class="ring"></div></div>';
     wire();
     await load();
-    await go('dashboard');
+    const start = S.prefs.startTab;
+    await go(start && Views[start] ? start : 'dashboard');
   }
 
   addEventListener('DOMContentLoaded', boot);
 
-  return { S, call, can, go, load, focusEvent, userName, applyPrefs, paintBadge, paintUnread };
+  return { S, call, can, go, load, reload: scheduleReload, focusEvent, userName, applyPrefs, paintBadge, paintUnread, setRequestBadge,
+    TABS, tabOrder, paintTabs, isOnline, lastSeen, paintPresence };
 })();

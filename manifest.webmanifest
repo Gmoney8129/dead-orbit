@@ -1,7 +1,7 @@
 {
   "name": "Dead Orbit",
   "short_name": "Dead Orbit",
-  "description": "Mission countdowns, supplies and crew comms.",
+  "description": "Crew missions, countdowns, supplies and comms, plus Star Citizen trade, mining, crafting, parts and DPS tools.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

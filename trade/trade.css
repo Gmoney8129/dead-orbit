@@ -1,0 +1,89 @@
+/* Trade Routes. Reuses the Mining/Parts list styles (mn-*); no endless animations. */
+.trade { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.tr-head-r { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.tr-status { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.tr-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.tr-dot.ok { background: #3dff9a; box-shadow: 0 0 8px #3dff9a; }
+.tr-dot.bad { background: #ff4d6d; }
+.tr-dot.busy { background: var(--accent); animation: tr-blink 0.8s ease-in-out 6 alternate; }
+@keyframes tr-blink { to { opacity: 0.2; } }
+.tr-refresh { padding: 4px 10px; font-size: 11px; }
+.tr-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tr-main > .mn-body { flex: 1; }
+
+.tr-planner { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+.tr-controls { position: relative; z-index: 5; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; flex: none; }
+.tr-results { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px; }
+.tr-ship { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
+.tr-f { display: flex; flex-direction: column; gap: 4px; flex: 1 1 200px; min-width: 0; }
+.tr-f.sm { flex: 0 1 150px; }
+.tr-f > span { font-family: 'Orbitron'; font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+.tr-f input, .tr-f select { width: 100%; height: 36px; padding: 6px 10px; font-size: 13px; }
+.tr-sel option, .tr-sel optgroup { background: #0a0f1c; }
+.tr-sortl { margin-left: 10px; font-size: 11.5px; color: var(--muted); }
+
+.tr-best { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; margin-bottom: 14px; border-radius: 12px;
+  border: 1px solid rgba(61, 255, 154, 0.35); background: linear-gradient(90deg, rgba(61, 255, 154, 0.08), rgba(var(--accent-rgb), 0.04)); font-size: 14px; line-height: 1.5; }
+.tr-best small { display: block; font-family: 'Orbitron'; font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
+.tr-best-n { text-align: right; flex: none; }
+.tr-best-n b { display: block; font-family: 'Orbitron'; font-size: 24px; color: #3dff9a; text-shadow: 0 0 14px rgba(61, 255, 154, 0.4); }
+.tr-best-n small { font-family: 'Exo 2'; letter-spacing: 0; text-transform: none; font-size: 11.5px; }
+
+.tr-table td.l, .tr-table th.l { text-align: left; }
+.tr-table small { font-size: 11px; }
+.tr-table small.b { display: block; font-weight: 400; }
+.tr-table thead th small { display: inline; font-family: 'Exo 2'; letter-spacing: 0; text-transform: none; }
+.tr-table td { vertical-align: top; }
+.tr-table tbody th { vertical-align: top; }
+.tr-rank { color: var(--muted); font-family: 'Orbitron'; font-size: 11px; }
+.tr-term b { font-weight: 600; }
+.tr-px { font-family: 'Orbitron'; font-size: 11.5px; color: var(--accent); margin-left: 4px; }
+.tr-profit { font-family: 'Orbitron'; font-size: 13px; color: #3dff9a; }
+.tr-lim { color: var(--muted); }
+.tr-code { color: var(--muted); font-weight: 400; }
+.tr-ill { font-size: 10px; padding: 1px 6px; border-radius: 10px; border: 1px solid rgba(255, 77, 109, 0.6); color: #ff8fa3; font-weight: 500; vertical-align: 1px; }
+.tr-bestpx { color: #3dff9a; }
+.tr-old { opacity: 0.45; }
+.tr-pos { color: #3dff9a; }
+.tr-neg { color: #ff8fa3; }
+.tr-grp { text-align: center !important; border-bottom-color: rgba(var(--accent-rgb), 0.25) !important; }
+.tr-sim tbody tr[data-useship] { cursor: pointer; }
+.tr-sim tbody tr[data-useship]:hover { background: rgba(var(--accent-rgb), 0.07); }
+.tr-me { background: rgba(var(--accent-rgb), 0.12); }
+.tr-you { font-size: 10px; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--accent); color: var(--accent); font-weight: 500; margin-left: 4px; }
+.tr-simkey { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--muted); margin: 0 0 8px; }
+.tr-simkey b { color: var(--text); font-weight: 600; }
+.tr-vq { margin-left: auto; height: 28px; padding: 3px 10px; font-size: 12px; width: 180px; font-family: 'Exo 2'; letter-spacing: 0; text-transform: none; }
+
+.tr-code-b { flex: none; min-width: 46px; padding: 4px 6px; border-radius: 7px; text-align: center; font-family: 'Orbitron'; font-size: 10px; letter-spacing: 0.08em;
+  color: var(--accent); border: 1px solid rgba(var(--accent-rgb), 0.35); background: rgba(var(--accent-rgb), 0.06); }
+.tr-code-b.big { min-width: 70px; padding: 12px 8px; font-size: 14px; }
+.tr-subtabs { align-items: center; margin-bottom: 6px; }
+.tr-subtabs .grow { flex: 1; }
+.tr-subtabs select { width: auto; min-width: 150px; }
+.mn-stats .tr-sub { display: block; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr-two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+@media (max-width: 1100px) { .tr-two { grid-template-columns: 1fr; } }
+
+/* Ship search picker */
+.tr-combo { position: relative; }
+.tr-combo input { padding-right: 110px; }
+.tr-combo-scu { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 11.5px; color: var(--muted); pointer-events: none; }
+.tr-menu { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 40; max-height: 340px; overflow-y: auto; padding: 4px;
+  border-radius: 10px; border: 1px solid rgba(var(--accent-rgb), 0.35); background: #0a0f1c; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6); }
+.tr-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 7px 10px; border-radius: 7px; text-align: left; color: var(--text); font: inherit; font-size: 13px; }
+.tr-opt small { color: var(--muted); font-size: 11.5px; flex: none; }
+.tr-opt:hover, .tr-opt.act { background: rgba(var(--accent-rgb), 0.12); }
+.tr-opt.cur span { color: var(--accent); font-weight: 600; }
+.tr-none { padding: 10px; color: var(--muted); font-size: 13px; }
+
+/* Stock levels (UEX inventory status 1-7) */
+.tr-lvl { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; white-space: nowrap; }
+.tr-lvl-bar { display: inline-flex; gap: 2px; }
+.tr-lvl-bar i { width: 5px; height: 11px; border-radius: 1.5px; background: rgba(255, 255, 255, 0.1); }
+.tr-lvl.g { color: #3dff9a; } .tr-lvl.g i.on { background: #3dff9a; }
+.tr-lvl.b { color: var(--accent); } .tr-lvl.b i.on { background: var(--accent); }
+.tr-lvl.o { color: #ffb347; } .tr-lvl.o i.on { background: #ffb347; }
+.tr-lvl.r { color: #ff8fa3; } .tr-lvl.r i.on { background: #ff4d6d; }
+.tr-inv { display: block; font-size: 12px; margin-bottom: 2px; }
+.tr-max { color: var(--text); font-weight: 600; }

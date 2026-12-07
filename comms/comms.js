@@ -19,6 +19,8 @@ Views.comms = (() => {
         <section class="panel ch-panel" style="--i:0">
           <div class="panel-title">Channels</div>
           <div class="ch-list scroll" id="ch-list"></div>
+          <div class="on-head"><span class="label">Crew online</span><span class="on-count" id="on-count"></span></div>
+          <div class="on-list scroll" id="on-list"></div>
           <div class="link-state" id="link-state"></div>
         </section>
         <section class="panel chat-panel" style="--i:1">
@@ -64,7 +66,20 @@ Views.comms = (() => {
     paintLink();
     paintMe();
     loadMessages(true);
+    paintOnline();
     setTimeout(() => input.focus(), 300);
+  }
+
+  // Who is here right now: online first, then by name.
+  function paintOnline() {
+    if (!root || !root.isConnected) return;
+    const box = root.querySelector('#on-list');
+    if (!box) return;
+    const users = App.S.users.slice().sort((a, b) => App.isOnline(b.id) - App.isOnline(a.id) || a.name.localeCompare(b.name));
+    const n = users.filter((u) => App.isOnline(u.id)).length;
+    root.querySelector('#on-count').textContent = `${n} of ${users.length}`;
+    box.innerHTML = users.map((u) => `<div class="on-row ${App.isOnline(u.id) ? '' : 'away'}" title="${esc(App.lastSeen(u.id))}">
+      <span class="on-dot ${App.isOnline(u.id) ? '' : 'off'}"></span><b>${esc(u.name)}</b>${App.S.me && App.S.me.id === u.id ? '<em>you</em>' : ''}<small>${esc(App.isOnline(u.id) ? 'Online' : App.lastSeen(u.id).replace('Last seen ', ''))}</small></div>`).join('');
   }
 
   function switchTo(c) {
@@ -231,6 +246,7 @@ Views.comms = (() => {
     paintChannels();
     paintHead();
     paintLink();
+    paintOnline();
     if (!editingMe) paintMe();
     loadMessages(false);
   }
@@ -239,6 +255,7 @@ Views.comms = (() => {
     render,
     refresh,
     onSync: () => root && root.isConnected && paintLink(),
+    onPresence: paintOnline,
     // A message arrived: if it is for the open channel, it is already being shown.
     onMessage: (m) => m.channel === channel,
     leave: () => window.orbit.call('comms.active', false),

@@ -1,0 +1,35 @@
+/* Blueprints tab (blueprints.js). Lists and panels reuse the Mining tab's mn-* layout. */
+.bp { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.bp-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.bp-sel { display: flex; gap: 8px; }
+.bp-sel select { flex: 1; min-width: 0; }
+.bp-ico { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 8px; font: 700 13px 'Orbitron', sans-serif;
+  color: var(--accent); border: 1px solid rgba(var(--accent-rgb), 0.35); background: rgba(var(--accent-rgb), 0.08); }
+.bp-ico.big { width: 46px; height: 46px; font-size: 19px; }
+.bp-ico.t-armour { color: #9fd7ff; }
+.bp-ico.t-ship_weapons, .bp-ico.t-weapons { color: #ff8f7a; }
+.bp-ico.t-components { color: #ffd27a; }
+.bp-ico.t-medical { color: #7dffb0; }
+.bp-own { color: var(--accent); font-style: normal; }
+.bp-mine.on { color: #021016; background: var(--accent); border-color: var(--accent); }
+.bp-mats { display: flex; flex-wrap: wrap; gap: 6px; }
+.bp-route { margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(var(--accent-rgb), 0.16); background: rgba(5, 6, 10, 0.35); }
+.bp-route-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.bp-route-h small { color: var(--muted); }
+.bp-link { padding: 4px 10px; font-size: 12px; }
+.bp-table th.l { font-weight: 600; }
+.bp-tag { padding: 0 5px; border-radius: 4px; font-size: 10px; color: var(--muted); border: 1px solid rgba(var(--accent-rgb), 0.25); }
+.bp-tag.il { color: #ff8f7a; border-color: rgba(255, 110, 90, 0.4); }
+.bp-ladder { display: flex; flex-wrap: wrap; gap: 6px; }
+.bp-rung { display: flex; flex-direction: column; padding: 6px 10px; border-radius: 9px; border: 1px solid rgba(var(--accent-rgb), 0.2); background: rgba(var(--accent-rgb), 0.05); }
+.bp-rung small { color: var(--muted); font-size: 11px; }
+.bp-tier { margin-top: 12px; }
+.bp-tier-h { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.bp-tier-h small { color: var(--muted); }
+.bp-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.bp-go { cursor: pointer; }
+.bp-go:hover { border-color: var(--accent); color: var(--text); }
+.bp-go.mine { border-color: rgba(var(--accent-rgb), 0.6); }
+.cr-ranks { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.bp-table td.l, .bp-table th.l { text-align: left; }
+.bp-table .tr-sub { display: block; margin-top: 1px; color: var(--muted); font-size: 11px; font-weight: 400; }

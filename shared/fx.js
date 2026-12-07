@@ -9,6 +9,11 @@ window.FX = (() => {
   let mouse = { x: 0.5, y: 0.5 }, eased = { x: 0.5, y: 0.5 };
   let warp = 0, warpTarget = 0; // 0 = drift, 1 = streaking stars (launch mode)
   let palette = 'Dark';
+  let custom = null; // nebula colours from a theme in themes.js ([[r,g,b] x3])
+  let nebKey = '';
+  let bg = '#05060a';
+  let density = 1; // star count multiplier from Settings (0 = none, 2 = double)
+  let volume = 0.7; // sound cue loudness from Settings
   let motion = true;
   let last = performance.now();
 
@@ -24,7 +29,7 @@ window.FX = (() => {
     canvas.width = W * dpr; canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // Capped so very wide screens don't draw thousands of stars.
-    const n = Math.min(700, Math.round((W * H) / 3200));
+    const n = Math.min(1000, Math.round(Math.min(700, (W * H) / 3200) * density));
     stars = Array.from({ length: n }, () => makeStar(true));
     paintNebula();
   }
@@ -75,8 +80,8 @@ window.FX = (() => {
     const off = document.createElement('canvas');
     off.width = Math.ceil(W * 1.2); off.height = Math.ceil(H * 1.2);
     const g = off.getContext('2d');
-    const cols = NEB[palette] || NEB.Dark;
-    const rnd = mulberry(palette.length * 977);
+    const cols = custom || NEB[palette] || NEB.Dark;
+    const rnd = mulberry((palette.length + cols[0][0]) * 977);
     for (let i = 0; i < 14; i++) {
       const [r, gg, b] = cols[i % cols.length];
       const x = rnd() * off.width, y = rnd() * off.height, rad = (0.18 + rnd() * 0.35) * Math.max(W, H);
@@ -89,6 +94,117 @@ window.FX = (() => {
       g.fillRect(0, 0, off.width, off.height);
     }
     nebula = off;
+    paintPlanet();
+  }
+
+  // ---- Planet background (Settings → Background → Planet) ----
+  // A ringed gas giant rising in the lower right with a small moon, coloured from the
+  // theme: its bands from the nebula colours, its atmosphere and rings from the accent.
+  // The banded surface is painted once (tiling sideways) and slid slowly to turn it;
+  // the light, the night side and the atmosphere sit on top, painted once too.
+  let scene = 'stars';
+  let planet = null;
+  let atmo = [0, 229, 255];
+  const lift = (c, k) => c.map((v) => Math.min(255, Math.round(v * k)));
+  const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  function paintPlanet() {
+    planet = null;
+    if (scene !== 'planet' || !W || !H) return;
+    const cols = custom || NEB[palette] || NEB.Dark;
+    const R = Math.round(Math.max(W * 0.34, H * 0.55));
+    const rnd = mulberry(cols[0][0] * 131 + cols[1][1] * 17 + cols[2][2] * 3 + 7);
+
+    // Surface: four radii wide so it tiles; drawn at most ~700 px tall and scaled up.
+    const k = Math.min(1, 700 / (2 * R)), tw = Math.round(4 * R * k), th = Math.round(2 * R * k);
+    const tex = document.createElement('canvas'); tex.width = tw; tex.height = th;
+    const g = tex.getContext('2d');
+    const tones = [lift(cols[0], 1.6), lift(cols[1], 2.1), lift(cols[2], 1.8), lift(atmo, 0.55)];
+    g.fillStyle = rgba(tones[0], 1); g.fillRect(0, 0, tw, th);
+    for (let i = 0; i < 54; i++) {
+      const y = rnd() * th, h = (0.008 + rnd() * 0.07) * th, c = lift(tones[i % tones.length], 0.65 + rnd() * 0.75);
+      const amp = rnd() * h * 0.7, f = (1 + Math.floor(rnd() * 5)) * Math.PI * 2 / tw, ph = rnd() * 6;
+      g.fillStyle = rgba(c, 0.18 + rnd() * 0.4);
+      g.beginPath(); g.moveTo(0, y + Math.sin(ph) * amp);
+      for (let x = 0; x <= tw; x += tw / 96) g.lineTo(x, y + Math.sin(x * f + ph) * amp);
+      for (let x = tw; x >= 0; x -= tw / 96) g.lineTo(x, y + h + Math.sin(x * f + ph + 1.3) * amp);
+      g.closePath(); g.fill();
+    }
+    for (let i = 0; i < 7; i++) { // storms, drawn twice so they wrap round
+      const x = rnd() * tw, y = th * (0.2 + rnd() * 0.6), rx = th * (0.03 + rnd() * 0.07), c = lift(tones[1 + (i % 3)], 1.1);
+      for (const dx of [0, -tw]) {
+        const gr = g.createRadialGradient(x + dx, y, 0, x + dx, y, rx);
+        gr.addColorStop(0, rgba(c, 0.55)); gr.addColorStop(0.6, rgba(c, 0.25)); gr.addColorStop(1, rgba(c, 0));
+        g.save(); g.translate(x + dx, y); g.scale(1, 0.45); g.translate(-(x + dx), -y);
+        g.fillStyle = gr; g.beginPath(); g.arc(x + dx, y, rx, 0, Math.PI * 2); g.fill(); g.restore();
+      }
+    }
+
+    // Light, night side and atmosphere, around a centre at (S/2, S/2).
+    const S = Math.ceil(R * 2.5), m = S / 2;
+    const shade = document.createElement('canvas'); shade.width = S; shade.height = S;
+    const s = shade.getContext('2d');
+    const halo = s.createRadialGradient(m, m, R * 0.92, m, m, R * 1.16);
+    halo.addColorStop(0, rgba(atmo, 0.45)); halo.addColorStop(0.35, rgba(atmo, 0.16)); halo.addColorStop(1, rgba(atmo, 0));
+    s.fillStyle = halo; s.fillRect(0, 0, S, S);
+    s.save(); s.beginPath(); s.arc(m, m, R, 0, Math.PI * 2); s.clip();
+    s.clearRect(0, 0, S, S); // the surface shows through here
+    const rim = s.createRadialGradient(m, m, R * 0.78, m, m, R);
+    rim.addColorStop(0, rgba(atmo, 0)); rim.addColorStop(1, rgba(atmo, 0.42));
+    s.fillStyle = rim; s.fillRect(0, 0, S, S);
+    const sun = s.createRadialGradient(m - R * 0.5, m - R * 0.55, 0, m - R * 0.5, m - R * 0.55, R * 1.1);
+    sun.addColorStop(0, 'rgba(255,255,255,0.20)'); sun.addColorStop(1, 'rgba(255,255,255,0)');
+    s.fillStyle = sun; s.fillRect(0, 0, S, S);
+    const night = s.createLinearGradient(m - R * 0.7, m - R * 0.7, m + R * 0.7, m + R * 0.7);
+    night.addColorStop(0, 'rgba(0,0,0,0)'); night.addColorStop(0.42, 'rgba(0,0,0,0.12)'); night.addColorStop(0.78, rgba(lift(bgRGB(), 1), 0.9)); night.addColorStop(1, rgba(lift(bgRGB(), 1), 0.97));
+    s.fillStyle = night; s.fillRect(0, 0, S, S);
+    s.restore();
+
+    // Rings: a tilted ellipse of thin bands, drawn whole behind the planet and again
+    // (front half only) over it.
+    const RW = Math.ceil(R * 4.2), RH = Math.ceil(R * 1.1), ring = document.createElement('canvas');
+    ring.width = RW; ring.height = RH;
+    const r = ring.getContext('2d');
+    for (let i = 0; i < 26; i++) {
+      const f = 1.35 + i * 0.026 + rnd() * 0.01;
+      r.strokeStyle = rgba(lift(i % 3 ? atmo : tones[1], 0.6 + rnd() * 0.5), 0.05 + rnd() * 0.22);
+      r.lineWidth = Math.max(1, R * (0.008 + rnd() * 0.02));
+      r.beginPath(); r.ellipse(RW / 2, RH / 2, R * f, R * f * 0.2, 0, 0, Math.PI * 2); r.stroke();
+    }
+
+    // The moon.
+    const mr = Math.max(14, R * 0.085), MS = Math.ceil(mr * 2.6), moon = document.createElement('canvas');
+    moon.width = MS; moon.height = MS;
+    const mo = moon.getContext('2d'), mm = MS / 2;
+    const mg = mo.createRadialGradient(mm - mr * 0.4, mm - mr * 0.4, mr * 0.1, mm, mm, mr);
+    mg.addColorStop(0, rgba(lift(tones[2], 1.5), 1)); mg.addColorStop(0.7, rgba(lift(tones[0], 0.8), 1)); mg.addColorStop(1, rgba(lift(tones[0], 0.35), 1));
+    const mh = mo.createRadialGradient(mm, mm, mr * 0.95, mm, mm, mr * 1.3);
+    mh.addColorStop(0, rgba(atmo, 0.25)); mh.addColorStop(1, rgba(atmo, 0));
+    mo.fillStyle = mh; mo.fillRect(0, 0, MS, MS);
+    mo.fillStyle = mg; mo.beginPath(); mo.arc(mm, mm, mr, 0, Math.PI * 2); mo.fill();
+
+    planet = { R, tex, tw, th, shade, S, ring, RW, RH, moon, MS, tilt: -0.32 };
+  }
+  function bgRGB() { const n = parseInt((bg || '#05060a').slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+
+  function drawPlanet(now) {
+    const p = planet, t = now / 1000;
+    const cx = W * 0.8 - (eased.x - 0.5) * 22, cy = H * 0.98 - (eased.y - 0.5) * 16;
+    ctx.globalAlpha = Math.max(0, 1 - warp * 1.4);
+    if (ctx.globalAlpha <= 0) { ctx.globalAlpha = 1; return; }
+    // Moon (behind the rings, far away: moves less).
+    ctx.drawImage(p.moon, W * 0.17 - (eased.x - 0.5) * 8 - p.MS / 2, H * 0.2 - (eased.y - 0.5) * 6 - p.MS / 2);
+    const ringAt = () => { ctx.save(); ctx.translate(cx, cy); ctx.rotate(p.tilt); };
+    ringAt(); ctx.drawImage(p.ring, -p.RW / 2, -p.RH / 2); ctx.restore();
+    // Surface, turning slowly.
+    const scale = (2 * p.R) / p.th, w = p.tw * scale, off = motion ? (t * p.R * 0.006) % w : 0;
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, p.R, 0, Math.PI * 2); ctx.clip();
+    ctx.drawImage(p.tex, cx - p.R - off, cy - p.R, w, 2 * p.R);
+    ctx.drawImage(p.tex, cx - p.R - off + w, cy - p.R, w, 2 * p.R);
+    ctx.restore();
+    ctx.drawImage(p.shade, cx - p.S / 2, cy - p.S / 2);
+    // Front half of the rings over the planet.
+    ringAt(); ctx.beginPath(); ctx.rect(-p.RW / 2, 0, p.RW, p.RH / 2); ctx.clip(); ctx.drawImage(p.ring, -p.RW / 2, -p.RH / 2); ctx.restore();
+    ctx.globalAlpha = 1;
   }
 
   function mulberry(a) {
@@ -107,7 +223,7 @@ window.FX = (() => {
     eased.y += (mouse.y - eased.y) * 0.04;
     warp += (warpTarget - warp) * Math.min(1, dt * 1.5);
 
-    ctx.fillStyle = '#05060a';
+    ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
     if (nebula) {
       const t = now / 1000;
@@ -163,6 +279,7 @@ window.FX = (() => {
       }
     }
     ctx.globalAlpha = 1;
+    if (planet) drawPlanet(now);
   }
   const HUE = { c: 'rgb(140,240,255)', o: 'rgb(255,200,140)', w: 'rgb(242,242,242)' };
 
@@ -208,14 +325,15 @@ window.FX = (() => {
     layer.appendChild(r);
     setTimeout(() => r.remove(), 600);
     if (motion && t.matches('.btn-ghost, .btn-primary')) spark(e.clientX, e.clientY, 5, 30);
-    sound(t.matches('.btn-primary') ? 'confirm' : 'click');
+    // With the starship cursor every click already plays its laser.
+    if (!document.body.classList.contains('ship-cursor')) sound(t.matches('.btn-primary') ? 'confirm' : 'click');
   });
 
   // ---- Sound cues (synthesized, no audio files) ----
   let audio = null;
   let soundOn = true;
   function sound(kind) {
-    if (!soundOn) return;
+    if (!soundOn || volume <= 0) return;
     try {
       audio = audio || new AudioContext();
       const t = audio.currentTime;
@@ -229,26 +347,31 @@ window.FX = (() => {
         error: [220, 140, 0.1, 0.25, 'sawtooth'],
         alert: [880, 660, 0.12, 0.5, 'square'],
         tick: [1800, 1800, 0.02, 0.03, 'sine'],
+        laser: [1700, 240, 0.035, 0.13, 'sawtooth'],
+        boom: [190, 32, 0.16, 0.55, 'sawtooth'], // an enemy ship blows up
+        missile: [260, 1300, 0.08, 0.34, 'sawtooth'], // a missile launches
+        lock: [1560, 1560, 0.045, 0.06, 'square'], // it locks on
       }[kind] || [1000, 1000, 0.03, 0.05, 'sine'];
       const [f0, f1, vol, dur, type] = spec;
       o.type = type;
       o.frequency.setValueAtTime(f0, t);
       o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-      g.gain.setValueAtTime(vol, t);
+      g.gain.setValueAtTime(vol * volume / 0.7, t); // 0.7 = the volume these were tuned at
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       o.start(t); o.stop(t + dur + 0.02);
       if (kind === 'alert') {
         const o2 = audio.createOscillator(), g2 = audio.createGain();
         o2.connect(g2); g2.connect(audio.destination);
         o2.type = 'square'; o2.frequency.setValueAtTime(880, t + 0.22);
-        g2.gain.setValueAtTime(0.0001, t); g2.gain.setValueAtTime(0.1, t + 0.22); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+        g2.gain.setValueAtTime(0.0001, t); g2.gain.setValueAtTime(0.1 * volume / 0.7, t + 0.22); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
         o2.start(t); o2.stop(t + 0.5);
       }
     } catch {}
   }
 
   // Without motion the field is drawn once (and again on resize or theme change).
-  const still = () => { if (!motion && warp <= 0.01) frame(performance.now()); };
+  // Also when the loop is paused (window in the background), so a change still shows.
+  const still = () => { if (!raf && warp <= 0.01) frame(performance.now()); };
   addEventListener('resize', () => { resize(); still(); });
   resize();
   frame(performance.now());
@@ -258,7 +381,21 @@ window.FX = (() => {
     spark,
     sound,
     setWarp: (v) => { warpTarget = v; schedule(); },
-    setTheme: (t) => { palette = NEB[t] ? t : 'Dark'; paintNebula(); still(); },
+    setTheme: (t) => { palette = NEB[t] ? t : 'Dark'; custom = null; paintNebula(); still(); },
+    // From themes.js: nebula colours and the space colour behind the stars.
+    setNebula: (cols, back, accent) => {
+      const key = JSON.stringify([cols, back, accent]);
+      if (key === nebKey) return;
+      nebKey = key;
+      custom = Array.isArray(cols) && cols.length ? cols : null;
+      if (back) bg = back;
+      if (Array.isArray(accent) && accent.length === 3) atmo = accent;
+      paintNebula(); still();
+    },
+    // Background: 'stars' (the starfield and nebula) or 'planet' (the same, plus a ringed planet and a moon).
+    setScene: (v) => { const s = v === 'planet' ? 'planet' : 'stars'; if (s === scene) return; scene = s; paintPlanet(); still(); },
+    setStars: (d) => { const v = Math.min(2, Math.max(0, Number(d))); if (!Number.isFinite(v) || v === density) return; density = v; resize(); still(); },
+    setVolume: (v) => { volume = Math.min(1, Math.max(0, Number(v) || 0)); },
     setMotion: (on) => { motion = !!on; document.body.classList.toggle('no-motion', !on); last = performance.now(); schedule(); still(); },
     setSound: (on) => (soundOn = !!on),
   };

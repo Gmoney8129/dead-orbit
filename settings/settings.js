@@ -2,9 +2,11 @@
 Views.settings = (() => {
   const { esc, fmt, icons, primary } = UI;
   let root = null;
-  const THEMES = { Dark: 'Deep space, cyan instruments', Nebula: 'Violet nebula glow', Eclipse: 'Black sun, solar-orange corona' };
   const MS = [[604800, 'T-7d'], [259200, 'T-3d'], [86400, 'T-24h'], [43200, 'T-12h'], [3600, 'T-1h'], [900, 'T-15m']];
 
+  const pctLabel = (v) => Math.round(v * 100) + '%';
+  const slider = (id, label, v, min, max, step, show) =>
+    `<label class="sl"><span>${label}</span><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${v}"><b id="${id}-v">${show(+v)}</b></label>`;
   const tog = (id, on, label, disabled = false) =>
     `<label class="tog"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span class="track"><span class="knob"></span></span><span>${label}</span></label>`;
 
@@ -18,20 +20,69 @@ Views.settings = (() => {
       <div class="console">
         <div class="view-head"><div><h1>Command Console</h1><div class="sub">Systems configuration</div></div></div>
         <div class="console-grid scroll">
-          <section class="panel" style="--i:0">
-            <div class="panel-title">Theme Selection</div>
-            <div class="theme-list">${Object.entries(THEMES).map(([t, d]) => `
-              <label class="theme-opt radio">
-                <input type="radio" name="theme" value="${t}" ${p.theme === t ? 'checked' : ''}><span class="ring"></span>
-                <span class="theme-prev tp-${t.toLowerCase()}"><i></i><i></i><i></i><b></b></span>
-                <span><b>${t}</b><small>${d}</small></span>
+          <section class="panel theme-panel" style="--i:0">
+            <div class="panel-title">Theme Selection<span class="grow"></span><span class="count">${Themes.names().length} themes</span></div>
+            <div class="theme-grid">${Themes.names().map((t) => `
+              <label class="theme-card ${(p.theme || 'Dark') === t ? 'on' : ''}" title="${esc(Themes.get(t)[0])}">
+                <input type="radio" name="theme" value="${esc(t)}" ${(p.theme || 'Dark') === t ? 'checked' : ''}>
+                ${Themes.preview(t)}
+                <b>${esc(t)}</b><small>${esc(Themes.get(t)[0])}</small>
               </label>`).join('')}</div>
-            <div class="tog-list">
-              ${tog('p-motion', p.motion !== false, 'Animations (off uses the least CPU)')}
-              ${tog('p-sound', p.sound !== false, 'Console sound cues')}
-              ${tog('p-clock', !!p.clock24, '24-hour clock (13:00 instead of 1:00 PM)')}
+            <div class="accent-row">
+              <span class="label">Accent colour</span>
+              <input type="color" id="p-accent" value="${p.accent || Themes.get(p.theme)[1]}" title="Pick any colour for buttons, glows and highlights">
+              <span class="accent-note" id="accent-note">${p.accent ? 'Custom colour' : 'The theme’s own colour'}</span>
+              <button class="btn-ghost" id="accent-reset" ${p.accent ? '' : 'hidden'}>Use theme colour</button>
+            </div>
+            <div class="accent-row">
+              <span class="label">Background</span>
+              <div class="scene-pick" id="p-scene">
+                <button type="button" data-scene="stars" class="${p.scene === 'planet' ? '' : 'on'}"><i class="sc-ico sc-stars"></i>Stars</button>
+                <button type="button" data-scene="planet" class="${p.scene === 'planet' ? 'on' : ''}"><i class="sc-ico sc-planet"></i>Planet</button>
+              </div>
+              <span class="accent-note">Works with every theme</span>
             </div>
           </section>
+
+          <section class="panel" style="--i:0">
+            <div class="panel-title">Display & Controls</div>
+            <div class="sl-list">
+              ${slider('p-scale', 'Interface size', p.scale ?? 1, 0.7, 1.4, 0.05, pctLabel)}
+              ${slider('p-opacity', 'Panel darkness', p.opacity ?? 0.19, 0, 1, 0.05, pctLabel)}
+              ${slider('p-stars', 'Star density', p.stars ?? 1, 0, 2, 0.1, pctLabel)}
+              ${slider('p-volume', 'Sound volume', p.volume ?? 0.7, 0, 1, 0.05, pctLabel)}
+            </div>
+            <div class="tog-list">
+              ${tog('p-glow', p.glow !== false, 'Neon glow')}
+              ${tog('p-motion', p.motion !== false, 'Animations (off uses the least CPU)')}
+              ${tog('p-sound', p.sound !== false, 'Console sound cues')}
+              ${tog('p-ship', p.shipCursor !== false, 'Starship cursor (fires lasers when you click)')}
+              ${tog('p-foes', p.enemies !== false, `Enemy ships to shoot down: click for lasers, right-click for a lock-on missile (${(window.ShipCursor && ShipCursor.kills) || 0} kills so far)`)}
+              ${tog('p-clock', !!p.clock24, '24-hour clock (13:00 instead of 1:00 PM)')}
+            </div>
+            <button class="btn-ghost" id="disp-reset" style="margin-top:14px">Reset display to defaults</button>
+          </section>
+
+          <section class="panel" style="--i:1">
+            <div class="panel-title">Tab Bar</div>
+            <p class="hint">Drag the tabs along the top bar to put them in any order. Untick a tab to hide it; everything stays on the left rail.</p>
+            <div class="field"><span class="label">Open on start</span><div id="p-start"></div></div>
+            <div class="tab-list" id="tab-list"></div>
+            <button class="btn-ghost" id="tabs-reset">Reset order and show all</button>
+          </section>
+
+          ${web ? '' : `<section class="panel" style="--i:1">
+            <div class="panel-title">In-game Helper<span class="grow"></span><span class="count" id="hp-state"></span></div>
+            <p class="hint">A small window with the AI and search that pops up over your game with a hotkey, then hides again. It is only a window of this app: it never reads or touches the game, so Easy Anti-Cheat has nothing to object to. Set the game to <b>Borderless</b> or <b>Windowed</b>; nothing can show over exclusive full screen.</p>
+            ${tog('hp-on', p.helper !== false, 'Hotkey on')}
+            <div class="field" style="margin-top:12px"><span class="label">Hotkey</span><div id="hp-key"></div></div>
+            <div class="sl-list">${slider('hp-op', 'Window opacity', p.helperOpacity ?? 0.92, 0.35, 1, 0.05, pctLabel)}</div>
+            <div class="tog-list">${tog('hp-auto', p.helperAutoHide !== false, 'Hide when I click back into the game')}</div>
+            <div class="console-actions">
+              <button class="btn-secondary" id="hp-show">Show it now</button>
+              <button class="btn-ghost" id="hp-reset">Reset position</button>
+            </div>
+          </section>`}
 
           <section class="panel" style="--i:1">
             <div class="panel-title">Notifications</div>
@@ -89,13 +140,63 @@ Views.settings = (() => {
         App.applyPrefs();
       } catch {}
     };
-    UI.$$('input[name="theme"]', root).forEach((r) => r.addEventListener('change', () => savePrefs({ theme: r.value })));
+    // Theme cards, accent colour
+    UI.$$('input[name="theme"]', root).forEach((r) => r.addEventListener('change', async () => {
+      UI.$$('.theme-card', root).forEach((c) => c.classList.toggle('on', c.contains(r)));
+      await savePrefs({ theme: r.value });
+      if (!App.S.prefs.accent) root.querySelector('#p-accent').value = Themes.get(r.value)[1];
+      FX.sound('confirm');
+    }));
+    const accent = root.querySelector('#p-accent');
+    const paintAccent = () => {
+      root.querySelector('#accent-note').textContent = App.S.prefs.accent ? 'Custom colour' : 'The theme’s own colour';
+      root.querySelector('#accent-reset').hidden = !App.S.prefs.accent;
+    };
+    // Live while picking, saved when the picker closes.
+    accent.addEventListener('input', () => Themes.apply(App.S.prefs.theme || 'Dark', { accent: accent.value, opacity: App.S.prefs.opacity ?? null }));
+    accent.addEventListener('change', async () => { await savePrefs({ accent: accent.value }); paintAccent(); });
+    root.querySelector('#accent-reset').addEventListener('click', async () => {
+      await savePrefs({ accent: '' });
+      accent.value = Themes.get(App.S.prefs.theme)[1];
+      paintAccent();
+    });
+
+    UI.$$('#p-scene [data-scene]', root).forEach((b) => b.addEventListener('click', async () => {
+      UI.$$('#p-scene [data-scene]', root).forEach((x) => x.classList.toggle('on', x === b));
+      await savePrefs({ scene: b.dataset.scene });
+      FX.sound('confirm');
+    }));
+
+    // Sliders: preview while dragging, save on release.
+    const live = {
+      'p-opacity': (v) => Themes.apply(App.S.prefs.theme || 'Dark', { accent: App.S.prefs.accent || '', opacity: v }),
+      'p-stars': (v) => FX.setStars(v),
+      'p-volume': (v) => { FX.setVolume(v); FX.sound('click'); },
+    };
+    const key = { 'p-scale': 'scale', 'p-opacity': 'opacity', 'p-stars': 'stars', 'p-volume': 'volume' };
+    for (const id of Object.keys(key)) {
+      const el = root.querySelector('#' + id);
+      el.addEventListener('input', () => {
+        root.querySelector(`#${id}-v`).textContent = pctLabel(+el.value);
+        if (live[id]) live[id](+el.value);
+      });
+      el.addEventListener('change', () => savePrefs({ [key[id]]: +el.value }));
+    }
+    root.querySelector('#p-glow').addEventListener('change', (e) => savePrefs({ glow: e.target.checked }));
+    root.querySelector('#disp-reset').addEventListener('click', async () => {
+      await savePrefs({ scale: 1, opacity: null, stars: 1, volume: 0.7, glow: true, accent: '' });
+      render(root);
+    });
+    paintTabList();
     root.querySelector('#p-motion').addEventListener('change', (e) => savePrefs({ motion: e.target.checked }));
     root.querySelector('#p-sound').addEventListener('change', (e) => savePrefs({ sound: e.target.checked }));
+    root.querySelector('#p-ship').addEventListener('change', (e) => savePrefs({ shipCursor: e.target.checked }));
+    root.querySelector('#p-foes').addEventListener('change', (e) => savePrefs({ enemies: e.target.checked }));
     root.querySelector('#p-clock').addEventListener('change', async (e) => {
       await savePrefs({ clock24: e.target.checked });
       UI.toast('Clock set', e.target.checked ? '24-hour: 13:00' : '12-hour: 1:00 PM');
     });
+    if (!web) wireHelper(savePrefs);
     root.querySelector('#n-on').addEventListener('change', (e) => savePrefs({ notifications: { enabled: e.target.checked } }));
     root.querySelector('#n-desk').addEventListener('change', async (e) => {
       // Phones/browsers only show notifications after the person allows them.
@@ -146,6 +247,74 @@ Views.settings = (() => {
     onSync();
   }
 
+  // In-game Helper panel. The keys match HELPER_KEYS in src/core/api.js.
+  const HELPER_KEYS = [['Control+Shift+Space', 'Ctrl + Shift + Space'], ['Alt+Shift+Space', 'Alt + Shift + Space'], ['Control+Shift+H', 'Ctrl + Shift + H'],
+    ['Alt+Shift+D', 'Alt + Shift + D'], ['Control+Shift+F1', 'Ctrl + Shift + F1'], ['Capslock', 'Caps Lock'], ['Shift+Capslock', 'Shift + Caps Lock']];
+  async function paintHelper() {
+    const el = root && root.querySelector('#hp-state');
+    if (!el) return;
+    let s = null;
+    try { s = await App.call('helper.status'); } catch {}
+    if (!s || !s.available) { el.textContent = ''; return; }
+    const label = (HELPER_KEYS.find(([k]) => k === s.key) || [0, s.key])[1];
+    el.textContent = !s.on ? 'Off' : s.registered ? `Ready · ${label}` : 'Key unavailable';
+    el.classList.toggle('bad', s.on && !s.registered);
+    if (s.on && s.error) el.title = s.error; else el.removeAttribute('title');
+  }
+  function wireHelper(savePrefs) {
+    const p = App.S.prefs;
+    const save = async (patch) => { await savePrefs(patch); paintHelper(); };
+    root.querySelector('#hp-on').addEventListener('change', (e) => save({ helper: e.target.checked }));
+    root.querySelector('#hp-auto').addEventListener('change', (e) => save({ helperAutoHide: e.target.checked }));
+    UI.holoSelect(root.querySelector('#hp-key'), {
+      options: HELPER_KEYS.map(([value, label]) => ({ value, label })),
+      value: p.helperKey || HELPER_KEYS[0][0],
+      onChange: async (v) => {
+        await save({ helperKey: v });
+        const s = await App.call('helper.status').catch(() => null);
+        if (s && s.on && !s.registered) UI.toast('Hotkey taken', s.error || 'Another program uses that key. Pick a different one.', 'error');
+      },
+    });
+    const op = root.querySelector('#hp-op');
+    op.addEventListener('input', () => { root.querySelector('#hp-op-v').textContent = pctLabel(+op.value); });
+    op.addEventListener('change', () => save({ helperOpacity: +op.value }));
+    root.querySelector('#hp-show').addEventListener('click', () => App.call('helper.toggle').catch(() => {}));
+    root.querySelector('#hp-reset').addEventListener('click', async () => {
+      await App.call('helper.resetPosition').catch(() => {});
+      UI.toast('Helper moved', 'It opens at the top right of your screen again.');
+    });
+    paintHelper();
+  }
+
+  // The Tab Bar panel: show/hide per tab and the start tab. The order comes from dragging in the top bar.
+  async function saveTabs(patch) {
+    try { App.S.prefs = await App.call('prefs.set', patch); } catch { return; }
+    App.paintTabs();
+    paintTabList();
+  }
+  function paintTabList() {
+    const box = root && root.querySelector('#tab-list');
+    if (!box) return;
+    const p = App.S.prefs, hidden = new Set(p.hiddenTabs || []), label = Object.fromEntries(App.TABS);
+    box.innerHTML = App.tabOrder().map((id, k) => `
+      <label class="chk tab-row ${hidden.has(id) && id !== 'settings' ? 'hid' : ''}"><input type="checkbox" data-tab="${id}" ${!hidden.has(id) || id === 'settings' ? 'checked' : ''} ${id === 'settings' ? 'disabled title="Settings always stays, so you can undo this"' : ''}>
+        <span class="box"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><em>${k + 1}</em>${esc(label[id])}</label>`).join('');
+    UI.$$('input[data-tab]', box).forEach((c) => c.addEventListener('change', () => {
+      const h = new Set(App.S.prefs.hiddenTabs || []);
+      if (c.checked) h.delete(c.dataset.tab); else h.add(c.dataset.tab);
+      saveTabs({ hiddenTabs: [...h] });
+    }));
+    const views = App.TABS.filter(([id]) => !hidden.has(id) || id === 'settings');
+    UI.holoSelect(root.querySelector('#p-start'), {
+      options: views.map(([value, l]) => ({ value, label: l })),
+      value: p.startTab && views.some(([id]) => id === p.startTab) ? p.startTab : 'dashboard',
+      onChange: (v) => saveTabs({ startTab: v }),
+    });
+    root.querySelector('#tabs-reset').onclick = () => saveTabs({ tabOrder: [], hiddenTabs: [] });
+  }
+  // A tab was dragged in the top bar while Settings is open.
+  const onPrefs = () => paintTabList();
+
   // Live sync status (peers, cloud sign-in).
   function onSync() {
     if (!root || !root.isConnected) return;
@@ -167,6 +336,17 @@ Views.settings = (() => {
     else if (mode === 'linked') paintLinked();
   }
 
+  // The Supabase setup SQL on the clipboard, for the project's SQL Editor (the docs
+  // folder is not inside the exe, so the app carries its own copy).
+  async function copySetupSql() {
+    const sql = await App.call('cloud.schemaSql').catch(() => null);
+    if (!sql) return;
+    try {
+      await navigator.clipboard.writeText(sql);
+      UI.toast('Setup SQL copied', 'In Supabase open SQL Editor → New query, paste it and click Run.');
+    } catch { UI.toast('Could not copy', 'Your system blocked the clipboard.', 'warn'); }
+  }
+
   // Internet crew link: set up (host), sign back in, or linked.
   function paintCloud() {
     const c = App.S.cloud;
@@ -178,7 +358,7 @@ Views.settings = (() => {
       <div class="field"><label>Password</label><input class="holo" type="password" id="cl-pw" autocomplete="current-password" placeholder="At least 6 characters"></div></div>`;
 
     if (mode === 'setup') {
-      body.innerHTML = `<p class="hint">Lets crew on other networks join with an invite code, RSVP and chat. Runs on your own free Supabase project: create one, run <span class="orb">docs/supabase_schema.sql</span> in its SQL editor, then paste the project URL and anon key here. Full steps: <span class="orb">docs/Internet_Setup.md</span>.</p>
+      body.innerHTML = `<p class="hint">Lets crew on other networks join with an invite code, RSVP and chat. Runs on your own free Supabase project at supabase.com: create one, press <b>Copy setup SQL</b> below, paste it into the project's <b>SQL Editor</b> and click Run. Then, under Authentication, turn on anonymous sign-ins and turn off email confirmation, and paste the project URL and anon key (Project Settings → API) here.</p>
         <p class="hint">Joining someone else's crew instead? Use <b>Crew → Join</b> with their invite code.</p>
         <div class="field"><label>Supabase project URL</label><input class="holo" id="cl-url" placeholder="https://xyz.supabase.co" value="${esc(c.config.url || '')}" ${admin ? '' : 'disabled'}></div>
         <div class="field"><label>Anon (public) key</label><input class="holo" id="cl-key" placeholder="eyJ…" value="${esc(c.config.anonKey || '')}" ${admin ? '' : 'disabled'}></div>
@@ -186,7 +366,8 @@ Views.settings = (() => {
         <span class="label">Your crew login</span>
         ${creds}
         ${c.error ? `<div class="err">${esc(c.error)}</div>` : ''}
-        <div class="console-actions">${primary(`${icons.link} Create crew`, `id="cl-create" ${admin ? '' : 'disabled'}`)}</div>`;
+        <div class="console-actions">${primary(`${icons.link} Create crew`, `id="cl-create" ${admin ? '' : 'disabled'}`)}<button class="btn-secondary" id="cl-sql">Copy setup SQL</button></div>`;
+      body.querySelector('#cl-sql').addEventListener('click', copySetupSql);
       const create = body.querySelector('#cl-create');
       create.addEventListener('click', async () => {
         const f = (id) => body.querySelector(id);
@@ -225,9 +406,11 @@ Views.settings = (() => {
       <div class="console-actions">
         <button class="btn-secondary" id="cl-sync">Sync now</button>
         <button class="btn-secondary" data-go="crew" data-tab="invite" ${App.can('invite') ? '' : 'disabled'}>Invite crew</button>
+        ${admin ? '<button class="btn-secondary" id="cl-sql" title="Run it again in Supabase after an update that adds crew features">Copy setup SQL</button>' : ''}
         <button class="btn-ghost" id="cl-out">Sign out</button>
       </div>`;
     paintLinked();
+    if (admin) body.querySelector('#cl-sql').addEventListener('click', copySetupSql);
     body.querySelector('#cl-sync').addEventListener('click', async () => {
       const s = await App.call('cloud.syncNow').catch(() => null);
       if (!s) return;
@@ -253,5 +436,5 @@ Views.settings = (() => {
     el.innerHTML = `<span class="sync-dot on"></span>${c.anonymous ? `Linked as <b>${esc(App.S.me ? App.S.me.name : '')}</b> · login kept on this device` : `Signed in as <b>${esc(c.email || '')}</b>`}${c.lastSync ? ` · synced ${fmt.time(c.lastSync)}` : ''}${c.error ? `<div class="err">${esc(c.error)}</div>` : ''}`;
   }
 
-  return { render, onSync };
+  return { render, onSync, onPrefs };
 })();

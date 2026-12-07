@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -29,6 +29,19 @@
   <link rel="stylesheet" href="crew/crew.css" />
   <link rel="stylesheet" href="settings/settings.css" />
   <link rel="stylesheet" href="comms/comms.css" />
+  <link rel="stylesheet" href="mining/mining.css" />
+  <link rel="stylesheet" href="requests/requests.css" />
+  <link rel="stylesheet" href="shipyard/shipyard.css" />
+  <link rel="stylesheet" href="crafting/crafting.css" />
+  <link rel="stylesheet" href="parts/parts.css" />
+  <link rel="stylesheet" href="dps/dps.css" />
+  <link rel="stylesheet" href="trade/trade.css" />
+  <link rel="stylesheet" href="hangar/hangar.css" />
+  <link rel="stylesheet" href="wikelo/wikelo.css" />
+  <link rel="stylesheet" href="blueprints/blueprints.css" />
+  <link rel="stylesheet" href="myfleet/myfleet.css" />
+  <link rel="stylesheet" href="shared/search.css" />
+  <link rel="stylesheet" href="shared/ai-chat.css" />
   <link rel="stylesheet" href="shared/mobile.css" />
 </head>
 <body class="web">
@@ -42,9 +55,22 @@
       <button class="btn-secondary" data-go="countdown">Countdown</button>
       <button class="btn-secondary" data-go="supplies">Supplies</button>
       <button class="btn-secondary" data-go="comms">Comms</button>
+      <button class="btn-secondary" data-go="requests">Requests</button>
+      <button class="btn-secondary" data-go="mining">Mining</button>
+      <button class="btn-secondary" data-go="shipyard">Ships</button>
+      <button class="btn-secondary" data-go="parts">Parts</button>
+      <button class="btn-secondary" data-go="dps">DPS</button>
+      <button class="btn-secondary" data-go="trade">Trade</button>
+      <button class="btn-secondary" data-go="hangar">Exec Hangar</button>
+      <button class="btn-secondary" data-go="wikelo">Wikelo</button>
+      <button class="btn-secondary" data-go="crafting">Crafting</button>
+      <button class="btn-secondary" data-go="blueprints">Blueprints</button>
+      <button class="btn-secondary" data-go="fleet">My Fleet</button>
       <button class="btn-secondary" data-go="settings">Settings</button>
     </nav>
+    <button class="presence-btn" id="presence-btn"></button>
     <div class="crew-badge" id="crew-badge" title="Crew roster"></div>
+    <button class="console-back" id="console-back" hidden></button>
   </header>
 
   <nav class="rail" id="rail"></nav>
@@ -55,8 +81,11 @@
 
   <script src="orbit-web.js"></script>
   <script src="shared/fx.js"></script>
+  <script src="shared/cursor.js"></script>
   <script src="shared/ui.js"></script>
+  <script src="shared/themes.js"></script>
   <script src="shared/app.js"></script>
+  <script src="shared/data-sync.js"></script>
   <script src="shared/ships.js"></script>
   <script src="shared/fleet.js"></script>
   <script src="dashboard/dashboard.js"></script>
@@ -67,5 +96,31 @@
   <script src="crew/crew.js"></script>
   <script src="settings/settings.js"></script>
   <script src="comms/comms.js"></script>
+  <script src="shared/mining-data.js"></script>
+  <script src="shared/ship-shops.js"></script>
+  <script src="shared/crafting-data.js"></script>
+  <script src="shared/components-data.js"></script>
+  <script src="shared/loadout-data.js"></script>
+  <script src="mining/mining.js"></script>
+  <script src="requests/requests.js"></script>
+  <script src="shipyard/shipyard.js"></script>
+  <script src="crafting/crafting.js"></script>
+  <script src="parts/parts.js"></script>
+  <script src="dps/power.js"></script>
+  <script src="dps/dps.js"></script>
+  <script src="shared/commodity-data.js"></script>
+  <script src="trade/trade.js"></script>
+  <script src="hangar/exec-cycle.js"></script>
+  <script src="hangar/hangar.js"></script>
+  <script src="shared/wikelo-data.js"></script>
+  <script src="wikelo/wikelo.js"></script>
+  <script src="shared/blueprint-data.js"></script>
+  <script src="shared/bp-lib.js"></script>
+  <script src="blueprints/blueprints.js"></script>
+  <script src="shared/myfleet-lib.js"></script>
+  <script src="myfleet/myfleet.js"></script>
+  <script src="shared/search.js"></script>
+  <script src="shared/assistant.js"></script>
+  <script src="shared/ai-chat.js"></script>
 </body>
 </html>

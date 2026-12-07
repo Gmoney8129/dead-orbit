@@ -1,0 +1,39 @@
+/* My Fleet tab (myfleet.js). Lists and panels reuse the Mining tab's mn-* layout; the
+   stat cards reuse the DPS tab's dp-card. */
+.mf { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.mf > .mn-body { flex: 1; min-height: 0; }
+.mf-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 0 0 12px; }
+.mf-sum:empty { display: none; }
+.mf-stat { padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(var(--accent-rgb), 0.18); background: rgba(5, 6, 10, 0.45); display: flex; flex-direction: column; gap: 1px; }
+.mf-stat small { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em; }
+.mf-stat b { font: 700 19px 'Orbitron', sans-serif; color: var(--text); }
+.mf-stat b em { font-style: normal; font-size: 11px; color: var(--muted); }
+.mf-stat span { color: var(--muted); font-size: 11px; }
+.mf-sort-l { align-self: center; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; margin-right: 2px; }
+.mf-custom { font-style: normal; color: var(--accent); }
+.mf-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 12px; margin: 4px 0 14px; }
+.mf-form .field { margin: 0; }
+.mf-form .mf-note { grid-column: 1 / -1; }
+.mf-form textarea { resize: vertical; min-height: 44px; font: inherit; }
+.mf-build { max-width: 240px; padding: 5px 8px; font-size: 12px; }
+.mf-cards { margin-top: 6px; }
+.mf-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.mf-group { padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(var(--accent-rgb), 0.14); background: rgba(5, 6, 10, 0.35); }
+.mf-group-h { font: 700 11px 'Orbitron', sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+.mf-part { display: flex; flex-direction: column; padding: 4px 0; border-top: 1px solid rgba(var(--accent-rgb), 0.08); }
+.mf-part:first-of-type { border-top: 0; }
+.mf-part.changed .mf-n { color: var(--accent); }
+.mf-n b { color: var(--muted); font-weight: 600; }
+.mf-meta { color: var(--muted); font-size: 11px; }
+.mf-meta .dp-new { margin-left: 4px; }
+.mf-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 16px; padding-top: 10px; border-top: 1px solid rgba(var(--accent-rgb), 0.12); }
+.mf-dates { color: var(--muted); font-size: 11px; }
+.mf-del:hover { color: var(--bad); border-color: var(--bad); }
+.mn-hint.warn { color: var(--warn, #f0b44c); }
+.mf-add { width: min(560px, 92vw); display: flex; flex-direction: column; gap: 10px; }
+.mf-add-list { max-height: min(56vh, 480px); overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+/* DPS tab: the bar shown while fitting a fleet ship */
+.dp-fleet { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin: 0 0 8px; padding: 8px 12px; border-radius: 12px; border: 1px solid rgba(var(--accent-rgb), 0.45); background: rgba(var(--accent-rgb), 0.08); }
+.dp-fleet-l { font: 700 11px 'Orbitron', sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+.dp-fleet em { font-style: normal; color: var(--warn, #f0b44c); }
+.dp-fleet-x { padding: 4px 9px; }

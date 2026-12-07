@@ -43,3 +43,52 @@
 .cl-crew { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
 .cl-crew .orb { font-size: 16px; color: var(--accent); text-shadow: 0 0 10px rgba(var(--accent-rgb), 0.5); }
 .cl-crew small { color: var(--muted); font-size: 12px; }
+
+/* Theme grid (14 themes) */
+.theme-panel { grid-column: span 2; }
+@media (max-width: 1100px) { .theme-panel { grid-column: auto; } }
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.theme-card { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 9px; border-radius: 12px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.07); background: rgba(5, 6, 10, 0.35); transition: border-color 0.25s, background 0.25s, transform 0.2s; }
+.theme-card:hover { border-color: rgba(var(--accent-rgb), 0.35); transform: translateY(-2px); }
+.theme-card input { position: absolute; opacity: 0; pointer-events: none; }
+.theme-card .theme-prev { width: 100%; height: 58px; margin-bottom: 5px; }
+.theme-card .theme-prev i:nth-child(1) { left: 8%; width: 24%; }
+.theme-card .theme-prev i:nth-child(2) { left: 36%; width: 32%; }
+.theme-card .theme-prev i:nth-child(3) { left: 72%; width: 20%; }
+.theme-card b { font-weight: 600; font-size: 13.5px; }
+.theme-card small { color: var(--muted); font-size: 11.5px; line-height: 1.35; }
+.theme-card.on { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.08); box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.25); }
+.theme-card.on::after { content: '✓'; position: absolute; top: 14px; right: 14px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 12px; font-weight: 700; color: #05060a; background: var(--accent); }
+.accent-row { display: flex; align-items: center; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+.accent-row .label { margin: 0; }
+.scene-pick { display: flex; gap: 2px; padding: 3px; border-radius: 11px; border: 1px solid rgba(var(--accent-rgb), 0.22); background: rgba(5, 6, 10, 0.4); }
+.scene-pick button { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border: 0; border-radius: 8px; cursor: pointer; font-size: 13px; color: var(--muted); background: transparent; }
+.scene-pick button:hover { color: var(--text); }
+.scene-pick button.on { color: #021016; background: var(--accent); font-weight: 600; }
+.sc-ico { width: 16px; height: 16px; border-radius: 50%; flex: none; }
+.sc-stars { background: radial-gradient(circle at 30% 30%, currentColor 0 1px, transparent 1.5px), radial-gradient(circle at 72% 45%, currentColor 0 1px, transparent 1.5px), radial-gradient(circle at 45% 78%, currentColor 0 1.2px, transparent 1.8px); }
+.sc-planet { background: radial-gradient(circle at 35% 35%, currentColor, transparent 75%); box-shadow: 0 0 0 1px currentColor inset; position: relative; }
+.sc-planet::after { content: ''; position: absolute; left: -4px; right: -4px; top: 6px; height: 4px; border: 1px solid currentColor; border-radius: 50%; transform: rotate(-18deg); }
+.accent-row input[type=color] { width: 44px; height: 30px; padding: 0; border: 1px solid rgba(var(--accent-rgb), 0.4); border-radius: 8px; background: none; cursor: pointer; }
+.accent-row input[type=color]::-webkit-color-swatch-wrapper { padding: 3px; }
+.accent-row input[type=color]::-webkit-color-swatch { border: none; border-radius: 5px; }
+.accent-note { color: var(--muted); font-size: 12.5px; }
+
+/* Display sliders */
+.sl-list { display: flex; flex-direction: column; gap: 10px; }
+.sl { display: grid; grid-template-columns: 130px 1fr 48px; align-items: center; gap: 12px; font-size: 13.5px; }
+.sl span { color: var(--muted); }
+.sl input { width: 100%; accent-color: var(--accent); }
+.sl b { font-family: 'Orbitron'; font-size: 12px; color: var(--accent); text-align: right; }
+
+/* Tab bar list */
+.tab-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 14px 0; }
+.tab-row { font-size: 13.5px; }
+.tab-row em { font-style: normal; font-family: 'Orbitron'; font-size: 10px; color: var(--muted); min-width: 16px; }
+.tab-row.hid { opacity: 0.5; }
+
+/* In-game Helper panel: the hotkey could not be registered. */
+.panel-title .count.bad { color: var(--bad); }
+

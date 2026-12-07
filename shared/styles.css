@@ -68,6 +68,12 @@ input, textarea, select, button { font-family: inherit; font-size: inherit; colo
 #starfield { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
 #scene-bg { position: fixed; inset: 0; z-index: 1; pointer-events: none; transition: opacity 0.8s var(--ease-orbit); }
 #fx-layer { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
+/* Starship cursor (shared/cursor.js): the ship and reticle replace the mouse pointer,
+   except in text boxes, which keep the text cursor. */
+#ship-cursor { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 2147483000; display: none; }
+body.ship-cursor #ship-cursor { display: block; }
+body.ship-cursor, body.ship-cursor * { cursor: none !important; }
+body.ship-cursor :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]):not([type=color]):not([type=file]), textarea, [contenteditable]:not([contenteditable=false])) { cursor: text !important; }
 
 /* ---------- Top bar ---------- */
 .topbar {
@@ -80,13 +86,26 @@ input, textarea, select, button { font-family: inherit; font-size: inherit; colo
 body.mac .topbar { padding-left: 86px; }
 body.win .topbar { padding-right: 150px; }
 .topbar button, .topbar .crew-badge { -webkit-app-region: no-drag; }
-.brand { display: flex; align-items: center; gap: 10px; }
+.brand { display: flex; align-items: center; gap: 10px; flex: none; }
 .brand svg { width: 38px; height: 38px; filter: drop-shadow(0 0 6px rgba(var(--accent-rgb), 0.6)); }
+.brand .app-logo { width: 44px; height: 44px; display: block; user-select: none; filter: drop-shadow(0 0 5px rgba(120, 255, 70, 0.35)); }
 .brand .name { font-family: 'Orbitron'; font-weight: 800; letter-spacing: 0.28em; font-size: 15px; }
 .brand .name b { color: var(--accent); font-weight: 800; }
-.tabs { display: flex; gap: 6px; margin-left: 12px; }
+/* The tab row scrolls sideways when it is wider than the window: a slim scroll bar under
+   the tabs (drag it, or use the mouse wheel over the tabs). It must not be a window-drag
+   area, or the scroll bar couldn't be grabbed. */
+.tabs {
+  display: flex; gap: 6px; margin-left: 12px; min-width: 0; overflow-x: auto; overflow-y: hidden;
+  align-self: stretch; align-items: center; padding-top: 4px;
+  -webkit-app-region: no-drag;
+}
+.tabs::-webkit-scrollbar { height: 5px; }
+.tabs::-webkit-scrollbar-track { background: rgba(var(--accent-rgb), 0.06); border-radius: 4px; }
+.tabs::-webkit-scrollbar-thumb { background: rgba(var(--accent-rgb), 0.45); border-radius: 4px; }
+.tabs::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+.tabs > button { flex: none; }
 .crew-badge {
-  margin-left: auto; display: flex; align-items: center; gap: 10px; padding: 5px 12px 5px 6px;
+  flex: none; margin-left: auto; display: flex; align-items: center; gap: 10px; padding: 5px 12px 5px 6px;
   border-radius: 30px; border: 1px solid rgba(var(--accent-rgb), 0.22); background: rgba(10, 30, 74, 0.4);
   cursor: pointer; transition: border-color 0.3s, box-shadow 0.3s;
 }
@@ -94,6 +113,34 @@ body.win .topbar { padding-right: 150px; }
 .crew-badge .avatar { width: 28px; height: 28px; font-size: 11px; }
 .crew-badge .who { font-size: 13px; line-height: 1.1; }
 .crew-badge .who small { display: block; color: var(--muted); font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; }
+/* Shown only while this computer acts as someone else ("Use console"). */
+.console-back {
+  flex: none; display: flex; align-items: center; gap: 6px; margin-left: -12px; padding: 7px 12px; border-radius: 30px;
+  font: 600 11px 'Orbitron'; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; cursor: pointer;
+  color: var(--urgent); background: rgba(255, 138, 0, 0.1); border: 1px solid rgba(255, 138, 0, 0.45);
+  animation: blink 3s infinite;
+}
+.console-back[hidden] { display: none; }
+.console-back:hover { background: rgba(255, 138, 0, 0.22); box-shadow: 0 0 14px rgba(255, 138, 0, 0.3); animation: none; }
+/* Online / Offline: what the crew sees, plus how many others are online. */
+.presence-btn {
+  flex: none; margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 12px; border-radius: 30px; cursor: pointer;
+  font: 600 11px 'Orbitron'; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text);
+  background: rgba(46, 230, 140, 0.08); border: 1px solid rgba(46, 230, 140, 0.4); transition: background 0.25s, border-color 0.25s;
+}
+.presence-btn + .crew-badge { margin-left: -12px; }
+.presence-btn:hover { background: rgba(46, 230, 140, 0.16); }
+.pres-dot, .on-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: #2ee68c; box-shadow: 0 0 8px #2ee68c; }
+.pres-n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: grid; place-items: center; font-size: 10.5px; letter-spacing: 0; background: rgba(255, 255, 255, 0.08); color: var(--muted); }
+.presence-btn.off { background: rgba(255, 255, 255, 0.03); border-color: rgba(242, 242, 242, 0.22); color: var(--muted); }
+.presence-btn.off .pres-dot, .on-dot.off { background: rgba(242, 242, 242, 0.25); box-shadow: none; }
+/* Dragging a tab to a new place. */
+.tabs.tabs-dragging { cursor: grabbing; }
+.tabs.tabs-dragging > button { transition: transform 0.15s; }
+.tabs > button.tab-dragging { opacity: 0.75; outline: 1px dashed var(--accent); outline-offset: 2px; cursor: grabbing; }
+/* Settings → Neon glow off: no glow halos (text and boxes stay readable). */
+body.glow-off *, body.glow-off *::before, body.glow-off *::after { text-shadow: none !important; }
+body.glow-off .btn-primary, body.glow-off .brand svg, body.glow-off .brand .app-logo, body.glow-off .panel-title::before, body.glow-off .sync-dot.on, body.glow-off .pres-dot { filter: none !important; box-shadow: none !important; }
 .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(242, 242, 242, 0.2); }
 .sync-dot.on { background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: blink 2.4s infinite; }
 
@@ -137,7 +184,7 @@ body.win .topbar { padding-right: 150px; }
 .panel {
   position: relative; border-radius: 16px; padding: 18px;
   /* No backdrop blur: re-blurring the moving starfield every frame was the biggest CPU/GPU cost. */
-  background: linear-gradient(160deg, var(--panel), rgba(5, 6, 10, 0.72)), rgba(5, 6, 10, 0.3);
+  background: linear-gradient(160deg, var(--panel), rgba(5, 6, 10, 0.72)), var(--panel-floor, rgba(5, 6, 10, 0.3));
   border: 1px solid var(--panel-edge);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 0 28px rgba(var(--accent-rgb), 0.07), inset 0 0 40px rgba(var(--accent-rgb), 0.04);
   animation: holo-in 0.7s var(--ease-orbit) backwards;
@@ -176,7 +223,7 @@ button:disabled { cursor: not-allowed; }
 .btn-primary::before {
   content: ''; position: absolute; inset: 0; z-index: -1;
   clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%);
-  background: linear-gradient(180deg, #8ff6ff, var(--accent) 55%, #00a7c4);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 45%, white), var(--accent) 55%, color-mix(in srgb, var(--accent) 72%, black));
 }
 body.theme-eclipse .btn-primary::before { background: linear-gradient(180deg, #ffd08a, var(--accent) 55%, #c45f00); }
 .btn-primary svg { width: 16px; height: 16px; flex: none; stroke-width: 2.4; }
@@ -450,3 +497,28 @@ textarea.holo { height: 84px; padding: 10px 12px; resize: none; line-height: 1.4
 body.no-motion *, body.no-motion *::before, body.no-motion *::after { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; }
 .tabs [data-go] .badge { display: inline-grid; place-items: center; min-width: 16px; height: 16px; margin-left: 7px; padding: 0 4px; border-radius: 8px; vertical-align: 1px; background: var(--solar); color: #05060a; font-size: 9px; font-weight: 700; letter-spacing: 0; box-shadow: 0 0 10px var(--solar); }
 .rsvp-btn { white-space: nowrap; }
+
+/* Nine top tabs: tighten them on narrower windows so Settings and the crew
+   badge stay on screen (the window can be as narrow as 1100 px). */
+.tabs [data-go] { white-space: nowrap; flex: none; }
+@media (max-width: 1700px) {
+  .tabs { gap: 5px; margin-left: 8px; }
+  .tabs [data-go] { padding: 0 11px; letter-spacing: 0.1em; font-size: 10.5px; }
+}
+@media (max-width: 1450px) {
+  .brand .name { display: none; }
+  .crew-badge .who { display: none; }
+  .tabs { gap: 4px; margin-left: 4px; }
+  .tabs [data-go] { padding: 0 8px; letter-spacing: 0.05em; font-size: 10px; }
+}
+@media (max-width: 1250px) {
+  .tabs [data-go] { padding: 0 6px; letter-spacing: 0.02em; font-size: 9.5px; }
+}
+
+/* "Update data" on the tabs with outside data (shared/data-sync.js) */
+.ds { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.ds-btn { display: inline-flex; align-items: center; gap: 7px; }
+.ds-btn.busy svg { animation: ds-spin 1s linear infinite; }
+.ds-when { color: var(--muted); font-size: 11px; white-space: nowrap; }
+@keyframes ds-spin { to { transform: rotate(360deg); } }
+@media (max-width: 900px) { .ds-when { display: none; } }

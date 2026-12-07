@@ -16,7 +16,7 @@ Views.crew = (() => {
     if (!tab) tab = App.can('ranks') ? 'enlist' : App.S.cloud && App.S.cloud.member ? 'ranks' : 'join';
     root.innerHTML = `
       <div class="crew">
-        <div class="view-head"><div><h1>Crew Roster</h1><div class="sub" id="cr-sub"></div></div></div>
+        <div class="view-head"><div><h1>Crew Roster</h1><div class="sub"><span id="cr-sub"></span><span id="cr-online"></span></div></div></div>
         <div class="crew-main">
           <div class="crew-grid scroll" id="cr-grid"></div>
           <aside class="panel crew-side" style="--i:1">
@@ -83,8 +83,18 @@ Views.crew = (() => {
         if (ok) { await App.call('users.remove', id); UI.toast('Crew member removed', u.name); if (openId === id) openId = null; }
       }
       if (act === 'use') {
+        const me = App.S.me;
+        const owner = (boot().consoleOwner || me || {}).name || 'yourself';
+        const ok = await UI.confirm({
+          title: `Act as ${u.name}?`,
+          text: `This computer will act as ${u.name} (${u.role}) instead of ${me ? me.name : 'you'}. Everything done here, messages, supplies, ranks, is done as ${u.name}, with only ${u.name}'s permissions. Nobody else's account changes. To return, use "Back to ${owner}" next to the name in the top bar.`,
+          ok: `Act as ${u.name}`,
+        });
+        if (!ok) return;
         await App.call('users.setCurrent', id);
-        UI.toast('Console handed over', `${u.name} is now signed in on this console`);
+        openId = null;
+        App.reload(); // a setting change sends no 'changed' event
+        UI.toast('Console handed over', `This computer now acts as ${u.name}`);
       }
     } catch {}
   }
@@ -115,7 +125,7 @@ Views.crew = (() => {
               <input type="checkbox" data-perm="${p}" ${u.can.includes(p) ? 'checked' : ''}>${tick}<span>${esc(d)}</span></label>`).join('')}</div>`}
       <div class="cc-edit-foot">
         ${custom.length && !top ? '<button class="btn-ghost" data-act="reset">Reset to rank defaults</button>' : ''}
-        ${me && me.id !== u.id ? `<button class="btn-ghost" data-act="use" title="Sign this console in as ${esc(u.name)}">Use console</button>` : ''}
+        ${me && me.id !== u.id ? `<button class="btn-ghost" data-act="use" title="Make this computer act as ${esc(u.name)} (asks first)">Use console</button>` : ''}
         <button class="btn-ghost danger" data-act="remove" ${me && me.id === u.id ? 'disabled title="You are on this console"' : ''}>${icons.trash} Remove</button>
       </div>
     </div>`;
@@ -133,8 +143,8 @@ Views.crew = (() => {
         <div class="cc-holo"></div>
         <div class="cc-top"><span class="cc-org orb">DEAD ORBIT · CREW ID</span>${me && me.id === u.id ? '<span class="cc-here orb">On console</span>' : ''}</div>
         <div class="cc-main">
-          <div class="avatar big">${esc(initials(u.name))}</div>
-          <div class="cc-id"><b>${esc(u.name)}</b><span class="orb">${esc(u.callsign || '—')}</span>${UI.rankBadge(u.role)}</div>
+          <div class="cc-av"><div class="avatar big">${esc(initials(u.name))}</div><span class="on-dot cc-pres" data-u="${u.id}"></span></div>
+          <div class="cc-id"><b>${esc(u.name)}</b><span class="orb">${esc(u.callsign || '—')}</span>${UI.rankBadge(u.role)}<small class="cc-seen" data-seen="${u.id}"></small></div>
           <div class="cc-ins">${UI.insignia(u.role)}</div>
         </div>
         <div class="cc-code orb">${u.id.slice(0, 8).toUpperCase()}</div>
@@ -145,6 +155,16 @@ Views.crew = (() => {
     if (openCard) { follow = false; openCard.scrollIntoView({ block: 'nearest' }); }
     // Cards fly in once; later repaints (sync, rank changes) don't replay it.
     if (!grid.dataset.painted) { grid.dataset.painted = '1'; setTimeout(() => grid.classList.add('calm'), 2500); }
+    paintPresence();
+  }
+
+  // Online dots and "last seen" on each card (also called when a heartbeat arrives).
+  function paintPresence() {
+    if (!root || !root.isConnected) return;
+    UI.$$('.cc-pres', root).forEach((d) => d.classList.toggle('off', !App.isOnline(d.dataset.u)));
+    UI.$$('[data-seen]', root).forEach((s) => { s.textContent = App.lastSeen(s.dataset.seen); s.classList.toggle('on', App.isOnline(s.dataset.seen)); });
+    const sub = root.querySelector('#cr-online');
+    if (sub) sub.textContent = ' · ' + App.S.users.filter((u) => App.isOnline(u.id)).length + ' online';
   }
 
   function paintSide() {
@@ -260,5 +280,5 @@ Views.crew = (() => {
     else UI.$$('#cr-tabs [data-tab]', root).forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   }
 
-  return { render, refresh };
+  return { render, refresh, onPresence: paintPresence };
 })();

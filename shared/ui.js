@@ -1,4 +1,4 @@
-// Dead Orbit — shared UI helpers and animated controls.
+﻿// Dead Orbit — shared UI helpers and animated controls.
 window.UI = (() => {
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -71,11 +71,29 @@ window.UI = (() => {
     send: P('<path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/>'),
     invite: P('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M18 8v6M15 11h6"/>'),
     copy: P('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>'),
+    mining: P('<g transform="rotate(-35 12 12)"><path d="M3.5 9.5c5-4.8 12-4.8 17 0"/><path d="M12 6v15.5"/></g>'),
+    requests: P('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5"/><path d="M8.5 10.5l1.6 1.6 3.4-3.4M8.5 16h7"/>'),
+    ore: P('<path d="M12 3l6 5-2.5 11h-7L6 8z"/><path d="M6 8h12M10 8l2 11 2-11"/>'),
+    crafting: P('<path d="M4 11h11l2-3h3v3l-3 2v2H8l-1 5H5l1-5H4z"/><path d="M9 4l2 3M14 3.5l-.5 3.5"/>'),
+    fleet: P('<path d="M12 3l2.6 6.2 5.4 2.3-5.4 2.3L12 20l-2.6-6.2L4 11.5l5.4-2.3z"/><path d="M19 3v4M17 5h4"/>'),
+    blueprints: P('<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4"/><path d="M8 11h8M8 14h8M8 17h5"/><circle cx="16" cy="17.5" r="1.3"/>'),
+    wikelo: P('<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/><circle cx="12" cy="11.5" r="1.6"/>'),
+    hangar: P('<path d="M3 20V9l9-5 9 5v11"/><path d="M7 20v-7h10v7"/><circle cx="8" cy="10" r=".6" fill="currentColor"/><circle cx="12" cy="10" r=".6" fill="currentColor"/><circle cx="16" cy="10" r=".6" fill="currentColor"/>'),
+    trade: P('<path d="M3 7h13l-3-3M21 17H8l3 3"/><rect x="4" y="10" width="6" height="4" rx="1"/><rect x="14" y="10" width="6" height="4" rx="1"/>'),
+    target: P('<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="3"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/>'),
+    shipyard: P('<path d="M3 20V10l9-6 9 6v10"/><path d="M7 20v-5.5h10V20"/><path d="M9.5 14.5L12 11l2.5 3.5"/>'),
+    search: P('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>'),
+    ai: P('<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/>'),
     link: P('<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>'),
   };
 
-  // Ringed planet emblem: the cyan ring doubles as a countdown arc (0..1).
-  function logo(progress = 0.72, id = 'lg') {
+  // The Dead Orbit emblem (skull, compass and orbit), from src/assets/logo.
+  const LOGO_SRC = (() => { try { return new URL('../assets/logo/emblem-128.png', document.currentScript.src).href; } catch { return '../assets/logo/emblem-128.png'; } })();
+  function logo() {
+    return `<img class="app-logo" src="${LOGO_SRC}" alt="Dead Orbit" draggable="false">`;
+  }
+  // The old ringed planet emblem (the cyan ring doubles as a countdown arc, 0..1).
+  function ringLogo(progress = 0.72, id = 'lg') {
     const r = 15, c = 2 * Math.PI * r;
     return `<svg viewBox="0 0 48 48">
       <defs>

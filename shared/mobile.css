@@ -10,7 +10,7 @@
   .topbar { gap: 10px; padding: env(safe-area-inset-top) 12px 0; height: var(--top); }
   body.mac .topbar, body.win .topbar { padding-left: 12px; padding-right: 12px; }
   .topbar .tabs { display: none; }
-  .brand svg { width: 30px; height: 30px; }
+  .brand svg, .brand .app-logo { width: 34px; height: 34px; }
   .brand .name { font-size: 13px; letter-spacing: 0.22em; }
   .crew-badge { padding: 4px; gap: 6px; }
   .crew-badge .who, .crew-badge > .insignia { display: none; }
@@ -129,4 +129,29 @@
   .fl-row { flex-wrap: wrap; row-gap: 6px; }
   .fl-who { flex: 1 1 calc(100% - 46px); }
   .fl-cargo-tag { max-width: calc(100% - 36px); margin-left: 36px; }
+}
+
+/* Requests, Mining Survey, Ship Shops: one column; the bottom bar gets narrower
+   buttons (Crew is reached from the crew badge at the top). */
+@media (max-width: 760px) {
+  .rail-btn { width: 38px; }
+  .rail-btn[data-go="crew"] { display: none; }
+  .reqs, .mining, .shipyard, .parts, .dps, .trade, .exh, .wk { height: auto; }
+  .rq-main, .mn-body { display: flex; flex-direction: column; gap: 14px; }
+  .rq-filters { align-items: flex-start; width: 100%; }
+  .rq-seg { justify-content: flex-start; }
+  .rq-list, .mn-list { overflow: visible; }
+  .rq-list-panel, .mn-list-panel { min-height: 0; }
+  .mn-list { max-height: 55vh; overflow-y: auto; }
+  .rq-card { grid-template-columns: 34px 1fr; gap: 10px; }
+  .rq-icon { width: 34px; height: 34px; }
+  .rq-side { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
+  .mn-tabs { width: 100%; }
+  .mn-tab { flex: 1 1 auto; padding: 8px 8px; font-size: 9px; }
+  .mn-detail, .mn-gear, .mn-sheet { overflow: visible; padding: 14px; }
+  .mn-ore-head { flex-wrap: wrap; }
+  .mn-ore-head h2 { font-size: 18px; }
+  .mn-price { text-align: left; width: 100%; }
+  .mn-rs { grid-template-columns: repeat(3, 1fr); }
+  .mn-loc { grid-template-columns: minmax(110px, 1.4fr) 1fr 48px; gap: 8px; }
 }
