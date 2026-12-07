@@ -1,0 +1,336 @@
+[README.md](https://github.com/user-attachments/files/36002317/README.md)
+
+# Dead Orbit
+
+Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat and requests. It also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
+
+It runs on Windows and Linux (macOS builds have to be made on a Mac). Each copy keeps its data encrypted on its own computer. Crews share data over the local network or over the internet with an invite code.
+
+**Contents**
+
+- [Getting started](#getting-started)
+- [The screens](#the-screens)
+- [Search, the AI and the in-game helper](#search-the-ai-and-the-in-game-helper)
+- [Crews, ranks and sync](#crews-ranks-and-sync)
+- [Setting up an internet crew (Supabase)](#setting-up-an-internet-crew-supabase)
+- [Settings and the look](#settings-and-the-look)
+- [Keeping the game data up to date](#keeping-the-game-data-up-to-date)
+- [Your data and privacy](#your-data-and-privacy)
+- [Keyboard and mouse](#keyboard-and-mouse)
+- [For developers](#for-developers)
+
+---
+
+## Getting started
+
+### Windows
+
+1. Run `DeadOrbit.exe`. It is a portable app, so there is nothing to install.
+2. Windows may show **"Windows protected your PC"**, because the app is not code-signed. Click **More info → Run anyway**.
+3. The first time, you are the **Administrator** of a new crew on this computer. Rename yourself in **Crew**.
+
+### Linux (x64)
+
+Unpack `DeadOrbit-linux-x64.tar.gz`, open a terminal in the `DeadOrbit` folder and run `./start-dead-orbit.sh`. `README-LINUX.txt` in that folder covers the `chrome-sandbox` fix that newer Ubuntu versions need, and the firewall ports for LAN sync. The Linux copy has no AI model, so its assistant reads questions by their wording alone. Search and answers still work.
+
+### Joining someone else's crew
+
+Get an invite code (`DORB-…`) from your crew's leader, open **Crew → Join**, paste it, type your name and click **Join crew**. You start as a Recruit.
+
+---
+
+## The screens
+
+The tab bar along the top holds the screens. Drag tabs to reorder them, and use **Settings → Tab Bar** to hide some or pick the start tab. The icon rail on the left holds search, the AI and the crew screens.
+
+### Crew and missions
+
+| Screen | What it does |
+| --- | --- |
+| **Dashboard** (Mission Control) | Upcoming missions with their countdowns and your RSVP, a star calendar of mission days, and quick actions. |
+| **Countdown** | A big countdown to the selected mission, with the **mission fleet**: each crew member picks the ship they are bringing and whether they bring cargo. |
+| **Launch Mode** | A full-screen countdown with a warp effect. Press F11 or the rocket icon; Esc leaves. |
+| **Mission Setup** | Create or edit a mission: name, time, description and supplies. Ctrl+N opens it. |
+| **Supplies** (Cargo Manifest) | Everything the mission needs (container, ammo, tool, food, tech, medical, fuel, other) and who has committed what. |
+| **Comms** | Crew chat: one channel for the whole crew plus one per mission. |
+| **Requests** | Ask the crew for ore, an item, a ship (with the aUEC still needed), a service such as an escort, or anything else. Anyone who can help claims it and marks it delivered. |
+| **Crew** (Crew Roster) | Everyone in the crew, their rank and permissions, who is online, invite codes and joining. **Use console** hands this computer to another crew member. |
+
+### Star Citizen tools
+
+| Screen | What it does |
+| --- | --- |
+| **Trade** | Cargo routes. Pick your ship (or type the cargo space), a budget and a system, and it ranks every buy → sell run by profit, loading as much as fits your hold, their stock, their demand and your budget. Also: every commodity, where to buy and sell it, and a profit simulation per ship. Prices are fetched live from UEX when the tab opens; a bundled copy is used offline. |
+| **Mining** (Mining Survey) | Every ore with its locations and abundance, hazards, refinery bonuses, lasers, modules, gadgets and a radar-signature cheat sheet. |
+| **Crafting** | Every crafting blueprint: materials, a quality slider that shows each bonus at that quality, craft time, base stats and which missions give the blueprint. |
+| **Blueprints** | Which missions pay out each blueprint, who gives them, and the rank and reputation needed. A second view picks a contractor and lists what each rank opens up. |
+| **Parts** (Component Finder) | Every ship component (weapons, shields, coolers, power plants, quantum drives, missiles, paints…) with key stats and every shop that sells it, with prices. Filter by category, size, grade and system. |
+| **DPS** (DPS Calculator) | Fit any ship or ground vehicle and see its damage, shields and power, using the same maths as erkul.games. Swap guns, missiles, shields, power plants, coolers and more; manage power pips; set crafted quality per part; compare fits; test against a target ship; a cart lists where to buy the parts you swapped in. Builds can be saved and shared with the crew. |
+| **Ships** (Ship Shops) | Where to buy or rent every ship and ground vehicle, cheapest first. |
+| **My Fleet** | The ships you own, each with a name, insurance, where it is, notes and its loadout. "Fit it in the DPS Calculator" opens its parts there. Totals for hold, seats, DPS and value. |
+| **Exec Hangar** | The PYAM Executive Hangar timer: open, resetting or closed, the five lights, countdowns, every opening for the next two days in your local time, alerts before it opens, and the ships found there. Timing comes from REDLINE. |
+| **Wikelo** | All Wikelo Emporium trades (ships, vehicles, armour, weapons, favors): the reward, what to bring and where to get it. Track trades, count what you have, and copy a shopping list of what is still needed. |
+
+---
+
+## Search, the AI and the in-game helper
+
+### Search (Ctrl+K)
+
+Ctrl+K, or the magnifier at the top of the rail, searches everything the app holds: pages, ships, components, blueprints, commodities, ores, mining spots, Wikelo trades and the crew's missions. Each result opens the right tab on the right item. It forgives typos and plurals.
+
+### Dead Orbit AI (Ctrl+J)
+
+A chat panel that answers questions from the app's own data. Open it with Ctrl+J, the sparkle button on the rail, or **Ask the AI** in the search box. Some things to ask:
+
+- "where do I sell laranite?", "best commodity run", "best legal route in Stanton with 200k"
+- "how do I craft a P4-AR?", "how do I get the greatsword blueprint?"
+- "Cutlass Black vs Freelancer", "fastest fighter", "dps of a gladius"
+- "best ore to mine", "best refinery for quantainium"
+- "what does Wikelo want for the Meteor?"
+- "when does the exec hangar open next?"
+- "when is the next mission?", "what do we still need?", "what ships do I have?"
+
+Follow-ups work ("where do I sell it?"). Each answer has an **Open in …** button, suggested next questions, and "How I worked it out" for answers that are worked out from the data.
+
+The AI runs entirely on your computer with no internet. A small built-in model (SmolLM2-135M) only works out what kind of question was asked. The answer itself always comes from the app's data, so it does not make things up. When the app doesn't know, it says so.
+
+### In-game helper (Ctrl+Shift+Space)
+
+Ctrl+Shift+Space, even while in a game, pops up a small always-on-top window with the AI and search. The same key, Esc, or clicking back into the game hides it. Change it in **Settings → In-game Helper**: on or off, the hotkey (including Caps Lock), opacity, and whether it hides when you click away.
+
+- It is an ordinary window of this app. It never reads, injects into or draws inside a game, so Easy Anti-Cheat has nothing to see.
+- It shows over games in **Borderless** or **Windowed** mode. Nothing can show over exclusive full screen.
+- Star Citizen swallows normal hotkeys, so on Windows a tiny key watcher reads only the keyboard state to notice the key.
+
+---
+
+## Crews, ranks and sync
+
+### Ranks
+
+| Rank | Can do by default |
+| --- | --- |
+| Recruit | RSVP, chat, post and claim crew requests |
+| Squad Leader | + commit supplies |
+| Captain | + add, edit and remove supplies |
+| Commander | + create, edit and scrub missions; invite crew; delete others' messages and requests |
+| General / Administrator | everything, and they are the only ranks that assign ranks or grant and remove single permissions |
+
+A mission or supply item added by a higher rank can only be changed by that rank or higher. Anyone can still commit to supplies.
+
+### Two ways to share data
+
+- **LAN (same network).** In **Settings → LAN Sync**, turn it on with a crew passcode. Copies on the same network with the same passcode find each other and sync. Everything sent is encrypted with the passcode. Windows asks to allow it through the firewall the first time.
+- **Internet (invite codes).** The crew's leader sets up a free Supabase project once (see below), then hands out invite codes. Members can be anywhere. Changes sync every 15 seconds, and chat every 3 seconds while Comms is open.
+
+You can use either, or both.
+
+### Online / Offline
+
+The button in the top bar. Anyone seen in the last 2.5 minutes shows as online in the Crew roster and Comms.
+
+---
+
+## Setting up an internet crew (Supabase)
+
+Each crew runs its **own** free Supabase project. Nothing about any crew's project is built into the app: the leader types the project's address and key into Settings. So handing someone the exe never gives them access to your crew. Another crew follows the same steps with its own project.
+
+### The crew leader, once (about 10 minutes)
+
+1. Sign up at [supabase.com](https://supabase.com) and create a **New project**. The free plan is enough.
+2. In Dead Orbit, open **Settings → Internet Crew Link** and click **Copy setup SQL**. In Supabase, open **SQL Editor → New query**, paste it and click **Run**. It should say "Success".
+3. In Supabase, open **Authentication → Sign In / Providers**. Turn **Allow anonymous sign-ins** on and **Confirm email** off. This lets members join with just an invite code.
+4. Open **Project Settings → API** and copy the **Project URL** and the **anon public** key. (Never use the `service_role` key.)
+5. Back in **Settings → Internet Crew Link**, paste the URL and key, type a crew name and a login email and password, and click **Create crew**. The status turns to "linked".
+
+### Inviting people
+
+1. **Crew → Invite → Generate invite code → Copy code.** Commanders and above can do this.
+2. Send the code and `DeadOrbit.exe`.
+3. They open **Crew → Join**, paste the code, type their name and click **Join crew**. No email or password is needed.
+
+### Good to know
+
+- **Keep invite codes private.** A code holds the project's details, and anyone with it can join.
+- **The free plan pauses** a project after about a week with no activity. Opening it in the Supabase dashboard wakes it up.
+- **After an update that adds crew features**, a General or Administrator copies the setup SQL again and runs it. It only adds what is missing. The app says when this is needed.
+- **Ranks are enforced by each copy of the app.** The server only checks that someone joined with a valid code.
+
+The full guide is in [docs/Internet_Setup.md](docs/Internet_Setup.md).
+
+---
+
+## Settings and the look
+
+**Settings** (Command Console) holds:
+
+- **Theme Selection:** 14 themes plus any accent colour, and the background: Stars, or Planet (a slowly turning ringed planet and moon).
+- **Display & Controls:** interface size, panel darkness, star density, sound volume, neon glow, animations, the 12/24-hour clock, the starship cursor and enemy ships.
+- **Notifications:** default alerts for new missions at T-minus milestones, in the app and on the desktop.
+- **Tab Bar:** hide tabs and pick the start tab.
+- **In-game Helper**, **LAN Sync** and **Internet Crew Link** (see above).
+- **Data Vault:** where the data is kept, with a button to open the folder.
+
+### The starship cursor and enemy ships
+
+With the starship cursor on, the mouse is a small fighter. **Click** fires twin lasers, holding still fires faster, and a double-click does a barrel roll. With enemy ships on, a red raider flies in every minute or so. Three laser hits destroy it, or **right-click** to fire a missile that locks onto the nearest enemy and kills it in one hit. Shots never click anything on the page underneath, and the text cursor still shows in text boxes.
+
+---
+
+## Keeping the game data up to date
+
+The Star Citizen data (ships, parts, loadouts, mining, crafting, blueprints, Wikelo) is bundled with the app and works offline. After a game patch, the **Update data** button on the DPS, Mining, Ships, Parts, Crafting, Wikelo and Blueprints tabs downloads fresh data. The app checks that the new data loads and isn't much smaller than the current data, saves it in your profile and reloads. Trade prices and the Executive Hangar timer refresh by themselves.
+
+Sources: UEX (uexcorp.space), erkul.games, scminer.rocks, sccrafter.com, starcitizen.tools, citadelsc.com, sc-toolbox.com, sc-craft.tools and REDLINE.
+
+---
+
+## Your data and privacy
+
+- All data is kept on your computer in an **AES-256 encrypted** database. Its key is protected by Windows (DPAPI), the macOS Keychain or the Linux keyring. On a Linux desktop with no keyring the file is still encrypted, but the key sits beside it, and Settings → Data Vault says so.
+- Where it lives: `%APPDATA%\DeadOrbit` on Windows, `~/.config/DeadOrbit` on Linux. **Settings → Data Vault → Open data folder** opens it.
+- Nothing leaves your computer unless you turn on LAN sync or the internet crew link. The AI works offline. The data tabs only download from the public sites above when you refresh them.
+
+---
+
+## Keyboard and mouse
+
+| Key | Does |
+| --- | --- |
+| Ctrl+K | Search everything |
+| Ctrl+J | Open or close Dead Orbit AI |
+| Ctrl+Shift+Space | Show or hide the in-game helper (changeable) |
+| Ctrl+N | New mission |
+| F11 | Launch Mode (full-screen countdown) |
+| Esc | Leave Launch Mode, close the search or the helper |
+| Click | Fire lasers (starship cursor on) |
+| Right-click | Fire a lock-on missile (enemy ships on) |
+
+---
+
+## For developers
+
+Electron 41, plain JavaScript, no framework. The phone web app shares the same screens.
+
+### Run and build
+
+```powershell
+npm install
+npm start
+```
+
+Windows portable exe (output `dist\DeadOrbit.exe`). Build the helper's key watcher first; it uses the C# compiler that ships with Windows:
+
+```powershell
+node scripts/build-keywatch.js
+npm run dist
+```
+
+Linux (x64) from Windows. electron-builder's own tar.gz loses the executable bits, so build the folder and pack it with the helper script. Copy `README-LINUX.txt` and `start-dead-orbit.sh` into `dist-linux\linux-unpacked` before packing (they live in the last build's folder):
+
+```powershell
+npx electron-builder --linux dir --x64 --config linux-build.json
+node scripts/pack-linux.js dist-linux\linux-unpacked dist-linux\DeadOrbit-linux-x64.tar.gz DeadOrbit
+```
+
+`linux-build.json` is package.json's `build` block without `extraResources`/`asarUnpack`, with node-llama-cpp left out of `files` and output `dist-linux`. A macOS build (`electron-builder --mac`) has to be run on a Mac.
+
+### Project layout
+
+| Path | What |
+| --- | --- |
+| `main.js` | Electron main process: windows, the in-game helper, notifications, IPC, taskbar identity, data-file overrides |
+| `preload.js` | The `orbit` bridge between the page and the main process |
+| `src/core/api.js` | Every app action (shared by desktop and web), with permission checks |
+| `src/core/data-update.js` | The in-app **Update data** runner |
+| `src/database/db.js` | Encrypted SQLite storage |
+| `src/logic/*` | Events, countdown, supplies, users and ranks, RSVPs, messages, requests, fleet, presence, trade and hangar fetches |
+| `src/logic/sync/lan.js` | LAN sync |
+| `src/logic/sync/cloud.js` | Internet crew link (Supabase) |
+| `src/logic/sync/schema-sql.js` | The setup SQL inside the app (generated, see below) |
+| `src/logic/ai/brain.js` | The built-in model |
+| `src/ui/<screen>/` | One folder per screen |
+| `src/ui/helper/` | The in-game helper page |
+| `src/ui/shared/` | App shell, shared controls (`ui.js`), effects and sounds (`fx.js`), starship cursor and missiles (`cursor.js`), themes, search, assistant, AI chat, and the bundled data files (`*-data.js`) |
+| `src/assets/logo/` | The emblem: `icon.ico` (exe and window), `icon.png`, `emblem-128.png` (top bar) |
+| `native/keywatch.cs` | The helper's key watcher (built to `keywatch.exe`) |
+| `scripts/` | Builds, data updaters, the capture tool |
+| `docs/` | `Internet_Setup.md`, `supabase_schema.sql`, requirements, branding and mockups |
+| `tests/` | Tests |
+
+### Internet crew link
+
+The Supabase schema is `docs/supabase_schema.sql`. The `docs` folder is not packed into the exe, so the app carries a generated copy in `src/logic/sync/schema-sql.js`, served by the `cloud.schemaSql` action to the **Copy setup SQL** button. After editing the `.sql` file, run:
+
+```powershell
+node scripts/make-schema-sql.js
+```
+
+`tests/logic.test.js` fails if the two drift apart. The project URL and anon key are entered at runtime and kept in the encrypted database. Invite codes carry the URL, anon key, crew secret and crew name.
+
+### The built-in AI
+
+- **Model:** SmolLM2-135M-Instruct, Q4_K_M GGUF (105 MB, Apache 2.0), from huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF, sha256 `2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d`. Kept in `models\` (git-ignored) and shipped as `resources\models` (extraResources).
+- **Engine:** node-llama-cpp (MIT), CPU only, in the main process (`src/logic/ai/brain.js`, IPC `ai`). Its binaries are unpacked from the asar (`asarUnpack`). Install with `npm install --omit=optional` plus `@node-llama-cpp/win-x64`, so the CUDA and Vulkan builds are not pulled in.
+- **How it's used:** a model this small invents facts when it writes freely, so it never writes the answer. It turns the question into a meaning vector to tell what is being asked when cue words don't settle it. Search finds the thing, and `src/ui/shared/assistant.js` writes the answer from the app's data.
+
+### Windows icons and the taskbar
+
+The exe, the windows and the taskbar all use `src/assets/logo/icon.ico`. `main.js` sets the AppUserModelID `com.deadorbit.desktop` and, per window, `setAppDetails` with the exe as the relaunch icon (the portable exe's real path comes from `PORTABLE_EXECUTABLE_FILE`). Windows caches taskbar icons per AppUserModelID, so changing the icon may need a new ID.
+
+### Game data scripts
+
+The **Update data** buttons run these same scripts. `main.js` serves the downloaded files from `<profile>/data/` in place of the bundled ones until a newer build ships different bundled data. From a terminal:
+
+```powershell
+node scripts/update-mining.js       # scminer.rocks: ores, locations, refineries, lasers, modules, gadgets
+node scripts/update-ship-shops.js   # erkul.games: ships and the shops that sell or rent them (prices from UEX)
+node scripts/update-ships.js        # starcitizen.tools: the mission fleet ship list
+node scripts/update-crafting.js     # sccrafter.com: crafting blueprints, materials and reward missions
+node scripts/update-components.js   # erkul.games Component Finder: ship components, stats, shops and prices
+node scripts/update-loadouts.js     # erkul.games ship loadouts + item stats for the DPS Calculator
+node scripts/update-commodities.js  # UEX commodity prices snapshot for the Trade tab (it also fetches live)
+node scripts/update-wikelo.js       # citadelsc.com: Wikelo Emporium trades and the items they ask for
+node scripts/update-blueprints.js   # sc-toolbox.com + sc-craft.tools, cross-checked (report: scripts/blueprint-crosscheck.txt)
+```
+
+Fact-check (2026-12-06): crafting, commodities, components and ships were compared with Citadel (game data 4.10.3), with starcitizen.tools or UEX as the tie-breaker. Values were fixed only where two sources agree against ours: `FIX` in `scripts/update-components.js`, `CARGO_FIX` in `scripts/update-ships.js`, `SCU_FIX` in `src/logic/trade/uex.js`, and `cleanName` / `missionName` in `scripts/update-crafting.js`. The Mining Survey's cheat sheet also carries hand-entered extras from the crew's Ironanvil Gaming sheet at the top of `src/ui/mining/mining.js`.
+
+### Storage and security
+
+- SQLite through sql.js (WebAssembly), so no native module has to be rebuilt per platform. Tables: `events`, `items`, `users`, `countdown_meta`, `rsvps`, `messages`, `requests`, `settings`.
+- The file is AES-256-GCM encrypted. Its random key is protected by the OS keystore through Electron's `safeStorage`.
+- Permission checks run in the main process, not just the UI. They guard each copy of the app; they do not stop someone who controls the computer or modifies their copy.
+
+### Sync details
+
+- **LAN:** UDP broadcast discovery on port 47801, data over HTTP on port 47810 (or the next free one), AES-256-GCM with a key derived from the passcode, last-writer-wins, deletes sync too.
+- **Internet:** sync every 15 s, every 3 s for chat while Comms is open, and about a second after a message or RSVP. Presence heartbeats every minute.
+
+### Performance
+
+The starfield redraws at most 30 times a second (60 in Launch Mode warp) and stops when the window is hidden or Animations is off. Endless CSS loops pause while another window is active. Panels use no backdrop blur. Dev bench: `DEADORBIT_CAPTURE=<dir> DEADORBIT_BENCH=6 DEADORBIT_REAL=1 [DEADORBIT_FOCUS=1] DEADORBIT_SIZE=3440x1400` runs a real GPU window off screen and writes per-screen CPU use to `bench.txt`.
+
+### Phone web app
+
+The same screens build into an installable web app (data encrypted in the browser, works offline, joins a crew with an invite code; no LAN sync). `node scripts/build-web.js` writes `web-dist\`, `node scripts/deploy-web.js` publishes it to GitHub Pages, and `node scripts/serve-web.js` serves it locally at <http://localhost:8090>. Work on it is paused.
+
+### Tests
+
+```powershell
+node tests/logic.test.js
+node --test tests/
+```
+
+- `tests/logic.test.js`: crew requests, ranks and permissions, milestones, supplies, RSVPs, Comms, invite codes, internet sync against a mock Supabase server, the encrypted file, LAN sync between two databases, and the setup SQL copy.
+- `tests/assistant.test.js`: search and the assistant on the real data, without the model, including the 150-question exam round.
+- The rest cover the DPS power maths, fleet, hangar timing, trade, Wikelo, presence, the helper and data updates.
+
+`scripts/capture.js` seeds a throwaway profile, renders every screen off screen and saves screenshots:
+
+```powershell
+$env:DEADORBIT_PROFILE='capture'; $env:DEADORBIT_CAPTURE="$PWD\shots"; npx electron .
+```
+
+`DEADORBIT_VIEWS` limits it to some screens and `DEADORBIT_EXTRA` adds scripted steps (`name::js;;name::js`). Add `DEADORBIT_PAGE=helper` (with `DEADORBIT_SIZE=460x660`) to shoot the helper page, or `DEADORBIT_HELPERTEST=1` to build the real helper window off screen. Test runs never register the hotkey or touch the taskbar.
