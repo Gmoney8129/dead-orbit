@@ -186,7 +186,7 @@ Views.dps = (() => {
       else if (types.includes('Missile') && inFam(it, 'missiles') && ctFit(it, hp, veh)) ok = true;
       else if (types.includes('Bomb') && inFam(it, 'bombs') && ctFit(it, hp, veh)) ok = true;
       else if (node.slotless) ok = false;
-      else if (types.includes('Module') && inFam(it, 'modules') && !it.nn && ctFit(it, hp, veh)) ok = true;
+      else if (types.includes('Module') && !types.includes('Turret') && !types.includes('TurretBase') && inFam(it, 'modules') && !it.nn && ctFit(it, hp, veh)) ok = true;
       else if (types.some((t) => COMP_TYPE[t]) && COMP_FAM[it.k] && inFam(it, COMP_FAM[it.k]) && (!it.nn || i === node.item) && ctFit(it, hp, veh)) {
         const want = (stockIt && stockIt.s) ?? (cur && cur.s) ?? (node.hi > 0 ? node.hi : undefined);
         ok = sameSize(it.s, hp, want);
@@ -273,7 +273,10 @@ Views.dps = (() => {
       const e = (inner || it.d || [])[k];
       const builtIn = dPart(e) >= 0 ? dPart(e) : -1;
       kid.base = builtIn;
-      kid.slotless = ed === 2;
+      // a mining laser's or salvage head's module ports are always open on erkul
+      const headModule = ['mining', 'salvage', 'tractor'].includes(it.k) && acc.some((a) => /^(MiningModifier|SalvageModifier)\b/.test(a));
+      if (headModule) kid.ed = true;
+      kid.slotless = ed === 2 && !headModule;
       if (builtIn >= 0) { setItem(kid, builtIn, Array.isArray(e) ? e[1] : undefined); if (kid.ed && lockedByRules(kid)) kid.ed = false; }
       const keep = kid.ed && [old[k], ...old].find((o) => o && o.item >= 0 && fitsIdx(o.item, kid));
       if (keep) { kid.item = keep.item; kid.kids = keep.kids; kid.q = keep.q; }
