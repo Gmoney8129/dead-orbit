@@ -144,7 +144,7 @@ Views.dps = (() => {
   // A stock slot lists exactly what erkul's calculator lists there (D.ol, made by
   // scripts/update-loadouts.js from erkul's own rules). A slot that appears when a part is
   // swapped in (a new mount's guns, a new rack's missiles) uses the same rules here.
-  // <fit-rules> (scripts/check-loadout-options.js runs this part on every ship)
+  // <fit-rules> (erkul's picker rules, same as scripts/update-loadouts-rules.js)
   const OL = D.ol || [];
     const je = (t) => (String(t).startsWith('$') ? String(t).slice(1) : String(t));
   const allIn = (need, have) => { const h = have.map(je); return need.every((t) => h.includes(je(t))); };
@@ -175,8 +175,13 @@ Views.dps = (() => {
     I.forEach((it, i) => {
       let ok = false;
       if (types.includes('WeaponGun') && inFam(it, 'weapons') && ctFit(it, G, host)) ok = true;
-      // (a port further in lists mounts only when it comes with one)
-      else if ((types.includes('Turret') || types.includes('TurretBase')) && I[node.base] && ['mount', 'turret'].includes(I[node.base].k) && inFam(it, 'mounts', 'turrets') && !it.nn && ctFit(it, hp, [...host, ...(pdc ? ['PDC'] : [])])) ok = pdc ? it.t === 'Turret:PDCTurret' : !!it.hu;
+      // a port further in lists mounts when it comes with one, or when it is an empty gun
+      // slot in a turret (erkul's "Equip mount or weapon"); in there never whole turrets
+      else if ((types.includes('Turret') || types.includes('TurretBase')) && inFam(it, 'mounts', 'turrets') && !it.nn) {
+        const base = I[node.base];
+        if (base && ['mount', 'turret'].includes(base.k)) ok = ctFit(it, hp, [...host, ...(pdc ? ['PDC'] : [])]) && (pdc ? it.t === 'Turret:PDCTurret' : !!it.hu && !it.at);
+        else if (!base && types.includes('WeaponGun')) ok = ctFit(it, G, host) && !!it.hu && !it.at;
+      }
       else if (types.some((t) => /MissileLauncher|BombLauncher/.test(t)) && inFam(it, 'missileracks') && ctFit(it, hp, veh)) ok = sameSize(it.s, hp, node.hi > 0 ? node.hi : undefined);
       else if (types.includes('Missile') && inFam(it, 'missiles') && ctFit(it, hp, veh)) ok = true;
       else if (types.includes('Bomb') && inFam(it, 'bombs') && ctFit(it, hp, veh)) ok = true;
