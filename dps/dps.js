@@ -10,7 +10,15 @@ Views.dps = (() => {
   const n1 = (v) => (Math.round((Number(v) || 0) * 10) / 10).toLocaleString();
   const SHIPS = D.ships.map((s, id) => ({ ...s, id, text: `${s.n} ${s.m} ${s.r} ${s.c}`.toLowerCase() }));
   const TYPE = { physical: 'Ballistic', energy: 'Energy', distortion: 'Distortion', thermal: 'Thermal', biochemical: 'Bio', stun: 'Stun' };
-  const KIND = { gun: 'Gun', mount: 'Mount', turret: 'Turret', rack: 'Missile rack', missile: 'Missile', shield: 'Shield', power: 'Power plant', cooler: 'Cooler', qd: 'Quantum drive', radar: 'Radar' };
+  const KIND = { gun: 'Gun', mount: 'Mount', turret: 'Turret', rack: 'Missile rack', missile: 'Missile', shield: 'Shield', power: 'Power plant', cooler: 'Cooler', qd: 'Quantum drive', radar: 'Radar', emp: 'EMP', qed: 'Quantum dampener', module: 'Module',
+    blade: 'Flight blade', paint: 'Paint', jd: 'Jump drive', mining: 'Mining laser', mmod: 'Mining module', salvage: 'Salvage head', smod: 'Salvage module',
+    tractor: 'Tractor beam', pod: 'Pod', fuel: 'Fuel pod', nozzle: 'Fuel nozzle' };
+  // the parts that aren't weapons or ship systems, and where they show
+  const UTIL_KINDS = ['mining', 'mmod', 'salvage', 'smod', 'tractor', 'pod', 'fuel', 'nozzle'];
+  const LOOK_KINDS = ['blade', 'paint'];
+  const ORD_BAYS = new Set(I.filter((it) => it.k === 'module' && (it.d || []).some((j) => I[j] && I[j].k === 'rack')).map((it) => it.t.split(':')[1]));
+  // [label, value, unit] stats from the data, as one line
+  const lsText = (ls, bold = true) => (ls || []).map(([l, v, u]) => (v === '' ? l : l === 'Holds' ? `holds ${bold ? '<b>' : ''}${n1(v)}${bold ? '</b>' : ''} ${esc(u)}` : `${bold ? '<b>' : ''}${typeof v === 'number' ? (Math.abs(v) >= 100 ? n0(v) : String(Math.round(v * 100) / 100)) : esc(v)}${u === '%' || u === '×' ? u : ''}${bold ? '</b>' : ''}${u && u !== '%' && u !== '×' ? ' ' + esc(u) : ''} ${esc(l.toLowerCase())}`));
   const SYSTEM_ORDER = ['power', 'cooler', 'shield', 'qd', 'radar'];
   const CART_ICON = '<svg class="dp-cart-i" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg>';
   // Components are named by type and number (Cooler 1, Cooler 2), not by where they sit.
@@ -129,7 +137,7 @@ Views.dps = (() => {
     const [type, sub] = it.t.split(':');
     return node.acc.some((a) => {
       const [t, subs] = a.split(':');
-      return t === type && (!subs || !sub || subs.split(',').includes(sub));
+      return t === type && (!subs || !sub || sub.split('+').every((x) => subs.split(',').includes(x)));
     });
   }
   // Everything that can go in a slot: generic items plus whatever the ship came with.
@@ -145,7 +153,7 @@ Views.dps = (() => {
       const pdcTurret = it.t === 'Turret:PDCTurret';
       // a PDC attach point takes any PDC turret of its size, and nothing else does
       if (!own && (node.pdc ? !pdcTurret || it.s !== pdcSize
-        : pdcTurret || it.r || ((it.k === 'mount' || it.k === 'rack') && !it.p) || !fits(it, node))) return;
+        : pdcTurret || (['module', 'blade', 'paint'].includes(it.k) ? !it.t.split(':')[1] : it.r) || ((it.k === 'mount' || it.k === 'rack') && !it.p) || !fits(it, node))) return;
       const key = `${it.n}|${it.t}|${it.s}|${JSON.stringify(it.x)}|${(it.p || []).map((p) => p[2]).join()}`;
       if (seen.has(key)) return;
       seen.add(key);
@@ -508,10 +516,11 @@ Views.dps = (() => {
     const sizeTag = `<span class="pt-size">${it ? `S${it.s}` : `S${n.hi}`}</span>`;
     const picker = (target, slotPath, all) => {
       const cur = I[target.item];
-      if (!canPick(target)) return `<span class="dp-fixed">${cur ? esc(cur.n) : '<i>Empty</i>'}${cur && !target.ed ? ' <i>· fixed</i>' : ''}</span>`;
+      const empty = target.acc.some((a) => a.startsWith('Paints')) ? '<i>Stock livery</i>' : '<i>Empty</i>';
+      if (!canPick(target)) return `<span class="dp-fixed">${cur ? esc(cur.n) : empty}${cur && !target.ed ? ' <i>· fixed</i>' : ''}</span>`;
       const sub = cur ? subLabel(cur) : '';
       return `<button class="holo dp-pick" data-open="${slotPath}"${all ? ` data-all="${all}"` : ''}${many && target === n ? ` data-many="${many.join(',')}"` : ''} title="Choose a part">
-        <span class="dp-pick-n">${cur ? esc(cur.n) : '<i>Empty</i>'}</span>${sub ? `<span class="dp-pick-m">${esc(sub)}</span>` : ''}<span class="dp-caret">▸</span></button>`;
+        <span class="dp-pick-n">${cur ? esc(cur.n) : empty}</span>${sub ? `<span class="dp-pick-m">${esc(sub)}</span>` : ''}<span class="dp-caret">▸</span></button>`;
     };
     let body = '';
     const rackMissiles = it && it.k === 'rack' && n.kids.length > 1 && n.kids.every((k) => k.item === n.kids[0].item && k.ed === n.kids[0].ed);
@@ -541,6 +550,10 @@ Views.dps = (() => {
     if (it.k === 'gun') return [it.c && it.c !== 'Other' ? `${it.c} ${it.f || ''}`.trim() : TYPE[x.ty], it.m].filter(Boolean).join(' · ');
     if (it.k === 'missile') return [it.c, x.tr, it.m].filter(Boolean).join(' · ');
     if (it.k === 'mount' || it.k === 'rack') return [it.c, it.p ? `${it.p.length}× S${it.p[0][2]}` : ''].filter(Boolean).join(' · ');
+    if (it.k === 'module') return builtInName(it) || 'nothing to fire';
+    if (it.k === 'emp') return [`${n0(x.d)} distortion`, it.m].filter(Boolean).join(' · ');
+    if (it.k === 'qed') return [`${n0(x.rad)} m field`, it.m].filter(Boolean).join(' · ');
+    if (x.ls) return [it.c, it.m || (x.ls[0] ? lsText([x.ls[0]], false)[0] : '')].filter(Boolean).join(' · ');
     return [it.c, it.g ? `Grade ${it.g}` : '', it.m].filter(Boolean).join(' · ');
   }
 
@@ -582,9 +595,20 @@ Views.dps = (() => {
       ['bb', 'Burst', (it) => builtInDps(it, 'b'), (it) => (builtInDps(it, 'b') == null ? '–' : n0(builtInDps(it, 'b')))], ['$', 'Price', ...price]],
     rack: [['s', 'Size', ...size], ['h', 'Holds', ...holds], ['$', 'Price', ...price]],
     turret: [['s', 'Size', ...size], ['h', 'Holds', ...holds]],
+    emp: [['s', 'Size', ...size], ['d', 'Distortion', ...num('d')], ['rad', 'Radius m', ...num('rad')], ['ch', 'Charge', (it) => it.x.ch, (it) => `${n1(it.x.ch)} s`],
+      ['cd', 'Cooldown', (it) => it.x.cd, (it) => `${n1(it.x.cd)} s`], ['$', 'Price', ...price]],
+    qed: [['s', 'Size', ...size], ['rad', 'Field m', ...num('rad')], ['$', 'Price', ...price]],
+    module: [['bi', 'Holds', (it) => builtInName(it), (it) => esc(builtInName(it) || 'nothing to fire')], ['$', 'Price', ...price]],
+    blade: [['scm', 'SCM m/s', ...num('scm')], ['bst', 'Boost m/s', ...num('bst')], ['max', 'Top m/s', ...num('max')], ['$', 'Price', ...price]],
+    paint: [['$', 'Price', ...price]],
   };
-  const MAIN = { gun: 'sus', missile: 'd', shield: 'hp', power: 'out', cooler: 'cool', qd: 'v', radar: 's', mount: 's', rack: 'h', turret: 's' };
-  const KINDS = { gun: 'Guns', mount: 'Mounts and gimbals', turret: 'Turrets', rack: 'Racks', missile: 'Missiles', shield: 'Shields', power: 'Power plants', cooler: 'Coolers', qd: 'Quantum drives', radar: 'Radars' };
+  // the other parts: their listed stats as columns
+  for (const k of ['jd', 'mining', 'mmod', 'salvage', 'smod', 'tractor', 'pod', 'fuel', 'nozzle']) {
+    COLS[k] = [['s', 'Size', ...size], ['st', 'Stats', (it) => Number(((it.x || {}).ls || [])[0] ? it.x.ls[0][1] : 0) || 0, (it) => lsText((it.x || {}).ls, false).join(' · ') || '–'], ['$', 'Price', ...price]];
+  }
+  const MAIN = { gun: 'sus', missile: 'd', shield: 'hp', power: 'out', cooler: 'cool', qd: 'v', radar: 's', mount: 's', rack: 'h', turret: 's', emp: 'd', qed: 'rad', module: 'bi', blade: 'scm', paint: 'n', jd: 'st', mining: 'st', mmod: 'st', salvage: 'st', smod: 'st', tractor: 'st', pod: 'st', fuel: 'st', nozzle: 'st' };
+  const KINDS = { gun: 'Guns', mount: 'Mounts and gimbals', turret: 'Turrets', rack: 'Racks', missile: 'Missiles', shield: 'Shields', power: 'Power plants', cooler: 'Coolers', qd: 'Quantum drives', radar: 'Radars', emp: 'EMP generators', qed: 'Quantum dampeners', module: 'Modules',
+    blade: 'Flight blades', paint: 'Paints', jd: 'Jump drives', mining: 'Mining lasers', mmod: 'Mining modules', salvage: 'Salvage heads', smod: 'Salvage modules', tractor: 'Tractor beams', pod: 'Pods', fuel: 'Fuel pods', nozzle: 'Fuel nozzles' };
   // Category chips, as erkul splits them: weapon class then form, component class then grade.
   const CAT = { gun: (it) => it.c, missile: (it) => it.c, mount: (it) => it.c };
   const SUB = { gun: (it) => it.f, missile: (it) => (it.x || {}).tr, shield: (it) => it.g && `Grade ${it.g}`, power: (it) => it.g && `Grade ${it.g}`, cooler: (it) => it.g && `Grade ${it.g}`, qd: (it) => it.g && `Grade ${it.g}`, radar: (it) => it.g && `Grade ${it.g}` };
@@ -672,7 +696,7 @@ Views.dps = (() => {
     const cols = [['n', 'Name', (it) => it.n, null], ...(COLS[kind] || [])]
       .filter(([k]) => (anyBuiltIn || !['bi', 'bs', 'bb'].includes(k)) && !(node.pdc && k === 'c'));
     const sortKey = node.pdc ? 'pdc' : kind;
-    const [sk, sd] = pk.sort[sortKey] || [node.pdc ? 'bs' : MAIN[kind], -1];
+    const [sk, sd] = pk.sort[sortKey] || [node.pdc ? 'bs' : MAIN[kind], MAIN[kind] === 'n' ? 1 : -1];
     const col = cols.find((c) => c[0] === sk) || cols[0];
     const val = col[2];
     list.sort((a, b) => {
@@ -857,6 +881,10 @@ Views.dps = (() => {
     else if (it.k === 'power') s.push(`<b>${n0(Math.max(0, (it.gen ?? x.out ?? 0) + (q && window.Power ? Power.craftAdd(it, q, 'pgen') : 0)))}</b> pips`);
     else if (it.k === 'cooler') s.push(`<b>${n1(x.cool * cm('cool'))}</b> cooling`, it.pu ? `${it.pu[0]} pips` : '');
     else if (it.k === 'qd') s.push(`<b>${n0(x.v * cm('qs'))}</b> Mm/s`, `${x.sp} s spool`);
+    else if (it.k === 'emp') s.push(`<b>${n0(x.d)}</b> distortion`, `${n0(x.rad)} m radius`, `${n1(x.ch)} s charge`, `${n1(x.cd)} s cooldown`);
+    else if (it.k === 'qed') s.push(`<b>${n0(x.rad)}</b> m dampening field`);
+    else if (it.k === 'module') s.push(builtInName(it) ? `holds ${esc(builtInName(it))}` : 'no weapons');
+    else if (x.ls) s.push(...lsText(x.ls));
     if (it.pu && it.k !== 'gun' && it.k !== 'cooler') s.push(`${n1(it.pu[0])} pip${it.pu[0] === 1 ? '' : 's'}`);
     if (it.k === 'gun' && x.dm) s.push(`<span class="dp-crafted">crafted ×${x.dm.toFixed(3)} dmg</span>`);
     if (it.k === 'gun' && x.gm1) s.push(`<span class="dp-gmb">gimbal ×${x.gm1} rate</span>`);
@@ -870,8 +898,24 @@ Views.dps = (() => {
     if (n.pdc) return 'pdc';
     const it = I[n.item];
     const k = it ? it.k : '';
-    if (['gun', 'mount', 'turret'].includes(k) || n.acc.some((a) => /^(WeaponGun|Turret)/.test(a))) return 'weapons';
-    if (['rack', 'missile'].includes(k) || n.acc.some((a) => /^(MissileLauncher|BombLauncher|Missile|Bomb)/.test(a))) return 'missiles';
+    if (['rack', 'missile'].includes(k)) return 'missiles';
+    // a module bay goes with ordnance when one of its modules carries a rack
+    if (k === 'module' || n.acc.some((a) => a.startsWith('Module:'))) return ORD_BAYS.has(k === 'module' ? it.t.split(':')[1] : '') || n.acc.some((a) => a.startsWith('Module:') && a.slice(7).split(',').some((t) => ORD_BAYS.has(t))) ? 'missiles' : 'utility';
+    if (['emp', 'qed'].includes(k)) return 'special';
+    if (UTIL_KINDS.includes(k)) return 'utility';
+    if (LOOK_KINDS.includes(k)) return 'looks';
+    if (['gun', 'mount', 'turret'].includes(k)) {
+      let gun = false, util = false;
+      walk([n], (x) => { const xi = I[x.item]; if (!xi) return; if (xi.k === 'gun' || xi.k === 'rack' || xi.k === 'missile') gun = true; if (UTIL_KINDS.includes(xi.k)) util = true; });
+      return util && !gun ? 'utility' : 'weapons';
+    }
+    if (it) return 'systems';
+    // an empty slot goes by what it takes
+    if (n.acc.some((a) => /^(WeaponGun|Turret)/.test(a))) return 'weapons';
+    if (n.acc.some((a) => /^(MissileLauncher|BombLauncher|Missile|Bomb|Module)/.test(a))) return 'missiles';
+    if (n.acc.some((a) => /^(EMP|QuantumInterdictionGenerator)/.test(a))) return 'special';
+    if (n.acc.some((a) => /^(WeaponMining|SalvageHead|TractorBeam|TowingBeam|MiningModifier|SalvageModifier|Container|ExternalFuelTank|DockingCollar)/.test(a))) return 'utility';
+    if (n.acc.some((a) => /^(Paints|FlightController)/.test(a))) return 'looks';
     return 'systems';
   }
 
@@ -897,7 +941,9 @@ Views.dps = (() => {
     const tyTotal = Object.values(t.ty).reduce((a, b) => a + b, 0) || 1;
     const mix = Object.entries(t.ty).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="dp-ty ${esc(k)}">${esc(TYPE[k] || k)} ${Math.round((v / tyTotal) * 100)}%</span>`).join('');
     const ch = changes(nodes);
-    const groups = { weapons: [], pdc: [], missiles: [], systems: [] };
+    const groups = { weapons: [], pdc: [], missiles: [], special: [], utility: [], looks: [], systems: [] };
+    let fl = ship.fl;
+    walk(nodes, (x) => { const xi = I[x.item]; if (xi && xi.k === 'blade' && xi.x && xi.x.scm) fl = [xi.x.scm, xi.x.bst, xi.x.max]; });
     nodes.forEach((n, i) => groups[group(n)].push([n, i]));
     groups.systems.sort((a, b) => SYSTEM_ORDER.indexOf(sysKind(a[0])) - SYSTEM_ORDER.indexOf(sysKind(b[0])));
     const kindCount = {}, kindSeen = {};
@@ -920,7 +966,7 @@ Views.dps = (() => {
     box.innerHTML = `
       <div class="mn-ore-head">
         <div class="grow"><h2>${esc(ship.n)}</h2><div class="mn-tags">
-          ${ship.m ? `<span class="mn-tag">${esc(ship.m)}</span>` : ''}${ship.r ? `<span class="mn-tag">${esc(ship.r)}</span>` : ''}${ship.c ? `<span class="mn-tag">${esc(ship.c)}</span>` : ''}<span class="mn-tag plain">${ship.cr} crew</span>${ship.z ? `<span class="mn-tag plain">Size ${ship.z}</span>` : ''}${ship.hp ? `<span class="mn-tag plain" title="Hull: ${n0(ship.hv || ship.hp)} vital HP (what has to go before the ship blows) of ${n0(ship.hp)} in all">Hull ${n0(ship.hv || ship.hp)}</span>` : ''}${ship.fl ? `<span class="mn-tag plain" title="SCM ${ship.fl[0]} m/s · boost ${ship.fl[1]} m/s · top speed ${ship.fl[2]} m/s">${ship.fl[0]} m/s SCM</span>` : ''}
+          ${ship.m ? `<span class="mn-tag">${esc(ship.m)}</span>` : ''}${ship.r ? `<span class="mn-tag">${esc(ship.r)}</span>` : ''}${ship.c ? `<span class="mn-tag">${esc(ship.c)}</span>` : ''}<span class="mn-tag plain">${ship.cr} crew</span>${ship.z ? `<span class="mn-tag plain">Size ${ship.z}</span>` : ''}${ship.hp ? `<span class="mn-tag plain" title="Hull: ${n0(ship.hv || ship.hp)} vital HP (what has to go before the ship blows) of ${n0(ship.hp)} in all">Hull ${n0(ship.hv || ship.hp)}</span>` : ''}${fl ? `<span class="mn-tag plain" title="SCM ${fl[0]} m/s · boost ${fl[1]} m/s · top speed ${fl[2]} m/s">${fl[0]} m/s SCM</span>` : ''}
           <button class="mn-tag dp-own ${owns(ship) ? 'on' : ''}" data-own title="${owns(ship) ? 'This ship is in My Fleet (click to open it there)' : 'Add this ship, with these parts, to My Fleet'}">${owns(ship) ? '✓ In My Fleet' : '+ My Fleet'}</button>
         </div></div>
         ${ch.length ? '<button class="btn-secondary dp-reset" data-reset>Back to stock</button>' : ''}
@@ -949,7 +995,10 @@ Views.dps = (() => {
       ${sec('Weapons', groups.weapons, `${t.guns} gun${t.guns === 1 ? '' : 's'}`)}
       ${pdcSec}
       ${sec('Missiles and bombs', groups.missiles)}
+      ${sec('Special equipment', groups.special, 'EMP and quantum dampeners')}
+      ${sec('Mining, salvage and utility', groups.utility)}
       ${sec('Systems', groups.systems)}
+      ${sec('Flight blade and paint', groups.looks)}
 `;
     paintCartBtn(ch);
     if (cart) cart.paint();

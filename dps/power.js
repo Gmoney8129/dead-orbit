@@ -17,7 +17,7 @@
   // which families count towards cooling, and how a part's item kind maps to a family
   const LO = ['coolers', 'engine', 'lifeSupport', 'miningLaser', 'qdrive', 'qed', 'emp', 'radar', 'salvage', 'tractorBeam', 'towingbeam'];
   const BANDED = ['shield', 'lifeSupport', 'radar', 'qdrive'];
-  const KIND_FAMILY = { power: 'plant', cooler: 'coolers', shield: 'shield', qd: 'qdrive', radar: 'radar' };
+  const KIND_FAMILY = { power: 'plant', cooler: 'coolers', shield: 'shield', qd: 'qdrive', radar: 'radar', emp: 'emp', qed: 'qed', blade: 'engine', mining: 'miningLaser', salvage: 'salvage', tractor: 'tractorBeam' };
   const FAMILIES = ['weapon', 'engine', 'shield', 'qdrive', 'radar', 'lifeSupport', 'coolers', 'qed', 'emp', 'miningLaser', 'salvage', 'tractorBeam', 'towingbeam'];
 
   // ---- crafting --------------------------------------------------------------------
