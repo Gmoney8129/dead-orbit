@@ -16,7 +16,10 @@ Views.dps = (() => {
   // the parts that aren't weapons or ship systems, and where they show
   const UTIL_KINDS = ['mining', 'mmod', 'salvage', 'smod', 'tractor', 'pod', 'fuel', 'nozzle'];
   const LOOK_KINDS = ['blade', 'paint'];
-  const ORD_BAYS = new Set(I.filter((it) => it.k === 'module' && (it.d || []).some((j) => I[j] && I[j].k === 'rack')).map((it) => it.t.split(':')[1]));
+  // modules that carry a missile or torpedo rack
+  // a built-in part entry: an item, or [item, its own built-in parts]
+  const dPart = (e) => (Array.isArray(e) ? e[0] : e);
+  const ORD_MODS = new Set(I.map((it, i) => (it.k === 'module' && (it.d || []).some((j) => I[dPart(j)] && I[dPart(j)].k === 'rack') ? i : -1)).filter((i) => i >= 0));
   // [label, value, unit] stats from the data, as one line
   const lsText = (ls, bold = true) => (ls || []).map(([l, v, u]) => (v === '' ? l : l === 'Holds' ? `holds ${bold ? '<b>' : ''}${n1(v)}${bold ? '</b>' : ''} ${esc(u)}` : `${bold ? '<b>' : ''}${typeof v === 'number' ? (Math.abs(v) >= 100 ? n0(v) : String(Math.round(v * 100) / 100)) : esc(v)}${u === '%' || u === '×' ? u : ''}${bold ? '</b>' : ''}${u && u !== '%' && u !== '×' ? ' ' + esc(u) : ''} ${esc(l.toLowerCase())}`));
   const SYSTEM_ORDER = ['power', 'cooler', 'shield', 'qd', 'radar'];
@@ -61,14 +64,20 @@ Views.dps = (() => {
   // ---- fitting model -------------------------------------------------------
   // node: { label, acc, lo, hi, ed, item, stock, loc (0 pilot, 1 manned, 2 remote, 3 PDC), crew, pdc, kids,
   //         pp erkul's port path (for power), q crafted quality per blueprint slot (unset = 500) }
-  function fromSlot([label, acc, lo, hi, ed, item, kids, loc, pdc, pp]) {
-    return { label, acc, lo, hi, ed, item, stock: item, loc: loc || 0, crew: loc > 0, pdc: !!pdc, pp, q: undefined, kids: kids.map(fromSlot) };
+  //         ol erkul's dropdown list for this slot (D.ol index; -1 none), hc / lc the port tags and required
+  //         tags parts further in see (for slots made when a part is swapped in)
+  //         src the slot's data (to put the stock parts back), dyn made by swapping a part in
+  function fromSlot(src) {
+    const [label, acc, lo, hi, ed, item, kids, loc, pdc, pp, hc, lc, ol] = src;
+    return { label, acc, lo, hi, ed, item, stock: item, loc: loc || 0, crew: loc > 0, pdc: !!pdc, pp, hc: hc || [], lc: lc || [], ol: ol ?? -1, src, q: undefined, kids: kids.map(fromSlot) };
   }
+  // a ship's stock fit (each slot knows the ship's tags, for erkul's fit rules)
+  const nodesOf = (ship) => { const nodes = ship.l.map(fromSlot); const vt = ship.tg || []; walk(nodes, (n) => { n.vt = vt; }); return nodes; };
   // where the guns inside an item are fired from: its own turret type, else the slot's
   const locIn = (it, loc) => (!it ? loc : it.t === 'Turret:PDCTurret' ? 3 : /^TurretBase:/.test(it.t) ? 1 : loc);
   const fitOf = (ship) => {
     if (!st.fits.has(ship.id)) {
-      const nodes = ship.l.map(fromSlot);
+      const nodes = nodesOf(ship);
       if (st.saved && st.saved[ship.n]) applyDiff(nodes, st.saved[ship.n]);
       st.fits.set(ship.id, nodes);
     }
@@ -102,7 +111,7 @@ Views.dps = (() => {
       const idx = key === '' ? -1 : KEY.get(key);
       if (!node || idx === undefined) { miss++; continue; }
       if (node.item !== idx) {
-        if (!node.ed || (idx >= 0 && !fits(I[idx], node))) { miss++; continue; }
+        if (!node.ed || (idx >= 0 && !fitsIdx(idx, node))) { miss++; continue; }
         setItem(node, idx);
       }
       if (Array.isArray(q) && I[idx] && I[idx].cb) node.q = q.slice(0, I[idx].cb.length).map((v) => Math.max(0, Math.min(1000, Math.round(Number(v) || 0))));
@@ -131,55 +140,138 @@ Views.dps = (() => {
     .filter((w) => w && !/^(weapon|class\d*|gun|attach|hardpoint|\d+)$/i.test(w))
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
 
-  // Does an item fit a port? accepts entries look like "WeaponGun:Gun" or "Turret:Gun,GunTurret".
-  function fits(it, node) {
-    if (!it || it.s < node.lo || it.s > node.hi) return false;
+  // ---- what can go where: erkul.games' part pickers -----------------------------
+  // A stock slot lists exactly what erkul's calculator lists there (D.ol, made by
+  // scripts/update-loadouts.js from erkul's own rules). A slot that appears when a part is
+  // swapped in (a new mount's guns, a new rack's missiles) uses the same rules here.
+  // <fit-rules> (scripts/check-loadout-options.js runs this part on every ship)
+  const OL = D.ol || [];
+    const je = (t) => (String(t).startsWith('$') ? String(t).slice(1) : String(t));
+  const allIn = (need, have) => { const h = have.map(je); return need.every((t) => h.includes(je(t))); };
+  const inFam = (it, ...fams) => !!it.fm && String(it.fm).split(',').some((x) => fams.includes(x));
+  // erkul's fit test: type and sub-type, size, then tags both ways
+  function ctFit(it, hp, host) {
     const [type, sub] = it.t.split(':');
-    return node.acc.some((a) => {
-      const [t, subs] = a.split(':');
-      return t === type && (!subs || !sub || sub.split('+').every((x) => subs.split(',').includes(x)));
-    });
+    const ok = hp.acc.some((a) => { const [t, subs] = a.split(':'); return t === type && (!subs || !sub || subs.split(',').includes(sub)); });
+    if (!ok) return false;
+    if ((hp.lo !== 0 || hp.hi !== 0) && (it.s < hp.lo || it.s > hp.hi)) return false;
+    const avail = [...(hp.pt && hp.pt.length ? hp.pt : hp.rt || []), ...host];
+    return allIn(it.rq || [], avail) && allIn(hp.rt || [], it.tg || []);
   }
-  // Everything that can go in a slot: generic items plus whatever the ship came with.
-  // The game data lists some parts several times (same name and numbers): show each once,
-  // and leave out mounts and racks with nothing to hold.
-  function options(node) {
+  // the stock part's size, or within min..max when the port spans two sizes
+  const sameSize = (size, hp, want) => want == null || size === want || (hp.lo >= 1 && hp.hi === hp.lo + 1 && size >= hp.lo && size <= hp.hi);
+  const COMP_FAM = { shield: 'shields', power: 'powerplants', cooler: 'coolers', radar: 'radars', qd: 'quantumdrives', jd: 'jumpdrives' };
+  const COMP_TYPE = { Shield: 'shield', PowerPlant: 'power', Cooler: 'cooler', Radar: 'radar', QuantumDrive: 'qd', JumpDrive: 'jd' };
+  const UTIL_TYPE = /^(WeaponMining|TractorBeam|TowingBeam|SalvageHead|MiningModifier|SalvageModifier)\b/;
+  // a slot made by swapping a part in: what erkul's picker for that port lists
+  function ruleOptions(node, veh) {
+    const types = node.acc.map((a) => a.split(':')[0]);
+    const host = [...veh, ...(node.F || [])];
+    const G = { acc: node.acc, lo: node.lo, hi: node.hi, rt: [...(node.rt || []), ...(node.le || [])], pt: node.pt || [] };
+    const hp = { acc: node.acc, lo: node.lo, hi: node.hi, rt: node.rt || [], pt: node.pt || [] };
+    const cur = I[node.item], stockIt = I[node.stock];
+    const pdc = !!cur && cur.t === 'Turret:PDCTurret';
+    const out = [];
+    I.forEach((it, i) => {
+      let ok = false;
+      if (types.includes('WeaponGun') && inFam(it, 'weapons') && ctFit(it, G, host)) ok = true;
+      // (a port further in lists mounts only when it comes with one)
+      else if ((types.includes('Turret') || types.includes('TurretBase')) && I[node.base] && ['mount', 'turret'].includes(I[node.base].k) && inFam(it, 'mounts', 'turrets') && !it.nn && ctFit(it, hp, [...host, ...(pdc ? ['PDC'] : [])])) ok = pdc ? it.t === 'Turret:PDCTurret' : !!it.hu;
+      else if (types.some((t) => /MissileLauncher|BombLauncher/.test(t)) && inFam(it, 'missileracks') && ctFit(it, hp, veh)) ok = sameSize(it.s, hp, node.hi > 0 ? node.hi : undefined);
+      else if (types.includes('Missile') && inFam(it, 'missiles') && ctFit(it, hp, veh)) ok = true;
+      else if (types.includes('Bomb') && inFam(it, 'bombs') && ctFit(it, hp, veh)) ok = true;
+      else if (node.slotless) ok = false;
+      else if (types.includes('Module') && inFam(it, 'modules') && !it.nn && ctFit(it, hp, veh)) ok = true;
+      else if (types.some((t) => COMP_TYPE[t]) && COMP_FAM[it.k] && inFam(it, COMP_FAM[it.k]) && (!it.nn || i === node.item) && ctFit(it, hp, veh)) {
+        const want = (stockIt && stockIt.s) ?? (cur && cur.s) ?? (node.hi > 0 ? node.hi : undefined);
+        ok = sameSize(it.s, hp, want);
+      } else if (node.acc.some((a) => UTIL_TYPE.test(a)) && inFam(it, 'tractorbeams', 'mininglasers', 'salvageheads', 'utilities')) {
+        const [type, sub] = it.t.split(':');
+        const acc = node.acc.filter((a) => a.split(':')[0] === type);
+        const heads = !types.includes('MiningModifier') && !types.includes('SalvageModifier');
+        const host2 = veh.map((t) => String(t).toLowerCase());
+        const lgOk = !heads || (it.rq || []).every((t) => ['miningmount', 'salvagemount'].includes(String(t).toLowerCase()) || host2.includes(String(t).toLowerCase()));
+        const c = cur || !heads ? (cur ? cur.s : node.hi) : node.hi;
+        ok = acc.some((a) => { const subs = a.split(':')[1]; return !subs || !sub || subs.split(',').includes(sub); }) && lgOk
+          && sameSize(it.s, hp, (cur || c > 0) ? c : undefined) && !(types.includes('MiningModifier') && it.mk && it.mk !== 'active' && it.mk !== 'passive');
+      }
+      if (ok) out.push(i);
+    });
+    return out;
+  }
+  // Everything that can go in a slot (the fitted and stock parts always show). The game data
+  // lists some parts several times (same name and numbers): show each once.
+  function options(node, veh = node.vt || []) {
     const out = [];
     const seen = new Set();
-    const pdcSize = node.pdc && I[node.stock] ? I[node.stock].s : -1;
     const add = (i) => {
       const it = I[i];
-      const own = i === node.stock || i === node.item;
-      const pdcTurret = it.t === 'Turret:PDCTurret';
-      // a PDC attach point takes any PDC turret of its size, and nothing else does
-      if (!own && (node.pdc ? !pdcTurret || it.s !== pdcSize
-        : pdcTurret || (['module', 'blade', 'paint'].includes(it.k) ? !it.t.split(':')[1] : it.r) || ((it.k === 'mount' || it.k === 'rack') && !it.p) || !fits(it, node))) return;
+      if (!it) return;
       const key = `${it.n}|${it.t}|${it.s}|${JSON.stringify(it.x)}|${(it.p || []).map((p) => p[2]).join()}`;
       if (seen.has(key)) return;
       seen.add(key);
       out.push(i);
     };
     if (node.item >= 0) add(node.item);
-    if (node.stock >= 0) add(node.stock);
-    I.forEach((it, i) => add(i));
+    if (node.stock >= 0 && !node.dyn) add(node.stock);
+    if (!node.ed) return out;
+    (node.ol >= 0 ? OL[node.ol] || [] : ruleOptions(node, veh)).forEach(add);
     return out;
   }
+  // erkul locks a port whose built-in part fails the port's own test on this ship
+  // (a turret's missile rack made for another Hornet)
+  const looseFail = (it, hp, host) => !!it && !ctFit(it, hp, host) && !ctFit(it, { ...hp, lo: Math.min(hp.lo, it.s) }, host);
+  function lockedByRules(kid) {
+    const b = I[kid.item];
+    if (!b) return false;
+    const host = [...(kid.vt || []), ...(kid.F || [])];
+    const hp = { acc: kid.acc, lo: kid.lo, hi: kid.hi, rt: kid.rt || [], pt: kid.pt || [] };
+    if (b.k === 'gun') return looseFail(b, { ...hp, rt: [...hp.rt, ...(kid.le || [])] }, host);
+    if (b.k === 'mount' || b.k === 'turret') {
+      const pdc = b.t === 'Turret:PDCTurret';
+      return looseFail(b, hp, [...host, ...(pdc ? ['PDC'] : [])]) || (!pdc && kid.kids.some((g) => I[g.item] && I[g.item].k === 'gun' && !g.ed));
+    }
+    if (b.k === 'rack') return looseFail(b, hp, kid.vt || []);
+    return false;
+  }
+  // can part i go in this slot?
+  const fitsIdx = (i, node) => i === node.item || (!node.dyn && i === node.stock) || (node.ed && (node.ol >= 0 ? (OL[node.ol] || []).includes(i) : ruleOptions(node, node.vt || []).includes(i)));
+  // </fit-rules>
   // Can this slot be changed to something else? (Locked slots and one-option slots can't.)
   const canPick = (node) => node.ed && options(node).length > 1;
   // New item in a slot: rebuild its ports, keeping what was fitted where it still fits.
-  function setItem(node, idx) {
+  function setItem(node, idx, inner) {
     const old = node.kids;
     if (node.item !== idx) node.q = undefined;
     node.item = idx;
     const it = I[idx];
-    node.kids = (it && it.p ? it.p : []).map(([name, lo, hi, acc, ed], k) => {
+    const veh = node.vt || [];
+    // back to the stock part: the parts that came in it come back (keeping changed ones that fit)
+    if (idx === node.stock && node.src && !node.dyn) {
+      node.kids = node.src[6].map(fromSlot);
+      walk(node.kids, (n) => { n.vt = veh; });
+      for (const kid of node.kids) {
+        const o = old.find((x) => x.pp === kid.pp);
+        if (o && o.item >= 0 && o.item !== kid.item && kid.ed && fitsIdx(o.item, kid)) { kid.item = o.item; kid.kids = o.kids; kid.q = o.q; }
+      }
+      return;
+    }
+    node.kids = (it && it.p ? it.p : []).map(([name, lo, hi, acc, ed, rt, pt], k) => {
       const loc = locIn(it, node.loc);
-      const kid = { label: portLabel(name), acc, lo, hi, ed: !!ed && !node.pdc, item: -1, stock: old[k] ? old[k].stock : -1, loc, crew: loc > 0, pdc: node.pdc, pp: node.pp ? `${node.pp}/${name}` : undefined, q: undefined, kids: [] };
+      // inside a manned turret a gun port also takes a gun turret (as erkul has it)
+      const acc2 = it.at && acc.some((a) => a.startsWith('WeaponGun')) && !acc.some((a) => /^Turret(Base)?\b/.test(a)) ? [...acc, 'Turret:GunTurret'] : acc;
+      const zo = (l) => (!l.length || l.some((t) => String(t).startsWith('$')) ? [] : l);
+      const kid = { label: portLabel(name), acc: acc2, lo, hi, ed: !!ed, item: -1, stock: old[k] ? old[k].stock : -1, loc, crew: loc > 0, pdc: node.pdc, pp: node.pp ? `${node.pp}/${name}` : undefined,
+        rt: rt || [], pt: pt || [], F: node.hc || [], le: node.lc || [], hc: [...(node.hc || []), ...zo([...(pt || []), ...(rt || [])])], lc: [...(node.lc || []), ...zo(rt || [])], ol: -1, vt: veh, dyn: true, q: undefined, kids: [] };
       // a part built into the new item (a PDC turret's gun, a rack's missiles) comes with
-      // it; otherwise keep what was fitted if it still fits
-      const builtIn = it.d && it.d[k] >= 0 ? it.d[k] : -1;
-      const keep = kid.ed && [old[k], ...old].find((o) => o && o.item >= 0 && fits(I[o.item], kid));
-      if (keep) { kid.item = keep.item; kid.kids = keep.kids; kid.q = keep.q; } else if (builtIn >= 0) setItem(kid, builtIn);
+      // it, and stays put where erkul locks it; otherwise keep what was fitted if it still fits
+      const e = (inner || it.d || [])[k];
+      const builtIn = dPart(e) >= 0 ? dPart(e) : -1;
+      kid.base = builtIn;
+      kid.slotless = ed === 2;
+      if (builtIn >= 0) { setItem(kid, builtIn, Array.isArray(e) ? e[1] : undefined); if (kid.ed && lockedByRules(kid)) kid.ed = false; }
+      const keep = kid.ed && [old[k], ...old].find((o) => o && o.item >= 0 && fitsIdx(o.item, kid));
+      if (keep) { kid.item = keep.item; kid.kids = keep.kids; kid.q = keep.q; }
       return kid;
     });
   }
@@ -565,7 +657,7 @@ Views.dps = (() => {
   const cls = [(it) => it.c || '', (it) => esc(it.c || '–')];
   const grade = [(it) => it.g || '', (it) => esc(it.g || '–')];
   // Parts an assembled item comes with (a PDC turret's gun, a rack's missiles).
-  const builtIn = (it) => (it.d || []).map((i) => I[i]).filter(Boolean);
+  const builtIn = (it) => (it.d || []).map((i) => I[dPart(i)]).filter(Boolean);
   function builtInName(it) {
     const parts = builtIn(it);
     if (!parts.length) return '';
@@ -732,7 +824,7 @@ Views.dps = (() => {
     if (many) many.forEach((p) => setItem(nodeAt(fitOf(ship), p), v));
     else if (all) {
       const rack = nodeAt(fitOf(ship), all);
-      rack.kids.forEach((k) => { if (k.ed && (v < 0 || fits(I[v], k))) setItem(k, v); });
+      rack.kids.forEach((k) => { if (k.ed && (v < 0 || fitsIdx(v, k))) setItem(k, v); });
     } else setItem(nodeAt(fitOf(ship), path), v);
     autoPips(ship);
     keep(ship);
@@ -900,7 +992,7 @@ Views.dps = (() => {
     const k = it ? it.k : '';
     if (['rack', 'missile'].includes(k)) return 'missiles';
     // a module bay goes with ordnance when one of its modules carries a rack
-    if (k === 'module' || n.acc.some((a) => a.startsWith('Module:'))) return ORD_BAYS.has(k === 'module' ? it.t.split(':')[1] : '') || n.acc.some((a) => a.startsWith('Module:') && a.slice(7).split(',').some((t) => ORD_BAYS.has(t))) ? 'missiles' : 'utility';
+    if (k === 'module' || n.acc.some((a) => /^Module\b/.test(a))) return ORD_MODS.has(n.item) || options(n).some((i) => ORD_MODS.has(i)) ? 'missiles' : 'utility';
     if (['emp', 'qed'].includes(k)) return 'special';
     if (UTIL_KINDS.includes(k)) return 'utility';
     if (LOOK_KINDS.includes(k)) return 'looks';
@@ -1208,7 +1300,7 @@ Views.dps = (() => {
   function targetOf(ship) { return SHIPS.find((x) => x.n === st.opt.target) || ship; }
   function targetStats(tg) {
     if (st.tcache.has(tg.id)) return st.tcache.get(tg.id);
-    const nodes = tg.l.map(fromSlot);
+    const nodes = nodesOf(tg);
     const t = totals(nodes, tg, powerOf(tg, nodes, true));
     const v = { sh: t.hp, rg: t.rg, hull: tg.hv || tg.hp || 0, s: t.s, b: t.b, a: t.a, mis: t.mis };
     st.tcache.set(tg.id, v);
@@ -1364,13 +1456,13 @@ Views.dps = (() => {
   // This fit against stock, a saved build, or another ship's fit on this console.
   function cmpOther(ship, key) {
     if (key === 'stock') {
-      const nodes = ship.l.map(fromSlot);
+      const nodes = nodesOf(ship);
       return { name: 'Stock', ship, nodes, pr: powerOf(ship, nodes, true), same: true };
     }
     if (key.startsWith('b:')) {
       const b = st.builds.find((x) => x.id === key.slice(2));
       if (!b) return null;
-      const nodes = ship.l.map(fromSlot);
+      const nodes = nodesOf(ship);
       applyDiff(nodes, b.fit);
       return { name: b.name, ship, nodes, pr: powerOf(ship, nodes, true), same: true };
     }
@@ -1501,7 +1593,7 @@ Views.dps = (() => {
     if (!id) { toStock(ship); paintShip(); return; }
     const b = st.builds.find((x) => x.id === id);
     if (!b) return;
-    const nodes = ship.l.map(fromSlot);
+    const nodes = nodesOf(ship);
     const miss = applyDiff(nodes, b.fit);
     st.fits.set(ship.id, nodes);
     st.loaded.set(ship.id, b.id);
@@ -1712,7 +1804,7 @@ Views.dps = (() => {
     const f = st.fleet;
     const ship = f && SHIPS.find((x) => x.n === f.ship);
     if (!ship) return;
-    const nodes = ship.l.map(fromSlot);
+    const nodes = nodesOf(ship);
     const miss = applyDiff(nodes, f.fit);
     st.fits.set(ship.id, nodes);
     st.loaded.delete(ship.id);
@@ -1747,7 +1839,7 @@ Views.dps = (() => {
   function fitFor(name, diff) {
     const ship = SHIPS.find((s) => s.n === name);
     if (!ship) return null;
-    const nodes = ship.l.map(fromSlot);
+    const nodes = nodesOf(ship);
     const miss = applyDiff(nodes, diff || []);
     const t = totals(nodes, ship, powerOf(ship, nodes, true));
     const parts = [];
