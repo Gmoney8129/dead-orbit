@@ -222,7 +222,11 @@ Views.comms = (() => {
   function onMeBar(e) {
     const b = e.target.closest('[data-me]');
     if (!b) return;
-    if (b.dataset.me === 'edit') { editingMe = true; paintMe(); }
+    if (b.dataset.me === 'edit') {
+      const wait = (App.S.me.nextRenameAt || 0) - Date.now();
+      if (wait > 0) { const m = Math.ceil(wait / 60000); UI.toast('Name locked', `You can change your name and callsign once every 24 hours. Next change in ${m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '') : m + ' min'}.`, 'error'); return; }
+      editingMe = true; paintMe();
+    }
     if (b.dataset.me === 'cancel') { editingMe = false; paintMe(); }
     if (b.dataset.me === 'save') saveMe();
   }
@@ -236,8 +240,8 @@ Views.comms = (() => {
       editingMe = false;
       App.paintBadge();
       paintMe();
-      UI.toast('Callsign updated', `Your messages now show ${u.name}${u.callsign ? ' · ' + u.callsign : ''}`);
-    } catch { UI.shake(n); }
+      UI.toast('Callsign updated', `Your messages now show ${u.name}${u.callsign ? ' · ' + u.callsign : ''}. Next change in 24 hours.`);
+    } catch (e) { UI.shake(n); UI.toast('Not changed', String((e && e.message) || e).replace(/^Error:\s*/, ''), 'error'); }
   }
 
   function refresh() {

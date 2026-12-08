@@ -95,3 +95,8 @@
 
 /* Internet Crew Link: save a login after joining with just the code. */
 .cl-save { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(var(--accent-rgb), 0.12); }
+/* Your Name & Callsign */
+.pf-fields { display: grid; grid-template-columns: 1fr 140px; gap: 12px; }
+.pf-fields .field { margin-bottom: 8px; }
+.pf-fields input:disabled { opacity: 0.55; cursor: not-allowed; }
+.pf-note { margin: 0; }

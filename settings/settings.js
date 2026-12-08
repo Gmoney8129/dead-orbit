@@ -117,6 +117,16 @@ Views.settings = (() => {
           </section>
 
           <section class="panel" style="--i:4">
+            <div class="panel-title">Your Name & Callsign<span class="grow"></span><span class="count" id="pf-state"></span></div>
+            <p class="hint">What the crew sees in Comms, the roster and missions. You can change them once every 24 hours.</p>
+            <div class="pf-fields">
+              <label class="field"><span class="label">Name</span><input class="holo" id="pf-name" maxlength="60" value="${esc(App.S.me.name)}"></label>
+              <label class="field"><span class="label">Callsign</span><input class="holo" id="pf-call" maxlength="16" placeholder="Optional" value="${esc(App.S.me.callsign || '')}"></label>
+            </div>
+            <div class="console-actions"><button class="btn-secondary" id="pf-save">Save name</button><span class="hint pf-note" id="pf-note"></span></div>
+          </section>
+
+          <section class="panel" style="--i:4">
             <div class="panel-title">Rank & Permissions</div>
             <div class="me-row"><span class="avatar">${esc(UI.initials(App.S.me.name))}</span><div><b>${esc(App.S.me.name)}</b>${UI.rankBadge(App.S.me.role)}</div></div>
             <p class="hint">${App.S.users.length} crew on the roster. Generals and Administrators assign ranks and grant or remove permissions from the Crew Roster.</p>
@@ -198,6 +208,7 @@ Views.settings = (() => {
       UI.toast('Clock set', e.target.checked ? '24-hour: 13:00' : '12-hour: 1:00 PM');
     });
     if (!web) wireHelper(savePrefs);
+    wireProfile();
     root.querySelector('#n-on').addEventListener('change', (e) => savePrefs({ notifications: { enabled: e.target.checked } }));
     root.querySelector('#n-desk').addEventListener('change', async (e) => {
       // Phones/browsers only show notifications after the person allows them.
@@ -262,6 +273,44 @@ Views.settings = (() => {
     el.classList.toggle('bad', s.on && !s.registered);
     if (s.on && s.error) el.title = s.error; else el.removeAttribute('title');
   }
+  // Your name and callsign: once every 24 hours (the core checks it too).
+  const waitText = (ms) => { const m = Math.max(1, Math.ceil(ms / 60000)), h = Math.floor(m / 60); return h ? (m % 60 ? `${h} h ${m % 60} min` : `${h} h`) : `${m} min`; };
+  let pfTimer = null;
+  function paintProfile() {
+    const name = root && root.querySelector('#pf-name');
+    if (!name || !name.isConnected) { clearInterval(pfTimer); pfTimer = null; return; }
+    const me = App.S.me, wait = (me.nextRenameAt || 0) - Date.now();
+    const call = root.querySelector('#pf-call'), save = root.querySelector('#pf-save');
+    const locked = wait > 0;
+    name.disabled = call.disabled = save.disabled = locked;
+    const changed = name.value.trim() !== me.name || call.value.trim() !== (me.callsign || '');
+    if (!locked) save.disabled = !changed || !name.value.trim();
+    root.querySelector('#pf-state').textContent = locked ? 'Locked' : 'Can change';
+    root.querySelector('#pf-note').textContent = locked ? `Next change in ${waitText(wait)}` : changed ? 'Saving starts a 24-hour wait.' : '';
+  }
+  function wireProfile() {
+    const name = root.querySelector('#pf-name'), call = root.querySelector('#pf-call');
+    name.addEventListener('input', paintProfile);
+    call.addEventListener('input', paintProfile);
+    root.querySelector('#pf-save').addEventListener('click', async () => {
+      if (!name.value.trim()) { name.classList.add('error'); UI.shake(name); return; }
+      const ok = await UI.confirm({ title: 'Change your name?', text: `The crew will see you as ${name.value.trim()}${call.value.trim() ? ' · ' + call.value.trim() : ''}. You can't change it again for 24 hours.`, ok: 'Change it' }).catch(() => true);
+      if (!ok) return;
+      try {
+        const u = await App.call('users.update', App.S.me.id, { name: name.value, callsign: call.value });
+        App.S.me = { ...App.S.me, ...u };
+        App.paintBadge();
+        UI.toast('Name changed', `The crew now sees ${u.name}${u.callsign ? ' · ' + u.callsign : ''}. Next change in 24 hours.`);
+      } catch (e) {
+        UI.toast('Not changed', String((e && e.message) || e).replace(/^Error:\s*/, ''), 'error');
+      }
+      paintProfile();
+    });
+    paintProfile();
+    clearInterval(pfTimer);
+    pfTimer = setInterval(paintProfile, 30000);
+  }
+
   function wireHelper(savePrefs) {
     const p = App.S.prefs;
     const save = async (patch) => { await savePrefs(patch); paintHelper(); };
