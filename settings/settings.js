@@ -76,8 +76,9 @@ Views.settings = (() => {
             <p class="hint">A small window with the AI and search that pops up over your game with a hotkey, then hides again. It is only a window of this app: it never reads or touches the game, so Easy Anti-Cheat has nothing to object to. Set the game to <b>Borderless</b> or <b>Windowed</b>; nothing can show over exclusive full screen.</p>
             ${tog('hp-on', p.helper !== false, 'Hotkey on')}
             <div class="field" style="margin-top:12px"><span class="label">Hotkey</span><div id="hp-key"></div></div>
-            <div class="sl-list">${slider('hp-op', 'Window opacity', p.helperOpacity ?? 0.92, 0.35, 1, 0.05, pctLabel)}</div>
-            <div class="tog-list">${tog('hp-auto', p.helperAutoHide !== false, 'Hide when I click back into the game')}</div>
+            <div class="sl-list">${slider('hp-op', 'Window opacity', p.helperOpacity ?? 1, 0.35, 1, 0.05, pctLabel)}</div>
+            <div class="tog-list">${tog('hp-auto', p.helperAutoHide !== false, 'Hide when I click back into the game')}${tog('hp-soft', false, 'Draw without the graphics card')}</div>
+            <p class="hint">Helper shows up black? Keep opacity at 100%, or turn on <b>Draw without the graphics card</b> and restart Dead Orbit.</p>
             <div class="console-actions">
               <button class="btn-secondary" id="hp-show">Show it now</button>
               <button class="btn-ghost" id="hp-reset">Reset position</button>
@@ -266,6 +267,12 @@ Views.settings = (() => {
     const save = async (patch) => { await savePrefs(patch); paintHelper(); };
     root.querySelector('#hp-on').addEventListener('change', (e) => save({ helper: e.target.checked }));
     root.querySelector('#hp-auto').addEventListener('change', (e) => save({ helperAutoHide: e.target.checked }));
+    const soft = root.querySelector('#hp-soft');
+    App.call('helper.softDraw').then((on) => { soft.checked = !!on; }).catch(() => {});
+    soft.addEventListener('change', async () => {
+      await App.call('helper.softDraw', soft.checked).catch(() => {});
+      UI.toast('Restart Dead Orbit', soft.checked ? 'It draws without the graphics card after a restart.' : 'It uses the graphics card again after a restart.');
+    });
     UI.holoSelect(root.querySelector('#hp-key'), {
       options: HELPER_KEYS.map(([value, label]) => ({ value, label })),
       value: p.helperKey || HELPER_KEYS[0][0],
