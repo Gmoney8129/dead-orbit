@@ -31,6 +31,8 @@ Views.gamelog = (() => {
 
   async function render(el) {
     root = el;
+    // A fresh page each time the tab opens: nothing from the last visit is on it.
+    shown = { status: '', backups: shown.backups, summary: '', feed: '', lastId: 0, lines: 0, total: 0, file: '' };
     root.innerHTML = `
       <div class="gl">
         <div class="view-head">
