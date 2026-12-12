@@ -1,13 +1,14 @@
-[README.md](https://github.com/user-attachments/files/36002317/README.md)
-
 # Dead Orbit
 
-Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat and requests. It also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
+Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-It runs on Windows and Linux (macOS builds have to be made on a Mac). Each copy keeps its data encrypted on its own computer. Crews share data over the local network or over the internet with an invite code.
+**Current version: 1.02.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+
+It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a phone app on iPhone and Android. Each copy keeps its data encrypted on its own computer. Crews share data over the local network or over the internet with an invite code.
 
 **Contents**
 
+- [What's new in 1.02](#whats-new-in-102)
 - [Getting started](#getting-started)
 - [The screens](#the-screens)
 - [Search, the AI and the in-game helper](#search-the-ai-and-the-in-game-helper)
@@ -21,11 +22,24 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac). Each copy 
 
 ---
 
+## What's new in 1.02
+
+- **Game Log** (Windows and Linux app): reads Star Citizen's log live while you play, the same lines as the in-game `~` console. See what happened this session, search every line, and open earlier sessions. It only reads the text file the game writes.
+- **Challenges:** call out a crew member (or anyone) to a ship battle or an on-foot PvP fight, with the ship you're bringing, where and when. Record who won; a win/loss board keeps score.
+- **Requests:** a claim stays on the request with the claimer's name, and the person who asked is pinged. Only the claimer (or a General or Administrator) can drop a claim, and only the person who asked (or a General or Administrator) can mark it complete.
+- **Comms:** direct messages between crew members, and a private chat for each claimed request.
+- **Announcements:** Generals and Administrators can send an announcement that pops up in the middle of everyone's app until they acknowledge it.
+- **Your name and callsign** can be changed once every 24 hours in Settings.
+- **Update data** on each data tab pulls the newest data from its source.
+- Fixes: the in-game helper showing a black screen on some PCs, LAN reconnecting after a restart.
+
+---
+
 ## Getting started
 
 ### Windows
 
-1. Run `DeadOrbit.exe`. It is a portable app, so there is nothing to install.
+1. Download `DeadOrbit-Windows.exe` from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) and run it. It is a portable app, so there is nothing to install.
 2. Windows may show **"Windows protected your PC"**, because the app is not code-signed. Click **More info → Run anyway**.
 3. The first time, you are the **Administrator** of a new crew on this computer. Rename yourself in **Crew**.
 
@@ -33,9 +47,15 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac). Each copy 
 
 Unpack `DeadOrbit-linux-x64.tar.gz`, open a terminal in the `DeadOrbit` folder and run `./start-dead-orbit.sh`. `README-LINUX.txt` in that folder covers the `chrome-sandbox` fix that newer Ubuntu versions need, and the firewall ports for LAN sync. The Linux copy has no AI model, so its assistant reads questions by their wording alone. Search and answers still work.
 
+### iPhone and Android
+
+Open <https://gmoney8129.github.io/dead-orbit/> and add it to your home screen: on iPhone **Safari → Share → Add to Home Screen**, on Android **Chrome → Install app** (or ⋮ → Add to Home screen). It has every screen. Notifications on iPhone only work once it is on the Home Screen. The phone app has no LAN sync, in-game helper or AI model; it joins crews over the internet.
+
 ### Joining someone else's crew
 
 Get an invite code (`DORB-…`) from your crew's leader, open **Crew → Join**, paste it, type your name and click **Join crew**. You start as a Recruit.
+
+Your profile is kept on that device. To keep it on other devices too, save a login: **Settings → Internet Crew Link → Save your login** (an email and password). On another phone, browser or computer, or after the browser's data is cleared, open **Crew → Join**, paste an invite code, open **Joined before and saved a login?** and enter that login. You come back as the same person with the same rank instead of a new Recruit.
 
 ---
 
@@ -52,8 +72,9 @@ The tab bar along the top holds the screens. Drag tabs to reorder them, and use 
 | **Launch Mode** | A full-screen countdown with a warp effect. Press F11 or the rocket icon; Esc leaves. |
 | **Mission Setup** | Create or edit a mission: name, time, description and supplies. Ctrl+N opens it. |
 | **Supplies** (Cargo Manifest) | Everything the mission needs (container, ammo, tool, food, tech, medical, fuel, other) and who has committed what. |
-| **Comms** | Crew chat: one channel for the whole crew plus one per mission. |
-| **Requests** | Ask the crew for ore, an item, a ship (with the aUEC still needed), a service such as an escort, or anything else. Anyone who can help claims it and marks it delivered. |
+| **Comms** | Crew chat: one channel for the whole crew plus one per mission, **direct messages** (click a name, or **+** under Direct messages), a private **chat for each claimed request**, and **Announcements**. Private chats are seen only by the people in them; Generals and Administrators can read them to settle disputes, and only Administrators can write in a request chat they are not part of. |
+| **Requests** | Ask the crew for ore, an item, a ship (with the aUEC still needed), a service such as an escort, or anything else. Anyone who can help claims it; the request stays on the list with **Claimed by** their name, and the person who asked is pinged. Only the claimer (or a General or Administrator) can drop the claim; only the person who asked (or a General or Administrator) marks it complete. **Chat** opens the private request chat. |
+| **Challenges** | Call out someone in the crew, or post an open challenge anyone can take, to a **Ship battle** or an **On foot (FPS)** PvP fight. Say the ship (or loadout) you're bringing, where, when, and any rules or stakes. They get a pop-up and **Accept** with their own ship, or decline. Either fighter records who won and the score; the **Win / loss board** keeps everyone's record. **Message** opens a private chat with your opponent. On the desktop app the form offers the ship and place the Game Log last saw you in. |
 | **Crew** (Crew Roster) | Everyone in the crew, their rank and permissions, who is online, invite codes and joining. **Use console** hands this computer to another crew member. |
 
 ### Star Citizen tools
@@ -65,10 +86,11 @@ The tab bar along the top holds the screens. Drag tabs to reorder them, and use 
 | **Crafting** | Every crafting blueprint: materials, a quality slider that shows each bonus at that quality, craft time, base stats and which missions give the blueprint. |
 | **Blueprints** | Which missions pay out each blueprint, who gives them, and the rank and reputation needed. A second view picks a contractor and lists what each rank opens up. |
 | **Parts** (Component Finder) | Every ship component (weapons, shields, coolers, power plants, quantum drives, missiles, paints…) with key stats and every shop that sells it, with prices. Filter by category, size, grade and system. |
-| **DPS** (DPS Calculator) | Fit any ship or ground vehicle and see its damage, shields and power, using the same maths as erkul.games. Swap guns, missiles, shields, power plants, coolers and more; manage power pips; set crafted quality per part; compare fits; test against a target ship; a cart lists where to buy the parts you swapped in. Builds can be saved and shared with the crew. |
+| **DPS** (DPS Calculator) | Fit any ship or ground vehicle and see its damage, shields and power, using the same maths as erkul.games. Every part erkul lists for each ship: guns, missile, bomb and torpedo racks, point defence turrets, shields, power plants, coolers, quantum and jump drives, radars, EMPs, quantum dampeners, flight blades (which change the ship's speeds), paints, mining lasers and modules, salvage heads and modules, tractor beams, ore and fuel pods, and module bays such as the Retaliator's Ordnance torpedo bays; manage power pips; set crafted quality per part; compare fits; test against a target ship; a cart lists where to buy the parts you swapped in. Builds can be saved and shared with the crew. |
 | **Ships** (Ship Shops) | Where to buy or rent every ship and ground vehicle, cheapest first. |
 | **My Fleet** | The ships you own, each with a name, insurance, where it is, notes and its loadout. "Fit it in the DPS Calculator" opens its parts there. Totals for hold, seats, DPS and value. |
 | **Exec Hangar** | The PYAM Executive Hangar timer: open, resetting or closed, the five lights, countdowns, every opening for the next two days in your local time, alerts before it opens, and the ships found there. Timing comes from REDLINE. |
+| **Game Log** (desktop only) | Star Citizen's own log, read live: `StarCitizen\LIVE\Game.log` (PTU and other channels too), the same lines as the in-game `~` console. **Events** lists what happened this session (sign-in, server, places and jurisdictions, quantum trips, contracts and objectives, being downed, party, boarding ships, ships destroyed, shop purchases, crimes) with filters, and **This session** sums it up. **Console** shows every line; the search box covers the whole file and highlights the matches (Ctrl+F). **Earlier sessions** opens old logs from `logbackups`, and **Set folder** points it at a game installed somewhere unusual. It only reads the text file the game writes, never the game itself, so Easy Anti-Cheat isn't involved. |
 | **Wikelo** | All Wikelo Emporium trades (ships, vehicles, armour, weapons, favors): the reward, what to bring and where to get it. Track trades, count what you have, and copy a shopping list of what is still needed. |
 
 ---
@@ -149,6 +171,7 @@ Each crew runs its **own** free Supabase project. Nothing about any crew's proje
 1. **Crew → Invite → Generate invite code → Copy code.** Commanders and above can do this.
 2. Send the code and `DeadOrbit.exe`.
 3. They open **Crew → Join**, paste the code, type their name and click **Join crew**. No email or password is needed.
+4. To use the same profile on other devices, they save a login in **Settings → Internet Crew Link → Save your login**, then join elsewhere with an invite code and that login.
 
 ### Good to know
 
@@ -166,6 +189,7 @@ The full guide is in [docs/Internet_Setup.md](docs/Internet_Setup.md).
 **Settings** (Command Console) holds:
 
 - **Theme Selection:** 14 themes plus any accent colour, and the background: Stars, or Planet (a slowly turning ringed planet and moon).
+- **Your Name & Callsign:** change them once every 24 hours.
 - **Display & Controls:** interface size, panel darkness, star density, sound volume, neon glow, animations, the 12/24-hour clock, the starship cursor and enemy ships.
 - **Notifications:** default alerts for new missions at T-minus milestones, in the app and on the desktop.
 - **Tab Bar:** hide tabs and pick the start tab.
@@ -190,6 +214,8 @@ Sources: UEX (uexcorp.space), erkul.games, scminer.rocks, sccrafter.com, starcit
 
 - All data is kept on your computer in an **AES-256 encrypted** database. Its key is protected by Windows (DPAPI), the macOS Keychain or the Linux keyring. On a Linux desktop with no keyring the file is still encrypted, but the key sits beside it, and Settings → Data Vault says so.
 - Where it lives: `%APPDATA%\DeadOrbit` on Windows, `~/.config/DeadOrbit` on Linux. **Settings → Data Vault → Open data folder** opens it.
+- Private messages and request chats are hidden by the app from everyone but the people in them (and Generals and Administrators). They travel with the crew's synced data like everything else, so they are private in the app, not end-to-end encrypted.
+- The Game Log reads Star Citizen's log file on your computer and never sends it anywhere.
 - Nothing leaves your computer unless you turn on LAN sync or the internet crew link. The AI works offline. The data tabs only download from the public sites above when you refresh them.
 
 ---
@@ -202,6 +228,7 @@ Sources: UEX (uexcorp.space), erkul.games, scminer.rocks, sccrafter.com, starcit
 | Ctrl+J | Open or close Dead Orbit AI |
 | Ctrl+Shift+Space | Show or hide the in-game helper (changeable) |
 | Ctrl+N | New mission |
+| Ctrl+F | Search the Game Log |
 | F11 | Launch Mode (full-screen countdown) |
 | Esc | Leave Launch Mode, close the search or the helper |
 | Click | Fire lasers (starship cursor on) |
@@ -244,8 +271,9 @@ node scripts/pack-linux.js dist-linux\linux-unpacked dist-linux\DeadOrbit-linux-
 | `preload.js` | The `orbit` bridge between the page and the main process |
 | `src/core/api.js` | Every app action (shared by desktop and web), with permission checks |
 | `src/core/data-update.js` | The in-app **Update data** runner |
+| `src/core/game-log.js` | Follows Star Citizen's `Game.log`: finds the install, reads new lines, turns them into events, whole-file search, earlier sessions |
 | `src/database/db.js` | Encrypted SQLite storage |
-| `src/logic/*` | Events, countdown, supplies, users and ranks, RSVPs, messages, requests, fleet, presence, trade and hangar fetches |
+| `src/logic/*` | Events, countdown, supplies, users and ranks, RSVPs, messages (crew, mission, direct, request chats, announcements), requests, challenges, fleet, presence, trade and hangar fetches |
 | `src/logic/sync/lan.js` | LAN sync |
 | `src/logic/sync/cloud.js` | Internet crew link (Supabase) |
 | `src/logic/sync/schema-sql.js` | The setup SQL inside the app (generated, see below) |
@@ -314,7 +342,9 @@ The starfield redraws at most 30 times a second (60 in Launch Mode warp) and sto
 
 ### Phone web app
 
-The same screens build into an installable web app (data encrypted in the browser, works offline, joins a crew with an invite code; no LAN sync). `node scripts/build-web.js` writes `web-dist\`, `node scripts/deploy-web.js` publishes it to GitHub Pages, and `node scripts/serve-web.js` serves it locally at <http://localhost:8090>. Work on it is paused.
+Every screen also builds into an installable web app for iPhone and Android at <https://gmoney8129.github.io/dead-orbit/>. Its data is encrypted in the phone's browser storage, it opens offline, and it joins a crew with an invite code. It leaves out LAN sync, the in-game helper, the AI model (questions are read by their wording, as on Linux), the **Update data** buttons (new data comes with each published version) and the REDLINE sync for the Executive Hangar (REDLINE blocks browsers, so it uses the last known sync time).
+
+`node scripts/build-web.js` writes `web-dist\`, `node scripts/deploy-web.js` publishes it to GitHub Pages, and `node scripts/serve-web.js` serves it locally at <http://localhost:8090>. Phones switch to a new version the next time the app is opened. esbuild needs its `@esbuild/win32-x64` package, which `npm install --omit=optional` leaves out.
 
 ### Tests
 
@@ -325,6 +355,7 @@ node --test tests/
 
 - `tests/logic.test.js`: crew requests, ranks and permissions, milestones, supplies, RSVPs, Comms, invite codes, internet sync against a mock Supabase server, the encrypted file, LAN sync between two databases, and the setup SQL copy.
 - `tests/assistant.test.js`: search and the assistant on the real data, without the model, including the 150-question exam round.
+- `tests/gamelog-challenges.test.js`: reading a growing `Game.log` (new launches, earlier sessions, search) and challenges (who may accept, call off and record, the board, pings).
 - The rest cover the DPS power maths, fleet, hangar timing, trade, Wikelo, presence, the helper and data updates.
 
 `scripts/capture.js` seeds a throwaway profile, renders every screen off screen and saves screenshots:
