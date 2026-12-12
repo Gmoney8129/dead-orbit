@@ -61,6 +61,54 @@ window.App = (() => {
     paintPresence();
     paintUnread();
     setRequestBadge(S.requestsNew);
+    checkAnnouncements();
+  }
+
+  // ---------- Announcements: in the middle of the app until acknowledged ----------
+  // A General or Administrator posts one (Comms → Announcements); it covers whatever
+  // screen each person is on, and only the Acknowledge button closes it (no Esc, no
+  // clicking outside). Several queue up, oldest first.
+  const annQueue = [];
+  let annShown = null;
+  async function checkAnnouncements() {
+    let list = [];
+    try { list = (await window.orbit.call('announce.pending')) || []; } catch { return; }
+    for (const a of list) queueAnnouncement(a);
+  }
+  function queueAnnouncement(a) {
+    if (!a || !a.id || (S.me && a.user_id === S.me.id)) return;
+    if ((annShown && annShown.id === a.id) || annQueue.some((x) => x.id === a.id)) return;
+    annQueue.push(a);
+    if (!annShown) showAnnouncement();
+  }
+  function showAnnouncement() {
+    annShown = annQueue.shift() || null;
+    const old = document.getElementById('announce');
+    if (old) old.remove();
+    if (!annShown) return;
+    const a = annShown;
+    const box = document.createElement('div');
+    box.id = 'announce';
+    box.className = 'ann-back';
+    box.setAttribute('role', 'alertdialog');
+    box.setAttribute('aria-modal', 'true');
+    box.innerHTML = `<div class="panel ann">
+        <div class="ann-head"><span class="ann-icon">${UI.icons.bell}</span><div><div class="ann-kicker orb">Crew announcement</div>
+          <div class="ann-from"><b>${esc(a.from)}</b>${a.role ? UI.rankBadge(a.role) : ''}<time>${esc(UI.fmt.full ? UI.fmt.full(a.at) : new Date(a.at).toLocaleString())}</time></div></div></div>
+        <div class="ann-body">${esc(a.body)}</div>
+        <div class="ann-foot"><small>${annQueue.length ? `${annQueue.length} more after this` : 'Press Acknowledge to close it.'}</small><button class="btn-primary ann-ok" data-ack>Acknowledge</button></div>
+      </div>`;
+    document.body.appendChild(box);
+    FX.sound('alert');
+    const ok = box.querySelector('[data-ack]');
+    ok.addEventListener('click', async () => {
+      ok.disabled = true;
+      try { await window.orbit.call('announce.ack', a.id); } catch { ok.disabled = false; return; }
+      showAnnouncement();
+    });
+    // Keep the keyboard in the box: Esc does nothing, Tab stays on the button.
+    box.addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); ok.focus(); } }, true);
+    setTimeout(() => ok.focus(), 50);
   }
 
   let zoom = 1;
@@ -399,6 +447,7 @@ window.App = (() => {
       paintUnread();
       toast(`${m.from} · ${m.channelName}`, m.body, 'info', () => go('comms', { channel: m.channel }), 6000);
     });
+    window.orbit.on('announce', (a) => queueAnnouncement(a));
     window.orbit.on('request', (r) => {
       if (S.view === 'requests') { const v = Views.requests; if (v && v.refresh) v.refresh(); if (r.kind === 'new') call('requests.seen').catch(() => {}); }
       else if (r.kind === 'new') setRequestBadge((S.requestsNew || 0) + 1);

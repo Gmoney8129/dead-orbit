@@ -53,3 +53,5 @@
 .rq-orekind { margin: -6px 0 10px; font-size: 12px; color: var(--accent); min-height: 1em; }
 .rq-orekind:empty { display: none; }
 .rq-fixed { height: 40px; display: flex; align-items: center; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(var(--accent-rgb), 0.18); color: var(--muted); font-size: 14px; }
+.rq-acts [data-act="chat"] { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.rq-acts [data-act="chat"] svg { width: 14px; height: 14px; flex: none; }

@@ -144,16 +144,19 @@ Views.requests = (() => {
           <div class="rq-title">${amount(r) && r.kind !== 'ship' ? `<span class="rq-amt">${esc(amount(r))}</span>` : ''}<b>${esc(r.title)}</b>${amount(r) && r.kind === 'ship' ? `<span class="rq-need">needs <span class="rq-amt">${esc(amount(r))}</span></span>` : ''}${r.urgent && (r.status === 'open' || r.status === 'claimed') ? '<span class="rq-urgent">Urgent</span>' : ''}</div>
           <div class="rq-meta">${meta}</div>
           ${r.note ? `<div class="rq-text">${esc(r.note)}</div>` : ''}
-          ${r.status === 'claimed' ? `<div class="rq-claim">${icons.invite}<span><b>${esc(r.claimedByMe ? 'You' : r.claimer)}</b> ${r.claimedByMe ? `are ${kind.doing}` : `is ${kind.doing}`}${r.claimed_at ? ` · ${ago(r.claimed_at)}` : ''}</span></div>` : ''}
+          ${r.status === 'claimed' ? `<div class="rq-claim">${icons.invite}<span>Claimed by <b>${esc(r.claimedByMe ? 'you' : r.claimer)}</b> · ${r.claimedByMe ? `you are ${kind.doing}` : `${kind.doing}`}${r.claimed_at ? ` · ${ago(r.claimed_at)}` : ''}${r.mine ? ' · mark it complete when it arrives' : ''}</span></div>` : ''}
+          ${r.status === 'done' && r.claimer ? `<div class="rq-claim">${icons.invite}<span>Claimed by <b>${esc(r.claimedByMe ? 'you' : r.claimer)}</b> · completed</span></div>` : ''}
         </div>
         <div class="rq-side">
           <span class="pill ${cls}">${label}</span>
           <div class="rq-acts">
             ${c.claim ? `<button class="btn-secondary rq-go" data-act="claim">${kind.claim}</button>` : ''}
-            ${c.done && r.status === 'claimed' ? `<button class="btn-secondary" data-act="done">${kind.done}</button>` : ''}
+            ${c.chat ? `<button class="btn-secondary" data-act="chat" title="Private chat with ${esc(r.mine ? r.claimer : r.from)}">${icons.comms} Chat</button>` : ''}
+            ${c.viewChat ? `<button class="btn-ghost" data-act="chat" title="Admin view of their private chat">${icons.lock} View chat</button>` : ''}
+            ${c.done && r.status === 'claimed' ? `<button class="btn-secondary" data-act="done" title="Mark it complete">${kind.done}</button>` : ''}
             ${c.unclaim ? `<button class="btn-ghost" data-act="unclaim">${r.claimedByMe ? 'Drop claim' : 'Remove claim'}</button>` : ''}
             ${c.reopen ? `<button class="btn-ghost" data-act="reopen">Reopen</button>` : ''}
-            ${c.done && r.status === 'open' && r.mine ? `<button class="btn-ghost" data-act="done" title="Got it another way">Got it</button>` : ''}
+            ${c.done && r.status === 'open' ? `<button class="btn-ghost" data-act="done" title="${r.mine ? 'Got it another way' : 'Mark it complete'}">${r.mine ? 'Got it' : 'Complete'}</button>` : ''}
             ${c.edit ? `<button class="mini" data-act="edit" title="Edit">${icons.edit}</button>` : ''}
             ${c.cancel ? `<button class="mini" data-act="cancel" title="Cancel request">✕</button>` : ''}
             ${!c.cancel && c.remove ? `<button class="mini" data-act="remove" title="Delete">${icons.trash}</button>` : ''}
@@ -178,15 +181,16 @@ Views.requests = (() => {
       if (matchMedia('(max-width: 760px)').matches) root.querySelector('#rq-form').scrollIntoView({ behavior: 'smooth' });
       return;
     }
+    if (act === 'chat') { App.go('comms', { channel: 'rq:' + id }); return; }
     if (act === 'cancel' && !(await UI.confirm({ title: 'Cancel request', text: `“${r.title}” moves to Closed. You can reopen it later.`, ok: 'Cancel request' }))) return;
     if (act === 'remove' && !(await UI.confirm({ title: 'Delete request', text: `Remove “${r.title}” for the whole crew?`, ok: 'Delete', danger: true }))) return;
     try {
       await App.call(`requests.${act}`, id);
       const kind = KIND[r.kind] || KIND.other;
-      if (act === 'claim') { FX.spark(e.clientX, e.clientY, 10, 40); UI.toast('Claimed', `${r.from} will see you’re ${kind.doing}: ${r.title}.`); }
+      if (act === 'claim') { FX.spark(e.clientX, e.clientY, 10, 40); UI.toast('Claimed', `${r.from} gets pinged that you’re ${kind.doing}: ${r.title}. It stays on the list with your name until ${r.from} marks it complete.`); }
       if (act === 'done') UI.toast(kind.done, r.title);
       await refresh();
-    } catch {}
+    } catch {} // App.call shows why
   }
 
   // Keep what was typed when the form is redrawn (e.g. switching the type).

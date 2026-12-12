@@ -523,3 +523,17 @@ body.no-motion *, body.no-motion *::before, body.no-motion *::after { animation-
 .ds-when { color: var(--muted); font-size: 11px; white-space: nowrap; }
 @keyframes ds-spin { to { transform: rotate(360deg); } }
 @media (max-width: 900px) { .ds-when { display: none; } }
+/* Crew announcement: covers the whole app until acknowledged */
+.ann-back { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: rgba(2, 3, 6, 0.72); backdrop-filter: blur(6px); animation: fade 0.25s; }
+.ann { width: min(560px, 92vw); max-height: 86vh; display: flex; flex-direction: column; gap: 16px; padding: 24px 26px; border-color: rgba(var(--accent-rgb), 0.6) !important; box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.25), 0 0 60px rgba(var(--accent-rgb), 0.25); animation: project 0.35s var(--ease-orbit) !important; }
+.ann-head { display: flex; gap: 14px; align-items: center; }
+.ann-icon { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 12px; color: var(--accent); background: rgba(var(--accent-rgb), 0.14); animation: ann-pulse 1.6s ease-in-out infinite; }
+.ann-icon svg { width: 24px; height: 24px; }
+@keyframes ann-pulse { 50% { box-shadow: 0 0 0 8px rgba(var(--accent-rgb), 0); background: rgba(var(--accent-rgb), 0.28); } }
+.ann-kicker { font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--accent); }
+.ann-from { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; font-size: 14px; }
+.ann-from time { color: var(--muted); font-size: 12px; }
+.ann-body { white-space: pre-wrap; font-size: 16px; line-height: 1.55; overflow: auto; padding: 14px 16px; border-radius: 12px; background: rgba(var(--accent-rgb), 0.06); border: 1px solid rgba(var(--accent-rgb), 0.18); }
+.ann-foot { display: flex; align-items: center; gap: 12px; }
+.ann-foot small { color: var(--muted); }
+.ann-foot .ann-ok { margin-left: auto; }

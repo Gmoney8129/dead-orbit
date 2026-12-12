@@ -301,9 +301,7 @@ Views.settings = (() => {
         App.S.me = { ...App.S.me, ...u };
         App.paintBadge();
         UI.toast('Name changed', `The crew now sees ${u.name}${u.callsign ? ' · ' + u.callsign : ''}. Next change in 24 hours.`);
-      } catch (e) {
-        UI.toast('Not changed', String((e && e.message) || e).replace(/^Error:\s*/, ''), 'error');
-      }
+      } catch {} // App.call shows why
       paintProfile();
     });
     paintProfile();
