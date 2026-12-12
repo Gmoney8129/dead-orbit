@@ -18,7 +18,9 @@ Views.comms = (() => {
   const known = (c) => c === 'crew' || c === 'announce' || isPrivate(c) || !!App.S.events.find((e) => e.id === c);
   const channelName = (c) => (c === 'crew' ? 'All crew' : c === 'announce' ? 'Announcements' : isPrivate(c) ? (info && info.title) || 'Private chat' : (App.S.events.find((e) => e.id === c) || {}).name || 'Mission');
   // Can I write here? Private chats: only the people in them. Announcements: Generals and Administrators.
-  const canWrite = () => (channel === 'announce' ? top() : isPrivate(channel) ? !!(info && info.mine) : true);
+  // Request chats: Administrators can write in any of them; Generals only read.
+  const admin = () => !!App.S.me && App.S.me.role === 'Administrator';
+  const canWrite = () => (channel === 'announce' ? top() : isPrivate(channel) ? !!(info && (info.mine || (info.kind === 'rq' && admin()))) : true);
 
   function render(el, params = {}) {
     root = el;
@@ -144,6 +146,7 @@ Views.comms = (() => {
     input.placeholder = !ok
       ? (channel === 'announce' ? 'Only Generals and Administrators post announcements.' : 'Admin view: read only. Only the people in this chat can write here.')
       : channel === 'announce' ? 'Write an announcement: it pops up in the middle of everyone’s app until they acknowledge it.'
+      : isPrivate(channel) && info && !info.mine ? 'Write as Administrator: both of them see it…'
       : isPrivate(channel) ? `Private message to ${(info && info.title) || 'them'}…`
       : narrow ? 'Transmit to the crew…' : 'Transmit to the crew…  (Enter to send, Shift+Enter for a new line)';
   }
@@ -189,7 +192,7 @@ Views.comms = (() => {
       const v = info || {};
       const watch = v.mine === false;
       head.innerHTML = `<div class="ch-title"><span class="ch-icon big">${channel.startsWith('rq:') ? icons.supplies : icons.comms}</span><div><h2>${esc(v.title || 'Private chat')}</h2><small>${esc(v.sub || '')}</small></div></div>
-        <div class="ch-private ${watch ? 'watch' : ''}">${watch ? '<b>Admin view</b> · read only' : '<b>Private</b> · only you two see this chat. Generals and Administrators can read private chats.'}${channel.startsWith('rq:') ? ' <a data-go="requests">Open Requests</a>' : ''}</div>`;
+        <div class="ch-private ${watch ? 'watch' : ''}">${watch ? (channel.startsWith('rq:') && admin() ? '<b>Admin view</b> · you can write here as Administrator' : '<b>Admin view</b> · read only') : channel.startsWith('rq:') ? '<b>Private</b> · only you two see this chat. Generals and Administrators can read it, and Administrators can write in it.' : '<b>Private</b> · only you two see this chat. Generals and Administrators can read private chats.'}${channel.startsWith('rq:') ? ' <a data-go="requests">Open Requests</a>' : ''}</div>`;
       return;
     }
     if (channel === 'crew') {
