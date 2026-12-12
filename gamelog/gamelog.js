@@ -17,7 +17,8 @@ Views.gamelog = (() => {
   let follow = true;
   let times = false; // console: show each line's time (the in-game console doesn't)
   let qTimer = null;
-  let hits = null; // { total, more, scanned } from the last console search
+  // What is on screen now, so a refresh only adds or changes what is new (no flashing).
+  let shown = { status: '', backups: '', summary: '', feed: '', lastId: 0, lines: 0, total: 0, file: '' };
 
   const CATS = [
     ['all', 'All'], ['mission', 'Missions'], ['travel', 'Travel'], ['ship', 'Ships'], ['health', 'Downed'], ['crime', 'Crime'],
@@ -78,7 +79,9 @@ Views.gamelog = (() => {
     if (events.length > 3000) events = events.slice(-3000);
     paintStatus();
     paintSummary();
-    if (all || add.length || mode === 'console') paintFeed();
+    if (all) paintFeed();
+    else if (mode === 'console') paintFeed(true);
+    else if (add.length) paintFeed(true);
   }
   // From the main process: new lines arrived, or the game started a new log.
   function onLog(g) {
@@ -86,10 +89,14 @@ Views.gamelog = (() => {
     refresh(!!(g && g.reset));
   }
 
-  function paintStatus() {
+  function paintStatus(force) {
     const s = status;
     const box = root.querySelector('#gl-status');
     const live = s.found && s.live;
+    // Rebuilt only when something it shows changed (the dropdown would empty and refill).
+    const sig = JSON.stringify([s.viewing, live, s.found, s.channel, s.file, s.error, s.custom]);
+    if (!force && sig === shown.status && box.querySelector('[data-st="backup"]')) return;
+    shown.status = sig;
     const where = s.found ? `<code title="${esc(s.file)}">${esc(s.file)}</code>` : 'Star Citizen’s Game.log wasn’t found.';
     box.innerHTML = `
       <span class="gl-dot ${s.viewing ? 'old' : live ? 'on' : s.found ? 'idle' : 'off'}"></span>
@@ -102,10 +109,17 @@ Views.gamelog = (() => {
         <select class="holo" data-st="backup" title="Open an earlier session from logbackups"><option value="">Earlier sessions…</option></select>
         <button class="btn-ghost" data-st="path">${s.custom ? 'Change folder' : 'Set folder'}</button>
       </div>`;
+    const sel0 = box.querySelector('[data-st="backup"]');
+    if (shown.backups) { sel0.innerHTML = shown.backups; sel0.value = s.viewing || ''; }
+    sel0.onchange = async () => { await App.call('gamelog.openBackup', sel0.value); await refresh(true); };
     App.call('gamelog.backups').then((list) => {
       const sel = box.querySelector('[data-st="backup"]');
       if (!sel) return;
-      sel.innerHTML = '<option value="">Earlier sessions…</option>' + list.map((b) => `<option value="${esc(b.name)}" ${s.viewing === b.name ? 'selected' : ''}>${esc(new Date(b.at).toLocaleString())} · ${(b.size / 1048576).toFixed(1)} MB</option>`).join('');
+      const html = '<option value="">Earlier sessions…</option>' + list.map((b) => `<option value="${esc(b.name)}">${esc(new Date(b.at).toLocaleString())} · ${(b.size / 1048576).toFixed(1)} MB</option>`).join('');
+      if (html === shown.backups && sel.options.length > 1) return;
+      shown.backups = html;
+      sel.innerHTML = html;
+      sel.value = s.viewing || '';
       sel.onchange = async () => { await App.call('gamelog.openBackup', sel.value); await refresh(true); };
     }).catch(() => {});
   }
@@ -129,8 +143,9 @@ Views.gamelog = (() => {
     i.focus();
     const ok = async () => { try { await App.call('gamelog.setSource', i.value); await refresh(true); } catch {} };
     box.querySelector('#gl-path-ok').onclick = ok;
-    i.onkeydown = (e) => { if (e.key === 'Enter') ok(); if (e.key === 'Escape') paintStatus(); };
-    box.querySelector('#gl-path-x').onclick = () => paintStatus();
+    i.onkeydown = (e) => { if (e.key === 'Enter') ok(); if (e.key === 'Escape') paintStatus(true); };
+    box.querySelector('#gl-path-x').onclick = () => paintStatus(true);
+    shown.status = 'editing';
   }
 
   // Ctrl+F jumps to the search box while this tab is open.
@@ -166,37 +181,76 @@ Views.gamelog = (() => {
     if (e.target.closest('[data-times]')) { times = !times; paintTools(); paintFeed(); }
   }
 
-  let rawBusy = false;
-  async function paintFeed() {
+  // One console line: like the in-game console, with the time if asked for.
+  function lineHtml(l) {
+    const m = /^<([^>]+)>\s?(.*)$/.exec(l);
+    const t = m ? m[1] : '', body = m ? m[2] : l;
+    const e = /\[(Error|Warning)\]/.test(body);
+    const when = times && t ? `<i>${esc(time(Date.parse(t)))}</i> ` : '';
+    return `<div class="${e ? 'err' : ''}">${when}${mark(body) || '&nbsp;'}</div>`;
+  }
+  const evHtml = (e) => `<div class="gl-ev c-${e.cat}"><span class="gl-t">${time(e.at)}</span><span class="gl-i">${ICON[e.cat] || '•'}</span><span class="gl-x"><b>${mark(e.title)}</b>${e.detail ? `<span>${mark(e.detail)}</span>` : ''}</span></div>`;
+  const MAX_LINES = 3000, MAX_EVENTS = 800;
+  // Drop the oldest rows past the cap, keeping the view where it was.
+  function trim(list, max) {
+    const extra = list.children.length - max;
+    if (extra <= 0) return;
     const box = root.querySelector('#gl-feed');
+    const before = box.scrollHeight;
+    for (let i = 0; i < extra; i++) list.firstElementChild.remove();
+    if (!follow) box.scrollTop -= before - box.scrollHeight;
+  }
+
+  // more = true (a refresh): only add what came in since the last paint. Otherwise redraw
+  // (the tab, a filter or the search changed).
+  let rawBusy = false;
+  async function paintFeed(more) {
+    const box = root.querySelector('#gl-feed');
+    const key = `${mode}|${cat}|${showTips}|${q}|${rawLevel}|${times}`;
+    if (key !== shown.feed) more = false;
     if (mode === 'console') {
       if (rawBusy) return;
       rawBusy = true;
       try {
         // The whole file, like the in-game console (~): newest at the bottom.
-        const r = await App.call('gamelog.search', { q, level: rawLevel, limit: q ? 3000 : 1500 });
-        hits = r;
-        const lines = r.lines.map((l) => {
-          const m = /^<([^>]+)>\s?(.*)$/.exec(l);
-          const t = m ? m[1] : '', body = m ? m[2] : l;
-          const e = /\[(Error|Warning)\]/.test(body);
-          const when = times && t ? `<i>${esc(time(Date.parse(t)))}</i> ` : '';
-          return `<span class="${e ? 'err' : ''}">${when}${mark(body)}</span>`;
-        });
-        box.innerHTML = lines.length
-          ? `<pre class="gl-raw">${lines.join('\n')}</pre>`
-          : `<div class="gl-empty">${!status || !status.found ? 'Start Star Citizen and its console shows up here.' : q ? `No lines with “${esc(q)}”.` : 'No lines yet.'}</div>`;
-        setHits(q || rawLevel ? `${r.total.toLocaleString()} of ${r.scanned.toLocaleString()} lines${r.more ? ` · showing the newest ${r.lines.length.toLocaleString()}` : ''}` : `${r.scanned.toLocaleString()} lines`);
+        const r = await App.call('gamelog.search', { q, level: rawLevel, limit: MAX_LINES, from: more ? shown.lines : 0 });
+        if (!root.isConnected) return;
+        const list = box.querySelector('.gl-raw');
+        if (more && list && !r.reset && r.file === shown.file) {
+          if (r.lines.length) { list.insertAdjacentHTML('beforeend', r.lines.map(lineHtml).join('')); trim(list, MAX_LINES); }
+          shown.total += r.total;
+        } else if (more && !r.lines.length && !r.reset && r.file === shown.file) {
+          // Still nothing to show: leave the screen as it is.
+        } else {
+          if (more && !r.reset && r.file === shown.file) { shown.feed = ''; rawBusy = false; return paintFeed(); }
+          box.innerHTML = r.lines.length
+            ? `<div class="gl-raw">${r.lines.map(lineHtml).join('')}</div>`
+            : `<div class="gl-empty">${!status || !status.found ? 'Start Star Citizen and its console shows up here.' : q ? `No lines with “${esc(q)}”.` : 'No lines yet.'}</div>`;
+          shown.total = r.total;
+        }
+        shown.lines = r.scanned;
+        shown.file = r.file;
+        shown.feed = key;
+        const n = box.querySelectorAll('.gl-raw > div').length;
+        setHits(q || rawLevel ? `${shown.total.toLocaleString()} of ${r.scanned.toLocaleString()} lines${shown.total > n ? ` · showing the newest ${n.toLocaleString()}` : ''}` : `${r.scanned.toLocaleString()} lines`);
       } finally { rawBusy = false; }
     } else {
-      const needle = q.trim().toLowerCase();
-      const list = events.filter((e) => (cat === 'all' ? (showTips || e.cat !== 'tip') : e.cat === cat));
-      const words = needle.split(/\s+/).filter(Boolean);
-      const list2 = words.length ? events.filter((e) => (showTips || e.cat !== 'tip' || cat === 'tip') && (cat === 'all' || e.cat === cat) && words.every((w) => `${e.title} ${e.detail}`.toLowerCase().includes(w))) : list;
-      box.innerHTML = list2.length
-        ? list2.slice(-800).map((e) => `<div class="gl-ev c-${e.cat}"><span class="gl-t">${time(e.at)}</span><span class="gl-i">${ICON[e.cat] || '•'}</span><span class="gl-x"><b>${mark(e.title)}</b>${e.detail ? `<span>${mark(e.detail)}</span>` : ''}</span></div>`).join('')
-        : `<div class="gl-empty">${!status || !status.found ? 'Start Star Citizen and what happens in game shows up here.' : words.length ? `No events with “${esc(q)}”. Try Console to search every line.` : 'Nothing here yet this session.'}</div>`;
-      setHits(words.length ? `${list2.length} event${list2.length === 1 ? '' : 's'}` : '');
+      const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const ok = (e) => (cat === 'all' ? (showTips || e.cat !== 'tip') : e.cat === cat) && (!words.length || words.every((w) => `${e.title} ${e.detail}`.toLowerCase().includes(w)));
+      const list = box.querySelector('.gl-evs');
+      const add = more ? events.filter((e) => e.id > shown.lastId && ok(e)) : [];
+      if (more && list) {
+        if (add.length) { list.insertAdjacentHTML('beforeend', add.map(evHtml).join('')); trim(list, MAX_EVENTS); }
+      } else if (!more || add.length) {
+        const all = events.filter(ok);
+        box.innerHTML = all.length
+          ? `<div class="gl-evs">${all.slice(-MAX_EVENTS).map(evHtml).join('')}</div>`
+          : `<div class="gl-empty">${!status || !status.found ? 'Start Star Citizen and what happens in game shows up here.' : words.length ? `No events with “${esc(q)}”. Try Console to search every line.` : 'Nothing here yet this session.'}</div>`;
+      }
+      shown.lastId = events.length ? events[events.length - 1].id : 0;
+      shown.feed = key;
+      const n = box.querySelectorAll('.gl-ev').length;
+      setHits(words.length ? `${n} event${n === 1 ? '' : 's'}` : '');
     }
     if (follow) box.scrollTop = box.scrollHeight;
   }
@@ -205,7 +259,7 @@ Views.gamelog = (() => {
     const s = (status && status.summary) || {};
     const c = s.counts || {};
     const row = (k, v) => (v ? `<div class="gl-kv"><span>${k}</span><b>${v}</b></div>` : '');
-    root.querySelector('#gl-sum').innerHTML = `
+    const html = `
       <h3>This session</h3>
       ${row('Signed in as', esc(s.handle || ''))}
       ${row('Started', s.startedAt ? `${time(s.startedAt)} · ${dur((s.lastAt || Date.now()) - s.startedAt)}` : '')}
@@ -221,6 +275,9 @@ Views.gamelog = (() => {
       </div>
       ${!s.startedAt ? '<div class="gl-muted">Nothing read yet.</div>' : ''}
       <p class="gl-muted">Dead Orbit reads the text file Star Citizen writes (Game.log). It never opens or touches the game, so Easy Anti-Cheat is not involved. Nothing leaves this computer.</p>`;
+    if (html === shown.summary) return; // unchanged: leave it alone
+    shown.summary = html;
+    root.querySelector('#gl-sum').innerHTML = html;
   }
 
   return { render, refresh, onLog, leave: () => { clearInterval(timer); document.removeEventListener('keydown', onKey); } };
