@@ -21,9 +21,10 @@ window.Search = (() => {
 
     // Pages
     const PAGES = [['dashboard', 'Mission Control', 'events missions home'], ['countdown', 'Navigation Display', 'countdown timer'], ['supplies', 'Cargo Manifest', 'supplies loadout'],
-      ['comms', 'Comms', 'chat messages'], ['requests', 'Crew Requests', 'requests'], ['mining', 'Mining Survey', 'mining ores rocks'], ['shipyard', 'Ship Shops', 'buy rent ships'],
+      ['comms', 'Comms', 'chat messages'], ['requests', 'Crew Requests', 'requests'], ['challenges', 'Challenges', 'challenge duel pvp ship battle fight dogfight fps'], ['mining', 'Mining Survey', 'mining ores rocks'], ['shipyard', 'Ship Shops', 'buy rent ships'],
       ['parts', 'Component Finder', 'parts components'], ['dps', 'DPS Calculator', 'loadout damage erkul'], ['trade', 'Trade Routes', 'commodities cargo uex'],
       ['hangar', 'Executive Hangar', 'pyam exec timer'], ['wikelo', 'Wikelo Emporium', 'wikelo favors'], ['crafting', 'Crafting', 'blueprints fabricator'], ['blueprints', 'Blueprints', 'blueprints reputation rep rank contractor missions'], ['fleet', 'My Fleet', 'my ships hangar owned loadouts fits garage'],
+      ...(window.App && App.S.boot && App.S.boot.platform === 'web' ? [] : [['gamelog', 'Game Log', 'star citizen game log console logs game.log']]),
       ['setup', 'Mission Setup', 'new event create'], ['crew', 'Crew Roster', 'members ranks'], ['settings', 'Settings', 'command console preferences']];
     for (const [v, name, kw] of PAGES) add('Page', name, 'Open the tab', ['go', v, {}], kw);
 

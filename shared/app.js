@@ -129,12 +129,15 @@ window.App = (() => {
   }
 
   // ---------- The tab bar: order and hidden tabs from Settings, drag to reorder ----------
-  const TABS = [['dashboard', 'Events'], ['countdown', 'Countdown'], ['supplies', 'Supplies'], ['comms', 'Comms'], ['requests', 'Requests'], ['mining', 'Mining'],
-    ['shipyard', 'Ships'], ['parts', 'Parts'], ['dps', 'DPS'], ['fleet', 'My Fleet'], ['trade', 'Trade'], ['hangar', 'Exec Hangar'], ['wikelo', 'Wikelo'], ['crafting', 'Crafting'], ['blueprints', 'Blueprints'], ['settings', 'Settings']];
+  const TABS = [['dashboard', 'Events'], ['countdown', 'Countdown'], ['supplies', 'Supplies'], ['comms', 'Comms'], ['requests', 'Requests'], ['challenges', 'Challenges'], ['mining', 'Mining'],
+    ['shipyard', 'Ships'], ['parts', 'Parts'], ['dps', 'DPS'], ['fleet', 'My Fleet'], ['trade', 'Trade'], ['hangar', 'Exec Hangar'], ['wikelo', 'Wikelo'], ['crafting', 'Crafting'], ['blueprints', 'Blueprints'], ['gamelog', 'Game Log'], ['settings', 'Settings']];
+  // Game Log reads Star Citizen's log file: the desktop app only.
+  const DESKTOP_ONLY = new Set(['gamelog']);
+  const shown = (id) => !(DESKTOP_ONLY.has(id) && S.boot && S.boot.platform === 'web');
   // Saved order first, then any tab added since (so new tabs always show up).
   function tabOrder() {
     const saved = (S.prefs.tabOrder || []).filter((id) => TABS.some(([t]) => t === id));
-    return [...saved, ...TABS.map(([t]) => t).filter((t) => !saved.includes(t))];
+    return [...saved, ...TABS.map(([t]) => t).filter((t) => !saved.includes(t))].filter(shown);
   }
   function paintTabs() {
     const hidden = new Set(S.prefs.hiddenTabs || []);
@@ -289,6 +292,7 @@ window.App = (() => {
     ['supplies', 'Cargo Manifest', icons.supplies],
     ['comms', 'Comms', icons.comms],
     ['requests', 'Crew Requests', icons.requests],
+    ['challenges', 'Challenges · ship battles & PvP', icons.duel],
     ['mining', 'Mining Survey', icons.mining],
     ['shipyard', 'Ship Shops', icons.shipyard],
     ['parts', 'Component Finder', icons.tech],
@@ -299,6 +303,7 @@ window.App = (() => {
     ['wikelo', 'Wikelo Emporium', icons.wikelo],
     ['crafting', 'Crafting', icons.crafting],
     ['blueprints', 'Blueprints & Reputation', icons.blueprints],
+    ['gamelog', 'Star Citizen Game Log', icons.log],
     ['setup', 'Mission Setup', icons.setup],
     ['crew', 'Crew Roster', icons.crew],
     ['launch', 'Launch Mode', icons.launch],
@@ -306,10 +311,10 @@ window.App = (() => {
     ['settings', 'Command Console', icons.settings],
   ];
 
-  const SHORT = { '@search': 'Search', '@ai': 'AI', crew: 'Crew', setup: 'New', launch: 'Launch' };
+  const SHORT = { '@search': 'Search', '@ai': 'AI', crew: 'Crew', setup: 'New', launch: 'Launch', challenges: 'Duels', gamelog: 'Log' };
   const shortName = (id) => SHORT[id] || (TABS.find(([t]) => t === id) || [0, id])[1];
   function paintRail() {
-    $('#rail').innerHTML = RAIL.map((r) =>
+    $('#rail').innerHTML = RAIL.filter((r) => !r || shown(r[0])).map((r) =>
       !r ? '<div class="spacer"></div>'
         : r[0][0] === '@' ? `<button class="rail-btn rail-${r[0].slice(1)}">${r[2]}<span class="tip">${r[1]}</span><span class="rl">${shortName(r[0])}</span></button>`
         : `<button class="rail-btn" data-go="${r[0]}">${r[2]}<span class="tip">${r[1]}</span><span class="rl">${shortName(r[0])}</span></button>`
@@ -448,6 +453,11 @@ window.App = (() => {
       toast(`${m.from} · ${m.channelName}`, m.body, 'info', () => go('comms', { channel: m.channel }), 6000);
     });
     window.orbit.on('announce', (a) => queueAnnouncement(a));
+    window.orbit.on('challenge', (c) => {
+      if (S.view === 'challenges' && Views.challenges.refresh) Views.challenges.refresh();
+      toast(c.title, c.body, 'alert', () => go('challenges'), 8000);
+    });
+    window.orbit.on('gamelog', (g) => { if (S.view === 'gamelog' && Views.gamelog.onLog) Views.gamelog.onLog(g); });
     window.orbit.on('request', (r) => {
       if (S.view === 'requests') { const v = Views.requests; if (v && v.refresh) v.refresh(); if (r.kind === 'new') call('requests.seen').catch(() => {}); }
       else if (r.kind === 'new') setRequestBadge((S.requestsNew || 0) + 1);
