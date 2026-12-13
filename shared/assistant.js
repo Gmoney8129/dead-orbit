@@ -1207,7 +1207,7 @@ window.Assistant = (() => {
     // Find It: shopping list, loot spots, what a shop sells
     if (/\b(shopping (list|trip|run)|plan (what to buy|my (shopping|buys|purchases))|buy (a few|several|lots of) (things|items)|fewest stops)\b/.test(t))
       return say('finder', 'On the <b>Find It</b> tab, press <b>Add to shopping list</b> on each item you want, then open the <b>Shopping list</b>: it plans the <b>Fewest stops</b> (or the <b>Cheapest</b> buys) in your system, with the total, and <b>Copy</b> puts the plan in text. Items no shop sells are listed apart with links to where they drop.');
-    if (/\b(loot (spots?|drops?|locations?|tables?)|drop (spots?|rates?|locations?|chances?)|where (do|does|can) (items?|gear|loot|things|stuff|armou?r|weapons?) drop|where (an?|the) items? drops?|item drops?|find loot|looted|loot it)\b/.test(t))
+    if (/\b(loot (spots?|drops?|locations?|tables?)|drop (spots?|rates?|locations?|chances?)|where (do|does|can) (items?|gear|loot|things|stuff|armou?r|weapons?) drop|where (an?|the) items? drops?|item drops?|find loot|looted|loot it)\b/.test(t) && !/\b(exec(utive)?|pyam|hangars?)\b/.test(t))
       return say('finder', 'On the <b>Find It</b> tab open the item and press <b>Loot &amp; drop spots</b>: it opens the Citizen Starter Guide item finder for it (where it drops and how often). Items no shop sells say so on the tab.');
     if (/\b(everything|what else|all (the )?(items|things|stuff))\b.{0,25}\b(shops?|stores?|terminals?)\b.{0,15}\b(sells?|has|have|stocks?)\b|\bwhat (does )?(a|this|that|the) (shop|store|terminal) (sell|sells|has|have|stock)\b|\bwhat (a|this|that) (shop|store) has\b/.test(t))
       return say('finder', 'On the <b>Find It</b> tab open any item and press <b>Sold here</b> beside a shop: it lists everything else that shop sells, by kind, with prices.');
@@ -1995,11 +1995,13 @@ window.Assistant = (() => {
 
   // Executive Hangar (PYAM): open or closed now, when it opens or closes next, the lights,
   // the next openings and the ships in it. Same timing as the Executive Hangar tab.
-  const EXEC_Q = /\bpyam\b|\bexec(utive)? hangars?\b|\bexec(utive)?\b(?! edition).*\b(timer|opens?|opening|close[sd]?|lights?|cycle)\b|\bhangar\b.*\b(open|opens|opening|close|closes|closed|timer|lights?|cycle|status)\b|\b(open|opens|close|closes)\b.*\bhangar\b/;
+  const EXEC_Q = /\bpyam\b|\bexec(utive)? hangars?\b|\bexec(utive)?\b(?! edition).*\b(timer|opens?|opening|close[sd]?|lights?|cycle)\b|\bhangar\b.*\b(open|opens|opening|close|closes|closed|timer|lights?|cycle|status)\b|\b(open|opens|close|closes)\b.*\bhangar\b|\bcomp ?boards?\b|\bexhang\b|\b(red|blue|supervisor|security|crypt|wasteland|last resort) (key ?cards?|cards?)\b|\bkey ?cards?\b.*\b(exec|hangar|pyam|contested)\b|\bcontested zones?\b|\b(?:comp ?)?board (?:#|no\.? ?|number )?[1-7]\b/;
   function execHangar(q, ctx, now = Date.now()) {
     const t = ' ' + q.toLowerCase() + ' ';
     if (!window.ExecCycle || !EXEC_Q.test(t)) return null;
     if (!/\b(exec(utive)?|pyam)\b/.test(t) && /\bmy (hangar|fleet)\b/.test(t)) return null; // "my hangar" is My Fleet
+    // "where can i sell compboard" is the trade commodity, not the hangar's boards
+    if (!/\b(exec(utive)?|pyam|hangars?)\b/.test(t) && /\b(sell|sells|selling|buy|buys|buying|price|prices|worth|cost|costs|cheapest|haul|trade|scu|aUEC)\b/i.test(t)) return null;
     const C = ExecCycle, sv = C.saved(), s = C.state(now, sv.epoch);
     const dur = (ms) => { const m = Math.max(0, Math.round(ms / 60e3)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
     const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -2008,10 +2010,34 @@ window.Assistant = (() => {
     const steps = [`Timer synced to ${sv.from}.`, `Cycle: open ${dur(C.OPEN)}, closed ${dur(C.CLOSE)}, ${dur(C.CYCLE)} in all (it drifts ${C.DRIFT} ms a cycle).`];
     const next = C.schedule(now, sv.epoch, 24).filter((x) => !x.now).slice(0, 3);
     const nextTxt = next.length ? `Next openings: ${next.map((x) => `<b>${clock(x.open)}</b>`).join(', ')}.` : '';
+    // How to get in (Star Citizen Wiki guide): one compboard, the keycards, the steps, where it is
+    const G = C.GUIDE, x4 = (n) => { const b = G && G.boards.find((x) => x[0] === n); return b && b[3] ? `; needs ${b[3]}` : ''; }, wiki = ['From the Star Citizen Wiki (Guide: Executive Hangars), on the Executive Hangar tab.'];
+    // one reward ship and its drop chance: "what are the odds of the guardian in the exec hangar"
+    const pct = (x) => `${x[4].map(([b, p]) => `${esc(b)} ${p}%`).join(', ')}`;
+    const odds = ['Drop chances: Citizen Starter Guide (from the game files, rechecked 8 December 2026). The 13 builds add up to 100%.'];
+    const HULL = [[/\bmeteor\b/, 'Meteor'], [/\bguardian\b/, 'Guardian MX'], [/\bscorpius\b/, 'Scorpius'], [/\bf7a\b|\bhornet\b/, 'F7A'], [/\bf8c\b|\blightning\b/, 'F8C'], [/\bcutlass\b/, 'Cutlass Black'], [/\bcorsair\b/, 'Corsair'], [/\bsyulen\b/, 'Syulen']];
+    const named = (C.SHIPS || []).find((x) => HULL.some(([re, n]) => re.test(t) && x[0].startsWith(n)));
+    if (named && C.chance) return done(`The <b>${esc(named[0])}</b> <small>(${esc(named[1])}, ${esc(named[2])})</small> is one of the Executive Hangar's reward ships: a <b>${C.chance(named)}%</b> chance (${pct(named)}).`, odds, hit, 'about');
+    if (C.chance && /\b(chances?|odds|percent\w*|%|drop rates?|likely|rarest|rare|common|weights?)\b/.test(t)) {
+      const list = [...C.SHIPS].sort((a, b) => C.chance(b) - C.chance(a));
+      return done(`Executive Hangar drop chances: ${list.map((x) => `<b>${esc(x[0])}</b> ${C.chance(x)}% <small>(${pct(x)})</small>`).join('; ')}.`, odds, hit, 'about');
+    }
+    if (G && G.stations && /\bcontested zones?\b/.test(t) && !/\b(?:comp ?)?boards? (?:#|no\.? ?|number )?[1-7]\b/.test(t)) return done(`The Pyro contested zones: ${G.stations.map(([n, w, b]) => `<b>${esc(n)}</b> ${esc(w)} (${esc(b)})`).join('; ')}. The Executive Hangars themselves are at PYAM-EXHANG-0-1, near the Pyro star.`, wiki, hit, 'about');
+    if (G) {
+      const bn = t.match(/\b(?:comp ?)?boards? (?:#|no\.? ?|number )?([1-7])\b/);
+      if (bn) { const b = G.boards.find((x) => x[0] === +bn[1]); return done(`Compboard <b>${b[0]}</b> is at <b>${esc(b[1])}</b>, ${esc(b[2])}.${b[3] ? ` Needs: <b>${esc(b[3])}</b>${/timer/i.test(b[3]) ? ' (wait for it to open)' : /\+/.test(b[3]) ? ' keycards' : ' keycard'}.` : ''}`, wiki, hit, 'about'); }
+      const key = t.match(/\b(red|blue|supervisor|security|crypt|wasteland|last resort)\b(?= (?:key ?cards?|cards?|doors?|keys?)\b)/);
+      if (key) { const k = G.keys.find((x) => x[0].toLowerCase().includes(key[1])); return done(`<b>${esc(k[0])}</b> keycards: ${esc(k[1])}`, wiki, hit, 'about'); }
+      if (/\bkey ?cards?\b/.test(t)) return done(`Keycards for the compboards: ${G.keys.map(([k, h]) => `<b>${esc(k)}</b>: ${esc(h)}`).join(' ')}`, wiki, hit, 'about');
+      if (/\bcomp ?boards?\b|\bboards\b/.test(t) && !/\b(open|opens|close|closes|timer|when)\b/.test(t)) return done(`The seven compboards: ${G.boards.map(([n, z, h]) => `<b>${n}</b> ${esc(z)} (${esc(h)}${x4(n)})`).join('; ')}.`, wiki, hit, 'about');
+      if (!/\bwhen\b|\bnext\b|\buntil\b|\btill\b|\balerts?\b|\bnotif\w*|\bremind\w*/.test(t) && (/\b(get|break|go|sneak) (in|into|inside)\b|\b(access|enter|unlock|beat|complete|finish|do|run|claim)\b/.test(t) || /\bhow (do|can|would|to)\b.*\b(open|get|unlock)\b/.test(t) || (/^\s*(?:where )?can i (?:get|open|unlock|access|enter|claim)\b/.test(t) && !/\bnow\b|\byet\b/.test(t))) && !/\b(what|which) (ships?|vehicles?|rewards?|loot)\b|\bwin\b|\bprizes?\b/.test(t))
+        return done(`To get a ship from the Executive Hangar: ${G.steps.map((s, i) => `<b>${i + 1}.</b> ${esc(s)}`).join(' ')} ${esc(G.tips[0])}`, wiki.concat(G.where), hit, 'about');
+      if (/\bwhere (is|are|do i find|can i find)\b/.test(t)) return done(`The Executive Hangars are at <b>PYAM-EXHANG-0-1</b>: ${esc(G.where.replace(/^PYAM-EXHANG-0-1:\s*/, ''))}`, wiki, hit, 'about');
+    }
     // the ships in it
     if (/\b(ships?|vehicles?|rewards?|loot|prizes?|win|inside|in it|what is in|what's in)\b/.test(t) && !/\bopen|close|timer|when|alerts?|notif\w*\b/.test(t)) {
       const list = C.SHIPS || [];
-      if (list.length) return done(`Ships seen in the Executive Hangars: ${list.map((x) => `<b>${esc(x[0])}</b> <small>(${esc(x[1])}${x[3] && !/livery/i.test(x[3]) ? `, ${esc(x[3].toLowerCase())}` : ''})</small>`).join(', ')}. Most come in the PYAM Exec livery.`, ['From REDLINE’s ship index on the Executive Hangar tab.'], hit, 'about');
+      if (list.length) return done(`The Executive Hangars give one of <b>${list.length} ships</b>: ${list.map((x) => `<b>${esc(x[0])}</b> <small>(${esc(x[1])}${C.chance ? `, ${C.chance(x)}%` : ''})</small>`).join(', ')}. The terminal draws from 13 Military and Stealth builds of them, and one player claims the ship.`, wiki.concat(odds), hit, 'about');
     }
     // how the cycle works
     if (/\bhow (long|does|do)\b|\bcycle\b|\bhow it works\b|\bexplain\b/.test(t) && !/\bwhen\b|\bnext\b|\bnow\b|\buntil\b/.test(t)) {

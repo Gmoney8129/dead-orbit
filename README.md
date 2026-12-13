@@ -2,13 +2,21 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.07.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.11.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a phone app on iPhone and Android. Each copy keeps its data encrypted on its own computer. Crews share data over the local network or over the internet with an invite code.
 
 **Contents**
 
-- [What's new in 1.03](#whats-new-in-103)
+- [What's new in 1.11](#whats-new-in-111): Executive Hangar ships with drop chances, how to get in
+- [What's new in 1.10](#whats-new-in-110): the AI understands many more ways of asking
+- [What's new in 1.09](#whats-new-in-109): the AI knows every tab
+- [What's new in 1.08](#whats-new-in-108): no more lag next to the game, item answers
+- [What's new in 1.07](#whats-new-in-107): Find It tab
+- [What's new in 1.06](#whats-new-in-106): easier Discord token paste
+- [What's new in 1.05](#whats-new-in-105): Discord bot
+- [What's new in 1.04](#whats-new-in-104): voice questions and spoken answers
+- [What's new in 1.03](#whats-new-in-103): ranks enforced by the server
 - [What's new in 1.02](#whats-new-in-102)
 - [Getting started](#getting-started)
 - [The screens](#the-screens)
@@ -22,6 +30,30 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.11
+
+- **Executive Hangar: every reward ship with its drop chance.** All 8 ships (Meteor, Guardian MX Wikelo War Special, Scorpius Wikelo War Special, F7A Hornet Mk II, F8C Lightning, Cutlass Black, Corsair, Syulen) and the terminal's 13 Military and Stealth builds with their real chances, which add up to 100%. The Scorpius and Guardian MX are no longer marked "probably not meant to be".
+- **How to get in**: the steps, where each of the seven compboards is and which keycard it needs, where to print red, blue and Ruin Station keycards, where the three contested zones are, and tips.
+- **The AI knows it too**: "what are the odds of the guardian", "where is compboard 5", "where do I get a red keycard", "how do I get into the exec hangar".
+- Sources: Star Citizen Wiki, contestedzonetimers.com, Citizen Starter Guide and The Orbital Ledger; timing still from REDLINE.
+
+## What's new in 1.10
+
+- **The AI understands many more ways of asking**, checked with a new exam of 10,000 different questions for every tab (100% on all 22 tabs, three times over). "hey", "pls", ALL CAPS, "can you tell me…", "i wanna know…", "what's the best way to…", "steps to…", "how would someone…", "whos / whats / wheres" all get the right answer.
+- **Kinds of items**: "gloves", "i need a hat" or "shotgun" lists how many kinds the shops sell and the cheapest ones, then opens Find It on them.
+- Whole names win over the words inside them ("Artimex Core Red Alert", "G-2 Helmet Covalex Edition", "Magnus IV Water Bottle").
+
+## What's new in 1.09
+
+- **The AI knows every tab.** It explains Find It (shopping list, loot and drop spots, what else a shop sells), the Game Log (searching it, earlier sessions), Challenges (issuing one, on-foot fights, recording who won, the win / loss board), and itself: the AI chat (Ctrl+J), asking out loud (Ctrl+M) and setting up the Discord bot.
+- **What mined ores are worth**: "how much is beradom worth" says what terminals pay for it.
+- Leftover game-file names no longer show up in Find It or search.
+
+## What's new in 1.08
+
+- **No more lag next to the game.** The built-in AI used every CPU core and fought Star Citizen for them, which could freeze the app and slow the PC. It now uses one core, and a question takes a few hundredths of a second.
+- **The AI finds items for you from Find It**: "where to buy p8 ammo" lists every P8 magazine with its price and shops. It understands "ammo" and "mags", squashed names like "s38", common typos, and "what shop sells…". The shop item comes before its crafting blueprint unless you ask about crafting.
 
 ## What's new in 1.07
 
@@ -126,7 +158,7 @@ The tab bar along the top holds the screens. Drag tabs to reorder them, and use 
 | **DPS** (DPS Calculator) | Fit any ship or ground vehicle and see its damage, shields and power, using the same maths as erkul.games. Every part erkul lists for each ship: guns, missile, bomb and torpedo racks, point defence turrets, shields, power plants, coolers, quantum and jump drives, radars, EMPs, quantum dampeners, flight blades (which change the ship's speeds), paints, mining lasers and modules, salvage heads and modules, tractor beams, ore and fuel pods, and module bays such as the Retaliator's Ordnance torpedo bays; manage power pips; set crafted quality per part; compare fits; test against a target ship; a cart lists where to buy the parts you swapped in. Builds can be saved and shared with the crew. |
 | **Ships** (Ship Shops) | Where to buy or rent every ship and ground vehicle, cheapest first. |
 | **My Fleet** | The ships you own, each with a name, insurance, where it is, notes and its loadout. "Fit it in the DPS Calculator" opens its parts there. Totals for hold, seats, DPS and value. |
-| **Exec Hangar** | The PYAM Executive Hangar timer: open, resetting or closed, the five lights, countdowns, every opening for the next two days in your local time, alerts before it opens, and the ships found there. Timing comes from REDLINE. |
+| **Exec Hangar** | The PYAM Executive Hangar timer: open, resetting or closed, the five lights, countdowns, every opening for the next two days in your local time and alerts before it opens. **Ships in the hangars**: all 8 reward ships with the terminal's 13 Military and Stealth builds and their drop chances. **How to get in**: the steps, the three contested zones, where each of the seven compboards is and which keycard it needs, where to print keycards, and tips. Timing comes from REDLINE; ships, chances and the guide from the Star Citizen Wiki, contestedzonetimers.com, the Citizen Starter Guide and The Orbital Ledger. |
 | **Game Log** (desktop only) | Star Citizen's own log, read live: `StarCitizen\LIVE\Game.log` (PTU and other channels too), the same lines as the in-game `~` console. **Events** lists what happened this session (sign-in, server, places and jurisdictions, quantum trips, contracts and objectives, being downed, party, boarding ships, ships destroyed, shop purchases, crimes) with filters, and **This session** sums it up. **Console** shows every line; the search box covers the whole file and highlights the matches (Ctrl+F). **Earlier sessions** opens old logs from `logbackups`, and **Set folder** points it at a game installed somewhere unusual. It only reads the text file the game writes, never the game itself, so Easy Anti-Cheat isn't involved. |
 | **Wikelo** | All Wikelo Emporium trades (ships, vehicles, armour, weapons, favors): the reward, what to bring and where to get it. Track trades, count what you have, and copy a shopping list of what is still needed. |
 
@@ -147,7 +179,7 @@ A chat panel that answers questions from the app's own data. Open it with Ctrl+J
 - "Cutlass Black vs Freelancer", "fastest fighter", "dps of a gladius"
 - "best ore to mine", "best refinery for quantainium"
 - "what does Wikelo want for the Meteor?"
-- "when does the exec hangar open next?"
+- "when does the exec hangar open next?", "what are the odds of the guardian in the exec hangar?", "where is compboard 5?", "where do I get a red keycard?"
 - "when is the next mission?", "what do we still need?", "what ships do I have?"
 
 Follow-ups work ("where do I sell it?"). Each answer has an **Open in …** button, suggested next questions, and "How I worked it out" for answers that are worked out from the data.
@@ -431,6 +463,11 @@ node --test tests/
 - `tests/voice.test.js`: the sound-alike fixes for what the speech model hears ("Lara Knight" → Laranite) on the real data, and that ordinary questions are left alone.
 - `tests/gamelog-challenges.test.js`: reading a growing `Game.log` (new launches, earlier sessions, search) and challenges (who may accept, call off and record, the board, pings).
 - The rest cover the DPS power maths, fleet, hangar timing, trade, Wikelo, presence, the helper and data updates.
+
+AI exams (not part of `npm test`; each prints a score per tab and the questions it missed):
+
+- `node scripts/exam-10000.js [Tab_Name ...] [--seed N] [-v]`: 10,000 different questions for every tab (every ship, part, item, ore, commodity, blueprint, Wikelo trade, the Executive Hangar, and a made-up crew), typed the ways people type. The data tabs are slow, so run them in a few processes at once.
+- `node scripts/exam-tabs.js <seed>` (100 how-to questions over every tab) and `node scripts/exam-items.js <seed>` (100 Find It item questions).
 
 `scripts/capture.js` seeds a throwaway profile, renders every screen off screen and saves screenshots:
 

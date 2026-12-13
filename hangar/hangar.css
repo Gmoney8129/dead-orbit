@@ -58,6 +58,25 @@
 .exh-ship b { font-weight: 600; font-size: 13.5px; }
 .exh-ship small { color: var(--muted); font-size: 11.5px; }
 .exh-ship span { font-size: 11px; color: var(--accent); }
-.exh-ship.odd span { color: #ffb347; }
+.exh-ship-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.exh-ship-h em { font-style: normal; font-weight: 700; font-size: 13px; color: var(--accent); flex: none; }
+.exh-builds { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.exh-builds span { font-size: 10.5px; padding: 2px 7px; border-radius: 999px; background: rgba(var(--accent-rgb), 0.1); color: var(--text, inherit); }
+.exh-builds i { font-style: normal; color: var(--accent); font-weight: 600; }
+.exh-keys + .exh-sub { margin-top: 12px; }
+.exh-guide-grid { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 22px; margin-top: 6px; }
+@media (max-width: 1200px) { .exh-guide-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 900px) { .exh-guide-grid { grid-template-columns: minmax(0, 1fr); } }
+.exh-sub { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); margin: 4px 0 8px; }
+.exh-steps, .exh-tips { margin: 0 0 12px; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.45; }
+.exh-tips { color: var(--muted); font-size: 12.5px; }
+.exh-boards, .exh-keys { display: flex; flex-direction: column; gap: 6px; }
+.exh-board { display: flex; gap: 10px; align-items: flex-start; padding: 7px 10px; border-radius: 10px; background: rgba(var(--accent-rgb), 0.05); border: 1px solid rgba(var(--accent-rgb), 0.14); }
+.exh-bn { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 12px; background: rgba(var(--accent-rgb), 0.18); color: var(--accent); }
+.exh-board div, .exh-key { display: flex; flex-direction: column; gap: 2px; }
+.exh-board b, .exh-key b { font-weight: 600; font-size: 13px; }
+.exh-board small, .exh-key small { color: var(--muted); font-size: 11.5px; line-height: 1.4; }
+.exh-key { padding: 8px 10px; border-radius: 10px; background: rgba(var(--accent-rgb), 0.05); border: 1px solid rgba(var(--accent-rgb), 0.14); }
 .exh-credit { margin-top: 12px; }
 @media (max-width: 900px) { .exh-counts, .exh-grid { grid-template-columns: minmax(0, 1fr); } .exh-word { font-size: 40px; } .exh-light i { width: 40px; height: 40px; } }
+.exh-need { font-style: normal; font-weight: 600; font-size: 10.5px; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: rgba(var(--accent-rgb), 0.14); color: var(--accent); }

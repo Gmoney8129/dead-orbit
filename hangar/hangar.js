@@ -9,8 +9,8 @@ Views.hangar = (() => {
   const FALLBACK = C.FALLBACK; // REDLINE's 4.10.2 resync
   const SYNC_TTL = 10 * 60e3;
 
-  // Ships seen in the hangars (exec-cycle.js, so the AI knows them too).
-  const SHIPS = C.SHIPS;
+  // The reward ships and how to get in (exec-cycle.js, so the AI knows them too).
+  const SHIPS = C.SHIPS, G = C.GUIDE;
 
   // ---- settings and sync (kept on this PC) ----
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch { return d; } };
@@ -109,10 +109,34 @@ Views.hangar = (() => {
             </section>
             <section class="panel" style="--i:3">
               <div class="panel-title">Ships in the hangars</div>
-              <div class="exh-ships">${SHIPS.map(([n, m, r, note]) => `<div class="exh-ship ${note.startsWith('Seen') ? 'odd' : ''}"><b>${esc(n)}</b><small>${esc(m)} · ${esc(r)}</small><span>${esc(note)}</span></div>`).join('')}</div>
-              <p class="hint exh-credit">Ship list and timing: <b>REDLINE</b> (exec.redline-arsenal.net).</p>
+              <p class="hint">One reward ship per hangar, claimed by one player. The terminal draws from <b>${SHIPS.reduce((n, s) => n + s[4].length, 0)} builds</b> of ${SHIPS.length} ships; Military and Stealth builds are the same ship with different parts.</p>
+              <div class="exh-ships">${SHIPS.map((s) => `<div class="exh-ship"><div class="exh-ship-h"><b>${esc(s[0])}</b><em>${C.chance(s)}%</em></div><small>${esc(s[1])} · ${esc(s[2])}</small><div class="exh-builds">${s[4].map(([b, p]) => `<span>${esc(b)} <i>${p}%</i></span>`).join('')}</div></div>`).join('')}</div>
+              <p class="hint exh-credit">Ships: <b>Star Citizen Wiki</b> (starcitizen.tools) and <b>contestedzonetimers.com</b>. Builds and drop chances: <b>Citizen Starter Guide</b> (citizen-starter-guide.com, rechecked 8 Dec 2026). Timing: <b>REDLINE</b> (exec.redline-arsenal.net).</p>
             </section>
           </div>
+          <section class="panel exh-guide" style="--i:4">
+            <div class="panel-title">How to get in</div>
+            <p class="hint">${esc(G.where)}</p>
+            <div class="exh-guide-grid">
+              <div>
+                <div class="exh-sub">The steps</div>
+                <ol class="exh-steps">${G.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
+                <div class="exh-sub">Tips</div>
+                <ul class="exh-tips">${G.tips.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
+              </div>
+              <div>
+                <div class="exh-sub">The contested zones</div>
+                <div class="exh-keys">${G.stations.map(([n, w, b]) => `<div class="exh-key"><b>${esc(n)}</b><small>${esc(w)} · ${esc(b)}</small></div>`).join('')}</div>
+                <div class="exh-sub">The seven compboards</div>
+                <div class="exh-boards">${G.boards.map(([n, z, how, key]) => `<div class="exh-board"><span class="exh-bn">${n}</span><div><b>${esc(z)}${key ? ` <em class="exh-need">${esc(key)}</em>` : ''}</b><small>${esc(how)}</small></div></div>`).join('')}</div>
+              </div>
+              <div>
+                <div class="exh-sub">Keycards</div>
+                <div class="exh-keys">${G.keys.map(([k, how]) => `<div class="exh-key"><b>${esc(k)}</b><small>${esc(how)}</small></div>`).join('')}</div>
+              </div>
+            </div>
+            <p class="hint exh-credit">From the <b>Star Citizen Wiki</b> (starcitizen.tools, Guide: Executive Hangars), <b>contestedzonetimers.com</b>, the <b>Citizen Starter Guide</b> and <b>The Orbital Ledger</b>.</p>
+          </section>
         </div>
       </div>`;
     const box = root.querySelector('.exh');
