@@ -1,5 +1,5 @@
 // The "Update data" button on the tabs that use outside data (DPS, Mining, Ships,
-// Parts, Crafting, Wikelo, Blueprints): one click downloads the latest from the site
+// Parts, Crafting, Wikelo, Blueprints, Find It): one click downloads the latest from the site
 // the tab credits (src/core/data-update.js runs the update script), checks it, and
 // reloads the app to use it. DataSync.button(key) draws it; clicks are handled here.
 window.DataSync = (() => {
@@ -12,6 +12,7 @@ window.DataSync = (() => {
     crafting: () => window.SC_CRAFT && SC_CRAFT.updated,
     wikelo: () => window.SC_WIKELO && SC_WIKELO.at,
     blueprints: () => window.SC_BP && SC_BP.at,
+    finder: () => window.SC_ITEMS && SC_ITEMS.at,
   };
   let status = {};
   const busy = new Set();

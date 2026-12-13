@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.06.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.07.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a phone app on iPhone and Android. Each copy keeps its data encrypted on its own computer. Crews share data over the local network or over the internet with an invite code.
 
@@ -22,6 +22,11 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.07
+
+- **Find It tab.** Where to buy any item: armor, clothing, guns and attachments, med pens, food, gadgets, decorations and ship parts (7,600+ items from UEX). Every shop that sells or buys it with the price (your system first), **Sold here** for everything else that shop has, and a **Shopping list** that plans the fewest stops or the cheapest buys. **Loot & drop spots** opens the Citizen Starter Guide item finder for the item.
+- **Search and the AI know every item**: "where can I buy a P4-AR", "how much are 5 medpens", "where can I sell a P4-AR rifle".
 
 ## What's new in 1.06
 
@@ -117,6 +122,7 @@ The tab bar along the top holds the screens. Drag tabs to reorder them, and use 
 | **Crafting** | Every crafting blueprint: materials, a quality slider that shows each bonus at that quality, craft time, base stats and which missions give the blueprint. |
 | **Blueprints** | Which missions pay out each blueprint, who gives them, and the rank and reputation needed. A second view picks a contractor and lists what each rank opens up. |
 | **Parts** (Component Finder) | Every ship component (weapons, shields, coolers, power plants, quantum drives, missiles, paints…) with key stats and every shop that sells it, with prices. Filter by category, size, grade and system. |
+| **Find It** | Where to buy any item: armor, clothing, personal weapons and attachments, gadgets, medical, food, decorations and ship parts (7,600+ items from UEX). Every shop that sells or buys it with the price, nearest system first, **Sold here** for everything else a shop has, and a **Shopping list** that plans the fewest stops (or the cheapest buys) and copies as text. **Loot & drop spots** opens the Citizen Starter Guide item finder for that item. |
 | **DPS** (DPS Calculator) | Fit any ship or ground vehicle and see its damage, shields and power, using the same maths as erkul.games. Every part erkul lists for each ship: guns, missile, bomb and torpedo racks, point defence turrets, shields, power plants, coolers, quantum and jump drives, radars, EMPs, quantum dampeners, flight blades (which change the ship's speeds), paints, mining lasers and modules, salvage heads and modules, tractor beams, ore and fuel pods, and module bays such as the Retaliator's Ordnance torpedo bays; manage power pips; set crafted quality per part; compare fits; test against a target ship; a cart lists where to buy the parts you swapped in. Builds can be saved and shared with the crew. |
 | **Ships** (Ship Shops) | Where to buy or rent every ship and ground vehicle, cheapest first. |
 | **My Fleet** | The ships you own, each with a name, insurance, where it is, notes and its loadout. "Fit it in the DPS Calculator" opens its parts there. Totals for hold, seats, DPS and value. |
@@ -165,6 +171,8 @@ Lets people in your Discord server ask the Dead Orbit AI. It answers while Dead 
 1. Open **Settings → Discord Bot** and click **Open Developer Portal**. Sign in to Discord there, click **New Application** and give it a name (for example Dead Orbit).
 2. On the application's **Bot** page, click **Reset Token**, then **Copy**. Paste it into the token box in Dead Orbit and click **Save token**. Treat the token like a password: anyone who has it can run your bot. It is kept encrypted on your PC and is only ever sent to Discord.
 3. Turn on **Bot on**. When it says Online, click **Invite to a server**, pick your server and click Authorize.
+
+**/ask around the clock (optional).** `/ask` can also be answered by a small function in your Supabase project, so it works while Dead Orbit is closed and your PC is off. Mentions and DMs still need the app open. It holds no bot token and no crew data: Discord signs every question with the application's public key, and the function checks that. To set it up, deploy `supabase/functions/discord` (see the developer notes) and paste its address, `https://<project>.supabase.co/functions/v1/discord`, into **Interactions Endpoint URL** on the application's General Information page. To go back to answering `/ask` only from the app, clear that box.
 
 Then in Discord type **/ask** and your question, mention the bot (`@Dead Orbit where do I sell laranite?`), or send it a direct message. Follow-ups like "where can I buy it?" work for each person. It answers game questions only (ships, trade, mining, crafting, parts, Wikelo). Questions about your crew's missions, members, requests or fleets get "that stays inside the Dead Orbit app". One question every few seconds per person. No special intents need switching on in the Developer Portal. **Remove token** in Settings takes it offline and deletes the token from your PC.
 
@@ -247,7 +255,7 @@ With the starship cursor on, the mouse is a small fighter. **Click** fires twin 
 
 ## Keeping the game data up to date
 
-The Star Citizen data (ships, parts, loadouts, mining, crafting, blueprints, Wikelo) is bundled with the app and works offline. After a game patch, the **Update data** button on the DPS, Mining, Ships, Parts, Crafting, Wikelo and Blueprints tabs downloads fresh data. The app checks that the new data loads and isn't much smaller than the current data, saves it in your profile and reloads. Trade prices and the Executive Hangar timer refresh by themselves.
+The Star Citizen data (ships, parts, loadouts, mining, crafting, blueprints, Wikelo) is bundled with the app and works offline. After a game patch, the **Update data** button on the DPS, Mining, Ships, Parts, Find It, Crafting, Wikelo and Blueprints tabs downloads fresh data. The app checks that the new data loads and isn't much smaller than the current data, saves it in your profile and reloads. Trade prices and the Executive Hangar timer refresh by themselves.
 
 Sources: UEX (uexcorp.space), erkul.games, scminer.rocks, sccrafter.com, starcitizen.tools, citadelsc.com, sc-toolbox.com, sc-craft.tools and REDLINE.
 
@@ -352,6 +360,8 @@ node scripts/make-schema-sql.js
 - The token is saved with `discord.setToken` into the local settings table (inside the encrypted database, not synced) and never returned to the window. Invite permissions: View Channel, Send Messages, Read Message History (68608).
 - Answers: main.js runs `window.DiscordAnswer` (src/ui/shared/discord-answer.js) in the main window: `Assistant.ask` with `{ public: true }` inside `Search.withoutCrew`, so crewData and myFleet are skipped and missions leave search results; the HTML answer becomes Discord markdown.
 - `DEADORBIT_DISCORD_API` points the bot at a fake server for tests (test runs never connect otherwise).
+- 24/7 `/ask`: `supabase/functions/discord` is a Supabase Edge Function that Discord calls over HTTP (the application's Interactions Endpoint URL). `handler.js` checks the Ed25519 signature with `DISCORD_PUBLIC_KEY` (a function secret: the application's Public Key), answers PING, replies "thinking" (type 5) at once and edits in the answer through the interaction's webhook (no bot token). `engine.js` is generated by `node scripts/build-discord-fn.js`: the same data and assistant files the AI panel uses, each wrapped with a stand-in window, plus `discord-answer.js` (its HTML-to-markdown is plain text code, no DOM). Once the endpoint URL is set, Discord sends `/ask` there instead of the gateway; the app's bot still handles mentions and DMs while open.
+- Deploy (needs `npx supabase login` once): `node scripts/build-discord-fn.js`, then `npx supabase functions deploy discord --remote=<ref> --no-verify-jwt --use-api` and `npx supabase secrets set DISCORD_PUBLIC_KEY=<public key> --remote=<ref>`. The game data is packed in, so redeploy after the data files change.
 
 ### The built-in AI
 
@@ -375,6 +385,7 @@ node scripts/update-ship-shops.js   # erkul.games: ships and the shops that sell
 node scripts/update-ships.js        # starcitizen.tools: the mission fleet ship list
 node scripts/update-crafting.js     # sccrafter.com: crafting blueprints, materials and reward missions
 node scripts/update-components.js   # erkul.games Component Finder: ship components, stats, shops and prices
+node scripts/update-items.js        # UEX items: every item, the shops that sell or buy it and the prices (Find It)
 node scripts/update-loadouts.js     # erkul.games ship loadouts + item stats for the DPS Calculator
 node scripts/update-commodities.js  # UEX commodity prices snapshot for the Trade tab (it also fetches live)
 node scripts/update-wikelo.js       # citadelsc.com: Wikelo Emporium trades and the items they ask for
@@ -415,6 +426,7 @@ node --test tests/
 - `tests/assistant.test.js`: search and the assistant on the real data, without the model, including the 150-question exam round.
 - `tests/server-ranks.test.js`: the crew server's rank checks on a real Postgres (PGlite) set up like Supabase. A modified app tries to promote itself, post announcements, write as someone else, read private chats and take over profiles.
 - `tests/server-crew.test.js`: the real app syncing a whole crew through that server: everything a rank allows still works, changes a modified app writes into its own database go nowhere, and the upgrade from a 1.02 crew.
+- `tests/discord-fn.test.js`: the Supabase function with signed fake requests (wrong, missing or tampered signatures refused, PING, `/ask` deferred then edited, per-person limit, clipping, Discord's 429) and the packed engine answering from the data with crew questions kept private.
 - `tests/discord.test.js`: the bot against a fake Discord (`tests/helpers/fake-discord.js`, REST plus a gateway on a tiny built-in WebSocket server): logging in, `/ask`, mentions and DMs, the per-person limit, a refused token, resuming after a dropped connection, stopping.
 - `tests/voice.test.js`: the sound-alike fixes for what the speech model hears ("Lara Knight" → Laranite) on the real data, and that ordinary questions are left alone.
 - `tests/gamelog-challenges.test.js`: reading a growing `Game.log` (new launches, earlier sessions, search) and challenges (who may accept, call off and record, the board, pings).

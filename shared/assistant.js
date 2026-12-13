@@ -80,14 +80,14 @@ window.Assistant = (() => {
     return w.join(' ');
   }
   const FITS = {
-    buy: ['Ship', 'Component', 'Commodity'],
+    buy: ['Ship', 'Component', 'Commodity', 'Item'],
     rent: ['Ship'],
-    sell: ['Commodity'],
+    sell: ['Commodity', 'Item'],
     mine: ['Ore', 'Commodity', 'Mining spot'],
     craft: ['Blueprint', 'Commodity', 'Ore'],
     specs: ['Ship', 'Component', 'Wikelo trade'],
     wikelo: ['Wikelo trade', 'Wikelo item'],
-    about: ['Ship', 'Component', 'Commodity', 'Ore', 'Mining spot', 'Wikelo trade', 'Wikelo item'],
+    about: ['Ship', 'Component', 'Commodity', 'Item', 'Ore', 'Mining spot', 'Wikelo trade', 'Wikelo item'],
     show: null,
   };
 
@@ -240,12 +240,36 @@ window.Assistant = (() => {
       return `<b>${esc(name)}</b>${how.length ? ': get it from ' + list(how.map(esc)) : ''}. ${asks.length} Wikelo trade${asks.length === 1 ? ' asks' : 's ask'} for it${asks.length ? ', like ' + list(asks.slice(0, 3).map((t) => esc(t.name))) : ''}.`;
     },
   };
+  // Items from the Find It tab (UEX): armor, clothing, personal weapons, gadgets, food…
+  const itemShop = (id) => { const t = SC_ITEMS.t[id]; return t ? `${t[0]}, ${t[1]}${t[2] ? ' (' + t[2] + ')' : ''}` : 'a shop'; };
+  A.Item = {
+    buy(i) {
+      const r = SC_ITEMS.i[i];
+      if (!r) return null;
+      if (!r[5].length) return `No shop in the app sells the <b>${esc(r[0])}</b> for aUEC. It may be loot, a reward or crafted: the Find It tab links to its loot and drop spots.`;
+      let t = `Buy the <b>${esc(r[0])}</b> for <b>${n0(r[5][0][1])} aUEC</b> at ${esc(itemShop(r[5][0][0]))}`;
+      if (r[5].length > 1) t += `, or at ${list(r[5].slice(1, 3).map(([id, p]) => `${esc(itemShop(id))} (${n0(p)})`))}`;
+      return t + (r[5].length > 3 ? `. ${r[5].length} shops sell it.` : '.');
+    },
+    sell(i) {
+      const r = SC_ITEMS.i[i];
+      if (!r || !r[6].length) return null;
+      return `Sell the <b>${esc(r[0])}</b> for <b>${n0(r[6][0][1])} aUEC</b> at ${esc(itemShop(r[6][0][0]))}${r[6].length > 1 ? `, or at ${list(r[6].slice(1, 3).map(([id, p]) => `${esc(itemShop(id))} (${n0(p)})`))}` : ''}.`;
+    },
+    about(i) {
+      const r = SC_ITEMS.i[i];
+      if (!r) return null;
+      const c = SC_ITEMS.cats[r[1]] || ['', 0];
+      const what = [c[0], r[2] && 'made by ' + r[2], r[3] && 'size ' + r[3]].filter(Boolean).map(esc).join(', ');
+      return `<b>${esc(r[0])}</b>: ${what}. ${A.Item.buy(i)}`;
+    },
+  };
   // "Tell me about…": what it is, then where to get it.
   A.Ship.about = (k) => [A.Ship.specs(k), A.Ship.buy(k)].filter(Boolean).join(' ') || null;
   A.Component.about = (k) => [A.Component.specs(k), A.Component.buy(k)].filter(Boolean).join(' ') || null;
   // The best intent for a kind when the asked one does not fit it.
-  const FALLBACK = { Ship: 'buy', Component: 'buy', Commodity: 'sell', Ore: 'mine', 'Mining spot': 'mine', Blueprint: 'craft', 'Wikelo trade': 'wikelo', 'Wikelo item': 'wikelo' };
-  const KEY = { Ship: (g) => g.ship, Component: (g) => g.part, Commodity: (g) => g.com, Ore: (g) => g.ore, 'Mining spot': (g) => g.place, Blueprint: (g) => g.bp, 'Wikelo trade': (g) => g.trade, 'Wikelo item': (g) => g.q };
+  const FALLBACK = { Ship: 'buy', Component: 'buy', Item: 'buy', Commodity: 'sell', Ore: 'mine', 'Mining spot': 'mine', Blueprint: 'craft', 'Wikelo trade': 'wikelo', 'Wikelo item': 'wikelo' };
+  const KEY = { Ship: (g) => g.ship, Component: (g) => g.part, Item: (g) => g.item, Commodity: (g) => g.com, Ore: (g) => g.ore, 'Mining spot': (g) => g.place, Blueprint: (g) => g.bp, 'Wikelo trade': (g) => g.trade, 'Wikelo item': (g) => g.q };
 
   function compose(hit, intent) {
     const fns = A[hit.kind];
@@ -653,7 +677,7 @@ window.Assistant = (() => {
     if (!bpQ && !repQ) {
       const topic = topicText(q, 'buy');
       const top = topic ? Search.query(topic, 6).filter((h) => h.s >= 150) : [];
-      if (top.some((h) => h.s >= top[0].s && ['Component', 'Ship', 'Commodity'].includes(h.kind))) return null;
+      if (top.some((h) => h.s >= top[0].s && (['Component', 'Ship', 'Commodity'].includes(h.kind) || (h.kind === 'Item' && SC_ITEMS.i[h.go[2].item][5].length)))) return null;
     }
     const steps = [`Blueprint data: ${esc((BP.D.sources || []).join(' and '))}, cross-checked.`];
     const fx = factionIn(t);
@@ -1006,9 +1030,10 @@ window.Assistant = (() => {
     if (h.kind === 'Ship') { const s = shipRows().find((x) => x.name === h.name); return s && s.price; }
     if (h.kind === 'Component') { const p = SC_PARTS.parts[h.go[2].part]; return (p[8] || []).length ? Math.min(...p[8].map((x) => x[1])) : null; }
     if (h.kind === 'Commodity') { const b = comPrices(h.go[2].com).buys; return b.length ? b[0].price : null; }
+    if (h.kind === 'Item') { const r = SC_ITEMS.i[h.go[2].item]; return r && r[5].length ? r[5][0][1] : null; }
     return null;
   }
-  const thing = (text) => { const ok = (h) => ['Ship', 'Component', 'Commodity'].includes(h.kind), full = Search.query(String(text).trim(), 10).find((h) => ok(h) && h.s >= 1000); if (full) return full; const tp = topicText(text, 'buy'); return tp ? Search.query(tp, 10).find((h) => ['Ship', 'Component', 'Commodity'].includes(h.kind) && h.s >= 100) : null; };
+  const thing = (text) => { const ok = (h) => ['Ship', 'Component', 'Commodity', 'Item'].includes(h.kind), full = Search.query(String(text).trim(), 10).find((h) => ok(h) && h.s >= 1000); if (full) return full; const tp = topicText(text, 'buy'); return tp ? Search.query(tp, 10).find((h) => ['Ship', 'Component', 'Commodity', 'Item'].includes(h.kind) && h.s >= 100) : null; };
   function shopMath(q) {
     const t = q.toLowerCase().replace(/[?!]/g, ' ').trim();
     let m = t.match(/\bhow many\s+(.+?)\s+(?:can|could)\s+i\s+(?:buy|afford|get)\s*(?:with|for|on)?\s+(\d[\d,.]*)\s*(k|m|mil|million|b)?/)
@@ -1081,6 +1106,7 @@ window.Assistant = (() => {
     mining: ['Mining Survey', 'every ore: where it is found and how rich, what it is worth, how to break the rock, plus mining lasers, modules, gadgets and refineries', /\b(ores?|mining|rocks?|refiner(y|ies)|lasers?|gadgets?)\b/],
     shipyard: ['Ship Shops', 'where to buy or rent every ship and ground vehicle, with the prices', /\b(buy (a )?ships?|rent(al)?s?|ship prices?|ship shops?)\b/],
     parts: ['Component Finder', 'every ship component (guns, shields, coolers, power plants, quantum drives, missiles, paints…), its stats and every shop that sells it with the price', /\b(components?|parts?|shields?|coolers?|power plants?|quantum drives?)\b/],
+    finder: ['Find It', 'every item UEX lists (armor, clothing, personal weapons and attachments, gadgets, medical, food, decorations, ship parts…): every shop that sells or buys it with the price, <b>Sold here</b> for everything else a shop has, a <b>Shopping list</b> that plans the fewest stops (or the cheapest buys), and <b>Loot &amp; drop spots</b>, which opens the Citizen Starter Guide item finder for it', /\b(find it|item finder|shopping list|loot spots?|drop spots?|where (it|items?) drops?)\b/],
     dps: ['DPS Calculator', 'pick a ship, swap its guns, missiles, shields, power plant, coolers, quantum drive and radar, and see alpha, sustained and burst DPS, missile damage, shield HP, what the changes cost and where to buy them (erkul.games maths)', /\b(dps|damage|loadouts?|fit(ting)?s?)\b/],
     trade: ['Trade Routes', 'commodity prices: where to buy and sell each one (<b>Commodities</b>) and the most profitable runs for your ship, cargo space and budget (<b>Route planner</b>)', /\b(trade|trading|commodit\w*|cargo runs?|routes?|haul\w*)\b/],
     hangar: ['Executive Hangar', 'the PYAM Executive Hangar timer: its five lights, whether it is open, the next open and close, the openings for the next two days, alerts before it opens and the ships it holds', /\b(exec(utive)? hangar|pyam|hangar timer)\b/],
@@ -1092,9 +1118,9 @@ window.Assistant = (() => {
     crew: ['Crew Roster', 'everyone in the crew as ID cards with their rank; Generals and Administrators change ranks and permissions there, make invite codes (<b>Generate invite code</b>) and add people (<b>Enlist</b>)', /\b(crew roster|members?|roster|ranks? and permissions|invite)\b/],
     settings: ['Command Console', 'the settings: themes, accent colour and background, display and controls, the tab bar, the in-game helper, notifications, LAN sync, the Internet Crew Link, ranks and the data vault', /\b(settings|options|preferences|config\w*)\b/],
   };
-  const TAB_NAME = /\b(mission control|navigation display|cargo manifest|comms|crew requests|mining survey|ship shops|shipyard|component finder|parts finder|dps calculator|trade routes|executive hangar|wikelo emporium|crafting|blueprints|my fleet|mission setup|crew roster|command console|settings|dashboard|countdown|supplies|requests|mining|trade|hangar|wikelo|parts|dps)\b/;
-  const TAB_OF = { 'mission control': 'dashboard', dashboard: 'dashboard', 'navigation display': 'countdown', countdown: 'countdown', 'cargo manifest': 'supplies', supplies: 'supplies', comms: 'comms', 'crew requests': 'requests', requests: 'requests', challenges: 'challenges', challenge: 'challenges', duels: 'challenges', pvp: 'challenges', 'game log': 'gamelog', 'console log': 'gamelog', 'mining survey': 'mining', mining: 'mining', 'ship shops': 'shipyard', shipyard: 'shipyard', 'component finder': 'parts', 'parts finder': 'parts', parts: 'parts', 'dps calculator': 'dps', dps: 'dps', 'trade routes': 'trade', trade: 'trade', 'executive hangar': 'hangar', hangar: 'hangar', 'wikelo emporium': 'wikelo', wikelo: 'wikelo', crafting: 'crafting', blueprints: 'blueprints', 'my fleet': 'fleet', 'mission setup': 'setup', 'crew roster': 'crew', 'command console': 'settings', settings: 'settings' };
-  const APP_TAB = /\b(mission control|navigation display|cargo manifest|comms|crew requests|mining survey|ship shops|shipyard|component finder|dps calculator|trade routes|wikelo emporium|mission setup|crew roster|command console|my fleet|settings)\b/;
+  const TAB_NAME = /\b(find it|item finder|mission control|navigation display|cargo manifest|comms|crew requests|mining survey|ship shops|shipyard|component finder|parts finder|dps calculator|trade routes|executive hangar|wikelo emporium|crafting|blueprints|my fleet|mission setup|crew roster|command console|settings|dashboard|countdown|supplies|requests|mining|trade|hangar|wikelo|parts|dps)\b/;
+  const TAB_OF = { 'mission control': 'dashboard', dashboard: 'dashboard', 'navigation display': 'countdown', countdown: 'countdown', 'cargo manifest': 'supplies', supplies: 'supplies', comms: 'comms', 'crew requests': 'requests', requests: 'requests', challenges: 'challenges', challenge: 'challenges', duels: 'challenges', pvp: 'challenges', 'game log': 'gamelog', 'console log': 'gamelog', 'mining survey': 'mining', mining: 'mining', 'ship shops': 'shipyard', shipyard: 'shipyard', 'component finder': 'parts', 'parts finder': 'parts', 'find it': 'finder', 'item finder': 'finder', parts: 'parts', 'dps calculator': 'dps', dps: 'dps', 'trade routes': 'trade', trade: 'trade', 'executive hangar': 'hangar', hangar: 'hangar', 'wikelo emporium': 'wikelo', wikelo: 'wikelo', crafting: 'crafting', blueprints: 'blueprints', 'my fleet': 'fleet', 'mission setup': 'setup', 'crew roster': 'crew', 'command console': 'settings', settings: 'settings' };
+  const APP_TAB = /\b(find it|item finder|mission control|navigation display|cargo manifest|comms|crew requests|mining survey|ship shops|shipyard|component finder|dps calculator|trade routes|wikelo emporium|mission setup|crew roster|command console|my fleet|settings)\b/;
   const HOW = /\b(how (do|can|would|should) (i|we|you)|how to|where (do|can) (i|we)|where('s| is| are)|can (i|we)|is there (a|an)? ?(way|option|setting)|is it possible|i want to|i'?d like to|let me|help me)\b/;
   // "medical supplies", "agricultural supplies": commodities, not a mission's supply list
   const comSupplies = (q) => { const p = ' ' + plain(q) + ' '; return Object.values(tradeData().c).some((c) => /suppl/i.test(c[0]) && p.includes(' ' + plain(c[0].replace(/\s*\([^)]*\)/g, '')) + ' ')); };
@@ -1135,7 +1161,7 @@ window.Assistant = (() => {
     if (/\b(search|ctrl\+?k|ctrl k)\b/.test(t) && (how || /\b(open|use|shortcut|key)\b/.test(t)) && !/\bsearch (for|up)\b/.test(t))
       return say('dashboard', 'Press <b>Ctrl+K</b> anywhere (or click the search box at the top) to search every ship, part, ore, commodity, blueprint, Wikelo trade and tab; I answer in the same box.');
     if (/\b(update|refresh|reload|newest|latest|out of date|outdated|old|new patch)\b/.test(t) && /\b(data|prices|patch|info|numbers)\b/.test(t) && !/\b(ship|commodity|ore)\b.*\bprice\b/.test(t))
-      return say('dps', 'The data tabs (DPS Calculator, Mining Survey, Ship Shops, Component Finder, Crafting, Wikelo Emporium and Blueprints) each have an <b>Update data</b> button that fetches the newest data in one click. Trade prices come from UEX live, with a built-in copy when offline.');
+      return say('dps', 'The data tabs (DPS Calculator, Mining Survey, Ship Shops, Component Finder, Find It, Crafting, Wikelo Emporium and Blueprints) each have an <b>Update data</b> button that fetches the newest data in one click. Trade prices come from UEX live, with a built-in copy when offline.');
     // Missions, RSVP, countdown, supplies, requests, comms, crew, fleet, DPS fitting
     if (/\b(make|create|add|plan|schedule|set up|setup|plot|new|start|post|launch|put)\b.{0,20}\b(missions?|events?|ops?|operations?)\b/.test(t) && how && !/\b(supplies|supply|manifest|requests?|items?|members?|people|crew)\b/.test(t))
       return say('setup', `Open <b>Mission Setup</b> (or <b>Create Event</b> / <b>Plot one</b> on a day in Mission Control). Fill in the mission name, date and time, location and briefing, pick the T-minus alerts, then <b>Launch Mission</b>. It needs the missions permission.`);
@@ -1975,14 +2001,17 @@ window.Assistant = (() => {
     if (!topic && intent === 'wikelo' && /favou?r/i.test(q)) return favors();
     if (!topic && ctx.last && PRONOUN.test(q)) return respond(ctx.last, [ctx.last], intent, by, q, ctx.last.name, true);
     if (!topic) return { html: 'I couldn’t find anything about that in the app’s data. Ask about a ship, part, blueprint, ore, commodity or Wikelo item.', intent, by };
-    const hits = Search.query(topic, 60);
+    let hits = Search.query(topic, 60);
+    // Items (Find It) only answer questions about getting or knowing a thing: "who won the
+    // world cup" is not about the Plastic Cup. A whole item name still counts.
+    if (!/\b(buy|sell|sells|sold|selling|price|prices|cost|costs|cheap\w*|where|get|find|loot|drops?|shops?|stores?|how much|tell me|what is|whats|what's|about|need)\b/i.test(q)) hits = hits.filter((h) => h.kind !== 'Item' || h.s >= 1000);
     // "where do i get a CF-117 Bulldog Repeater": it's sold and it's craftable, so say both
     // (the name's own words don't count: "Pitman Mining Laser" asks nothing about mining)
     const qx = hits.length ? (' ' + plain(q) + ' ').replace(' ' + plain(hits[0].name) + ' ', ' ') : '';
     const getQ = /\b(where|how) (do|can|could|would) (i|we|you) (get|find|obtain|acquire)\b|\bwhere to (get|find)\b|\bhow to get\b/.test(qx), buyQ = /\b(buy|purchase|who sells|price|cost|costs|how much|cheapest|sold|for sale)\b/.test(qx) && !/\bsell\b/.test(qx);
     if (hits.length && (getQ || buyQ) && !/\b(craft\w*|blueprints?|recipe|mine|mining|wikelo|rent\w*|materials?)\b/.test(qx) && !hits.some((h) => h.s >= hits[0].s && h.kind === 'Ore') && !(getQ && /\bfind\b/.test(qx) && oreOf(hits[0].name))) {
       const best = hits[0].s;
-      const KO = { Ship: 0, Commodity: 1, Component: 2 };
+      const KO = { Ship: 0, Commodity: 1, Component: 2, Item: 3 };
       const part = hits.filter((h) => h.s >= best && h.kind in KO).sort((a, b) => (priceOf(b) ? 1 : 0) - (priceOf(a) ? 1 : 0) || KO[a.kind] - KO[b.kind])[0];
       const bp = hits.find((h) => h.s >= best && h.kind === 'Blueprint');
       // only one name tied ("Guardian" the ship and the part), not a family ("deadbolt cannon": I, II, III)
@@ -1993,7 +2022,7 @@ window.Assistant = (() => {
         if (c) a.html += `<br>Or craft it: ${c.html}`;
         // the same name on something else ("Guardian" the ship and the shield): say both
         const other = hits.find((h) => h !== part && h.s >= best && h.kind in KO && h.kind !== part.kind);
-        if (other) { const o = respond(other, [other], 'buy', by, q, topic); if (o && o.html) a.html += `<br>Also called ${esc(other.name)}, the ${other.kind === 'Component' ? 'ship part' : other.kind.toLowerCase()}: ${o.html}`; }
+        if (other) { const o = respond(other, [other], 'buy', by, q, topic); if (o && o.html) a.html += `<br>Also called ${esc(other.name)}, the ${other.kind === 'Component' ? 'ship part' : other.kind === 'Item' ? 'item' : other.kind.toLowerCase()}: ${o.html}`; }
         return a;
       }
     }

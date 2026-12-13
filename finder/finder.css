@@ -1,0 +1,27 @@
+/* Find It (reuses the Mining Survey and Ship Shops list/detail styles). */
+.finder { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.finder .mn-row-num small { max-width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.finder .mn-row-main { min-width: 120px; }
+.fd-sel { margin-left: 0; flex: 1; min-width: 0; }
+.fd-listbtn { display: inline-flex; align-items: center; gap: 8px; margin-right: 8px; }
+.fd-listbtn svg { width: 16px; height: 16px; }
+.fd-listbtn b { font-family: 'Orbitron'; font-size: 11px; color: var(--accent); }
+.fd-listbtn b:empty { display: none; }
+.fd-listbtn.on { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.12); }
+.fd-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+.fd-acts .btn-secondary { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; padding: 7px 12px; }
+.fd-acts .btn-secondary.on { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.12); }
+.fd-acts svg { width: 15px; height: 15px; }
+.fd-link { background: none; border: 0; padding: 2px 4px; color: var(--accent); font: inherit; font-size: 11.5px; cursor: pointer; opacity: 0.85; white-space: nowrap; }
+.fd-link:hover { opacity: 1; text-decoration: underline; }
+.fd-back { margin: -4px 0 8px -4px; font-size: 12.5px; }
+.fd-shop-r { display: flex; align-items: center; gap: 10px; flex: none; }
+.fd-away { margin: 10px 2px 4px; font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.12em; }
+.fd-pick { cursor: pointer; }
+.sy-shop.fd-pick:hover { background: rgba(var(--accent-rgb), 0.08); }
+.sy-shop.fd-pick.on { outline: 1px solid rgba(var(--accent-rgb), 0.5); }
+.fd-plan { align-items: center; margin: 10px 0 0; }
+@media (max-width: 760px) {
+  .finder { height: auto; }
+  .fd-listbtn span { display: none; }
+}

@@ -23,7 +23,7 @@ window.Search = (() => {
     // Pages
     const PAGES = [['dashboard', 'Mission Control', 'events missions home'], ['countdown', 'Navigation Display', 'countdown timer'], ['supplies', 'Cargo Manifest', 'supplies loadout'],
       ['comms', 'Comms', 'chat messages'], ['requests', 'Crew Requests', 'requests'], ['challenges', 'Challenges', 'challenge duel pvp ship battle fight dogfight fps'], ['mining', 'Mining Survey', 'mining ores rocks'], ['shipyard', 'Ship Shops', 'buy rent ships'],
-      ['parts', 'Component Finder', 'parts components'], ['dps', 'DPS Calculator', 'loadout damage erkul'], ['trade', 'Trade Routes', 'commodities cargo uex'],
+      ['parts', 'Component Finder', 'parts components'], ['finder', 'Find It', 'find item finder where to buy shops loot armor clothing weapons gear shopping list'], ['dps', 'DPS Calculator', 'loadout damage erkul'], ['trade', 'Trade Routes', 'commodities cargo uex'],
       ['hangar', 'Executive Hangar', 'pyam exec timer'], ['wikelo', 'Wikelo Emporium', 'wikelo favors'], ['crafting', 'Crafting', 'blueprints fabricator'], ['blueprints', 'Blueprints', 'blueprints reputation rep rank contractor missions'], ['fleet', 'My Fleet', 'my ships hangar owned loadouts fits garage'],
       ...(window.App && App.S.boot && App.S.boot.platform === 'web' ? [] : [['gamelog', 'Game Log', 'star citizen game log console logs game.log']]),
       ['setup', 'Mission Setup', 'new event create'], ['crew', 'Crew Roster', 'members ranks'], ['settings', 'Settings', 'command console preferences']];
@@ -55,6 +55,20 @@ window.Search = (() => {
       const cheap = (p[8] || []).length ? Math.min(...p[8].map((x) => x[1])) : 0;
       add('Component', p[0], `${P.cats[p[1]]}${p[3] != null ? ' · S' + p[3] : ''}${p[4] ? ' · Grade ' + p[4] : ''}${p[6] ? ' · ' + p[6] : ''}${cheap ? ' · from ' + fmt(cheap) + ' aUEC' : ''}`, ['go', 'parts', { part: i }], `${p[2]} ${p[5]} size ${p[3]} s${p[3]} grade ${p[4]}`);
     });
+
+    // Items (Find It): everything UEX lists for sale that the Parts tab doesn't already have.
+    const I = window.SC_ITEMS;
+    if (I) {
+      // Commodities (Sunset Berries, Amioshi Plague) stay with the Trade tab.
+      const partNames = new Set([...(P ? P.parts.map((p) => norm(p[0])) : []), ...Object.values((window.SC_TRADE || {}).c || {}).map((c) => norm(c[0].replace(/\s*\((Ore|Raw)\)$/i, '')))]);
+      I.i.forEach((r, i) => {
+        if (partNames.has(norm(r[0]))) return;
+        // One-word props no shop sells (Cup, Book, Bottle) would answer everyday words.
+        if (!r[5].length && !/[\s\d-]/.test(r[0])) return;
+        const c = I.cats[r[1]] || ['', 0];
+        add('Item', r[0], `${c[0]}${r[2] ? ' · ' + r[2] : ''}${r[5].length ? ' · from ' + fmt(r[5][0][1]) + ' aUEC' : ' · not in shops'}`, ['go', 'finder', { item: i }], `${I.sec[c[1]] || ''} ${r[3] ? 's' + r[3] : ''} item gear`);
+      });
+    }
 
     // Ships: shops first, DPS loadout as a second action
     const SH = window.SC_SHOPS, LO = window.SC_LOADOUT;
