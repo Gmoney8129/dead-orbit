@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.05.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.06.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a phone app on iPhone and Android. Each copy keeps its data encrypted on its own computer. Crews share data over the local network or over the internet with an invite code.
 
@@ -22,6 +22,10 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.06
+
+- **Easier Discord token paste.** Spaces, quotes or a "Bot " in front are ignored, and if what you pasted isn't the token (the Application ID, the Public Key, a 2FA code or a cut-off token), Settings says which it is.
 
 ## What's new in 1.05
 
