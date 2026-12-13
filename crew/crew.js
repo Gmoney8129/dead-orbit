@@ -6,6 +6,19 @@ Views.crew = (() => {
   let tab = null;
   let inviteCode = '';
   let follow = false; // after a rank change the open card moves: keep it in view
+  let linked = null; // profiles with a login linked on the crew server (Generals/Administrators; null = unknown)
+  let linkedAt = 0;
+
+  // Ask the crew server (when it checks ranks) which profiles have a login, at most every 30 s.
+  async function loadLinked(force) {
+    const c = App.S.cloud || {};
+    if (!App.can('ranks') || !c.ranksChecked || !c.member) { linked = null; return; }
+    if (!force && Date.now() - linkedAt < 30e3) return;
+    linkedAt = Date.now();
+    const ids = await App.call('cloud.linked').catch(() => null);
+    linked = ids ? new Set(ids) : null;
+    if (root && root.isConnected) paintGrid();
+  }
 
   const tick = '<span class="box"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span>';
   const boot = () => App.S.boot;
@@ -74,6 +87,14 @@ Views.crew = (() => {
         const up = boot().ranks.indexOf(rank) > boot().ranks.indexOf(u.role);
         UI.toast(up ? 'Promotion confirmed' : 'Rank adjusted', `${r.name} is now ${r.role}`);
       }
+      if (act === 'unlink') {
+        const ok = await UI.confirm({ title: `Reset ${u.name}'s login`, text: `The crew server lets go of the login linked to ${u.name}. For the next 7 days the next app that signs in as ${u.name} gets the profile, so use this when someone else took it or ${u.name} lost their login. If someone keeps taking it, remove them from the crew in Supabase (Authentication → Users).`, ok: 'Reset login', danger: true });
+        if (!ok) return;
+        await App.call('cloud.unlink', id);
+        UI.toast('Login reset', `${u.name}'s app links again on its next sync`);
+        await loadLinked(true);
+        return;
+      }
       if (act === 'reset') {
         const r = await App.call('users.resetPermissions', id);
         UI.toast('Permissions reset', `${r.name} has the standard ${r.role} permissions`);
@@ -125,6 +146,7 @@ Views.crew = (() => {
               <input type="checkbox" data-perm="${p}" ${u.can.includes(p) ? 'checked' : ''}>${tick}<span>${esc(d)}</span></label>`).join('')}</div>`}
       <div class="cc-edit-foot">
         ${custom.length && !top ? '<button class="btn-ghost" data-act="reset">Reset to rank defaults</button>' : ''}
+        ${linked && me && me.id !== u.id ? `<button class="btn-ghost" data-act="unlink" title="Free this profile on the crew server so the right person's app can link it again">Reset login</button>` : ''}
         ${me && me.id !== u.id ? `<button class="btn-ghost" data-act="use" title="Make this computer act as ${esc(u.name)} (asks first)">Use console</button>` : ''}
         <button class="btn-ghost danger" data-act="remove" ${me && me.id === u.id ? 'disabled title="You are on this console"' : ''}>${icons.trash} Remove</button>
       </div>
@@ -144,7 +166,7 @@ Views.crew = (() => {
         <div class="cc-top"><span class="cc-org orb">DEAD ORBIT · CREW ID</span>${me && me.id === u.id ? '<span class="cc-here orb">On console</span>' : ''}</div>
         <div class="cc-main">
           <div class="cc-av"><div class="avatar big">${esc(initials(u.name))}</div><span class="on-dot cc-pres" data-u="${u.id}"></span></div>
-          <div class="cc-id"><b>${esc(u.name)}</b><span class="orb">${esc(u.callsign || '—')}</span>${UI.rankBadge(u.role)}<small class="cc-seen" data-seen="${u.id}"></small></div>
+          <div class="cc-id"><b>${esc(u.name)}</b><span class="orb">${esc(u.callsign || '—')}</span>${UI.rankBadge(u.role)}<small class="cc-seen" data-seen="${u.id}"></small>${linked ? `<small class="cc-link ${linked.has(u.id) ? 'on' : ''}">${linked.has(u.id) ? 'Login linked' : 'No login linked'}</small>` : ''}</div>
           <div class="cc-ins">${UI.insignia(u.role)}</div>
         </div>
         <div class="cc-code orb">${u.id.slice(0, 8).toUpperCase()}</div>
@@ -283,6 +305,7 @@ Views.crew = (() => {
     const c = App.S.cloud || {};
     root.querySelector('#cr-sub').textContent = `${users.length} crew · ${top} in command${c.member ? ' · ' + (c.crewName || 'linked') : ''}`;
     paintGrid();
+    loadLinked();
     // Keep half-typed forms; only repaint panels that hold no input.
     if (!root.querySelector('#cr-side').children.length || tab === 'ranks' || tab === 'invite') paintSide();
     else UI.$$('#cr-tabs [data-tab]', root).forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));

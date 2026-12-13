@@ -50,7 +50,14 @@ Views.comms = (() => {
         </section>
       </div>`;
     root.querySelector('#ch-list').addEventListener('click', async (e) => {
-      if (e.target.closest('[data-pick]')) { picking = !picking; paintChannels(); return; }
+      if (e.target.closest('[data-pick]')) {
+        picking = !picking;
+        paintChannels();
+        // On a phone the channels are a sideways strip: bring the people list into view.
+        const pick = picking && root.querySelector('.ch-pick');
+        if (pick && matchMedia('(max-width: 760px)').matches) pick.scrollIntoView({ inline: 'start', block: 'nearest', behavior: 'smooth' });
+        return;
+      }
       const d = e.target.closest('[data-dm]');
       if (d) { picking = false; openDm(d.dataset.dm); return; }
       const c = e.target.closest('[data-ch]');

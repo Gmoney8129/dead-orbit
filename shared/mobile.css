@@ -107,11 +107,40 @@
   .ch-list { flex-direction: row; overflow-x: auto; overflow-y: hidden; gap: 8px; margin: 0; padding: 0 0 4px; scrollbar-width: none; }
   .ch-list > .ch { flex: none; width: auto; max-width: 160px; padding: 6px 10px; }
   .ch-list .ch-text b, .ch-list .ch-text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ch-list .ch-sep { display: none; }
-  .chat-head { flex-wrap: wrap; gap: 8px; }
+  /* Group labels become small chips in the strip ("Direct messages +" starts a private chat). */
+  .ch-list .ch-sep { flex: none; display: flex; align-items: center; gap: 6px; margin: 0; padding: 0 2px 0 6px; font-size: 8.5px; letter-spacing: 0.14em; white-space: nowrap; }
+  .ch-list .ch-sep.admin { display: none; }
+  .ch-list { align-items: center; }
+  .ch-list .ch-pick { display: flex; flex-direction: row; flex: none; gap: 6px; max-height: none; overflow: visible; margin: 0; padding: 0; border: 0; }
+  .ch-list .ch-pick-row { flex: none; width: auto; white-space: nowrap; }
+  .ch-list .ch-none { display: none; }
+  .ch-list .ch-icon { width: 26px; height: 26px; }
+  .ch-list .ch-icon svg { width: 14px; height: 14px; }
+  .ch-list .ch-text b { font-size: 13px; }
+  .ch-list .ch-text small { font-size: 11px; }
+  /* The crew-online list and link note live elsewhere on a phone (Crew, Settings): the chat gets the room. */
+  .ch-panel .on-head, .ch-panel .on-list, .ch-panel .link-state { display: none; }
+  .ch-list { min-height: 0; }
+  .chat-head { flex-wrap: wrap; gap: 8px; padding-bottom: 8px; }
+  .chat-head .ch-icon.big { width: 32px; height: 32px; }
+  .chat-head .ch-title h2 { font-size: 14px; }
+  .chat-head .ch-title small { display: none; }
   .chat-head .head-rsvp { width: 100%; }
   .chat-panel { flex: 1; min-height: 0; padding: 10px; }
-  .chat-stream { overflow-y: auto; }
+  .chat-stream { overflow-y: auto; padding: 8px 2px 8px 0; }
+  .msg { max-width: 88%; }
+  .msg-text { font-size: 15px; line-height: 1.5; padding: 9px 12px; }
+  .msg-meta { font-size: 12.5px; flex-wrap: wrap; row-gap: 2px; }
+  .msg-meta b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .msg-meta time { white-space: nowrap; }
+  .msg-meta .rank { display: none; }
+  /* "Sending as" on one short line. */
+  .me-bar { flex-wrap: nowrap; padding: 6px 2px; font-size: 12px; overflow: hidden; }
+  .me-bar .me-label, .me-bar .rank, .me-bar .msg-call { display: none; }
+  .me-bar b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .me-bar .me-edit { height: 26px; font-size: 11.5px; flex: none; }
+  .me-bar input.holo { width: auto; flex: 1; min-width: 0; }
+  .composer textarea { font-size: 16px; } /* 16px: phones don't zoom in while typing */
 
   /* Launch Mode */
   .launch .lm-clock { font-size: clamp(28px, 11vw, 64px); }

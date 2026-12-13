@@ -33,6 +33,9 @@
 .peer-wait { color: var(--muted); }
 .cl-status { font-size: 13px; margin: 6px 0 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cl-status .err { flex-basis: 100%; color: #ff6b84; font-size: 12px; }
+.cl-ranks { flex-basis: 100%; font-size: 12px; line-height: 1.45; padding: 7px 10px; border-radius: 8px; }
+.cl-ranks.ok { color: #5ef2b0; background: rgba(94, 242, 176, .07); border: 1px solid rgba(94, 242, 176, .25); }
+.cl-ranks.warn { color: #ffcf6b; background: rgba(255, 207, 107, .07); border: 1px solid rgba(255, 207, 107, .3); }
 
 .me-row { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
 .me-row b { display: block; font-weight: 600; margin-bottom: 4px; }

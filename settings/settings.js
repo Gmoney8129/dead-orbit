@@ -376,7 +376,9 @@ Views.settings = (() => {
     if (root.querySelector('#lan-state')) {
     root.querySelector('#lan-state').textContent = lan.running ? `online · port ${lan.port || '—'}` : 'offline';
     const peers = lan.peers || [];
-    root.querySelector('#lan-peers').innerHTML = lan.running
+    root.querySelector('#lan-peers').innerHTML = lan.blocked
+      ? `<div class="peer-wait">${esc(lan.blocked)}</div>`
+      : lan.running
       ? (peers.length ? peers.map((p) => `<div class="peer"><span class="sync-dot on"></span><b>${esc(p.name)}</b><span>${esc(p.address)}:${p.port}</span><small>${p.lastSync ? 'synced ' + fmt.time(p.lastSync) : 'found'}</small></div>`).join('')
         : '<div class="peer-wait"><span class="sync-dot on"></span>Scanning for crew on this network…</div>')
       : '';
@@ -397,7 +399,7 @@ Views.settings = (() => {
     if (!sql) return;
     try {
       await navigator.clipboard.writeText(sql);
-      UI.toast('Setup SQL copied', 'In Supabase open SQL Editor → New query, paste it and click Run.');
+      UI.toast('Setup SQL copied', /dorb_link_owner\('/.test(sql) ? 'In Supabase open SQL Editor → New query, paste it and click Run. Its last line links your login, so the crew server knows you run the crew.' : 'In Supabase open SQL Editor → New query, paste it and click Run.');
     } catch { UI.toast('Could not copy', 'Your system blocked the clipboard.', 'warn'); }
   }
 
@@ -512,7 +514,11 @@ Views.settings = (() => {
     const c = App.S.cloud;
     const el = root.querySelector('#cl-status');
     if (!el) return;
-    el.innerHTML = `<span class="sync-dot on"></span>${c.anonymous ? `Linked as <b>${esc(App.S.me ? App.S.me.name : '')}</b> · login kept on this device` : `Signed in as <b>${esc(c.email || '')}</b>`}${c.lastSync ? ` · synced ${fmt.time(c.lastSync)}` : ''}${c.error ? `<div class="err">${esc(c.error)}</div>` : ''}`;
+    // Whether the crew server itself checks ranks (setup SQL from 1.03 or later).
+    const ranks = c.ranksChecked
+      ? `<div class="cl-ranks ok">✓ Ranks are checked by the crew server: a modified app can't get around them.</div>`
+      : App.can('ranks') ? '<div class="cl-ranks warn">The crew server does not check ranks yet. Press <b>Copy setup SQL</b>, paste it into the Supabase SQL Editor and click Run. Update everyone\'s Dead Orbit to 1.03 first: older versions can\'t send changes once it is on.</div>' : '';
+    el.innerHTML = `<span class="sync-dot on"></span>${c.anonymous ? `Linked as <b>${esc(App.S.me ? App.S.me.name : '')}</b> · login kept on this device` : `Signed in as <b>${esc(c.email || '')}</b>`}${c.lastSync ? ` · synced ${fmt.time(c.lastSync)}` : ''}${ranks}${c.linkProblem ? `<div class="err">${esc(c.linkProblem)}</div>` : ''}${c.error ? `<div class="err">${esc(c.error)}</div>` : ''}`;
   }
 
   return { render, onSync, onPrefs };
