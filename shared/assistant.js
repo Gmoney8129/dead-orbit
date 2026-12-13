@@ -241,7 +241,17 @@ window.Assistant = (() => {
     },
   };
   // Items from the Find It tab (UEX): armor, clothing, personal weapons, gadgets, food…
-  const itemShop = (id) => { const t = SC_ITEMS.t[id]; return t ? `${t[0]}, ${t[1]}${t[2] ? ' (' + t[2] + ')' : ''}` : 'a shop'; };
+  // The longest Find It item named word for word in a question ("price of ermer family farms
+  // lunes ice cream"), so rules about ores, ship parts or ships leave it alone.
+  let itemNames = null;
+  function itemNamed(q) {
+    if (!window.SC_ITEMS) return null;
+    if (!itemNames) { itemNames = new Map(); SC_ITEMS.i.forEach((r, i) => { const n = plain(r[0]); if (n.includes(' ') && !itemNames.has(n)) itemNames.set(n, i); }); }
+    const w = plain(q).split(' ');
+    for (let len = Math.min(w.length, 12); len >= 2; len--) for (let i = 0; i + len <= w.length; i++) { const k = w.slice(i, i + len).join(' '); if (itemNames.has(k)) return { name: k, i: itemNames.get(k) }; }
+    return null;
+  }
+  const itemShop = (id) => { const t = SC_ITEMS.t[id]; return t ? `${t[0]}, ${t[1]}${t[2] && !t[1].includes('(' + t[2] + ')') ? ' (' + t[2] + ')' : ''}` : 'a shop'; };
   A.Item = {
     buy(i) {
       const r = SC_ITEMS.i[i];
@@ -1546,6 +1556,9 @@ window.Assistant = (() => {
     // one named part ("SureGrip PR-S3 Tractor Beam", "Helix II Mining Laser") is answered as that part
     const named = window.SC_PARTS && SC_PARTS.parts.some((p) => { const n = plain(p[0]); return n.length > 4 && (' ' + plain(q) + ' ').includes(' ' + n + ' ') && !/^(tractor beam|mining laser|salvage head)$/.test(n) && /tractor|mining|salvage/.test(n); });
     if (named) return null;
+    // an item from Find It named in full ("MaxLift Tractor Beam Battery", a handheld tractor beam)
+    const pq = ' ' + plain(q) + ' ';
+    if (window.SC_ITEMS && SC_ITEMS.i.some((r) => /tractor|mining|salvage/i.test(r[0]) && pq.includes(' ' + plain(r[0]) + ' '))) return null;
     const P = window.SC_PARTS, M = window.SC_MINING;
     // the shop data spells "Helix 2" as "Helix II Mining Laser"
     const roman = (s) => s.replace(/\b1$/, 'I').replace(/\b2$/, 'II').replace(/\b3$/, 'III');
@@ -1775,7 +1788,8 @@ window.Assistant = (() => {
     const M = window.SC_MINING;
     const t = ' ' + q.toLowerCase() + ' ';
     const oreWord = M && M.ores.some((o) => t.includes(' ' + o.name.toLowerCase() + ' '));
-    if (oreWord && /\b(worth|value|sells? for|go for|price)\b/.test(t) && !/\b(where|mine|mining|refin\w*|most|best|which|richest|runs?|routes?)\b/.test(t)) {
+    const named = itemNamed(q);
+    if (oreWord && !(named && M.ores.some((o) => (' ' + named.name + ' ').includes(' ' + plain(o.name) + ' '))) && /\b(worth|value|sells? for|go for|price)\b/.test(t) && !/\b(where|mine|mining|refin\w*|most|best|which|richest|runs?|routes?)\b/.test(t)) {
       const o = [...M.ores].sort((a, b) => b.name.length - a.name.length).find((x) => t.includes(' ' + x.name.toLowerCase() + ' '));
       const cm = o && commodityIn(q);
       if (o && o.price > 0 && !(cm && plain(cm.name).includes(plain(o.name)) && t.includes(' ' + plain(cm.name.replace(/\s*\([^)]*\)\s*/g, ' ')) + ' '))) return done(`<b>${esc(o.name)}</b> is worth about <b>${n0(o.price)} aUEC/${o.unit === 'SCU' ? 'SCU' : 'unit'}</b> (${esc(M.prices || 'in-game prices')}).`, ['Sell price from the Mining tab.'], { kind: 'Ore', name: o.name, go: ['go', 'mining', { ore: o.name }], alt: [] }, 'mine');
@@ -1971,10 +1985,12 @@ window.Assistant = (() => {
       .replace(/\bfabricator time\b/i, 'craft time')
       .replace(/\bhow hard (does|do) (the |a |an )?(.+?) hit\b/i, 'what is the alpha damage of the $3')
       .replace(/\bwhat('s| is) cheap (at|in)\b/i, 'what can i buy at');
+    // Common slips in the question words ("wher can i buy", "whre to get").
+    q = q.replace(/\b(wher|whre|wehre|whear|whee)\b/gi, 'where').replace(/\b(hwo|how\s+mcuh|how\s+muhc)\b/gi, (m) => (/^h/i.test(m) && m.length === 3 ? 'how' : 'how much'));
     ORIG = q;
     q = sizeWords(q);
     // "who sells X" is where to buy it; "who buys X" is where to sell it
-    q = q.replace(/\bwho (sells|has|stocks)\b/i, 'where can i buy').replace(/\bwho (buys|wants|takes)\b/i, 'where can i sell');
+    q = q.replace(/\b(what|which) (shops?|stores?|places?|terminals?|vendors?) (sells?|has|have|stocks?|carr(y|ies))\b/i, 'where can i buy').replace(/\bwho (sells|has|stocks)\b/i, 'where can i buy').replace(/\bwho (buys|wants|takes)\b/i, 'where can i sell');
     // two sizes in one question: answer each ("where to buy size 1 distortion and size 2 distortion")
     const two = !ctx.split && q.match(/^(.*?)\b(size \d+\b.*?)\s+(?:and|&|or)\s+(size \d+\b.*?)\s*\??$/i);
     if (two) {
@@ -2002,9 +2018,31 @@ window.Assistant = (() => {
     if (!topic && ctx.last && PRONOUN.test(q)) return respond(ctx.last, [ctx.last], intent, by, q, ctx.last.name, true);
     if (!topic) return { html: 'I couldn’t find anything about that in the app’s data. Ask about a ship, part, blueprint, ore, commodity or Wikelo item.', intent, by };
     let hits = Search.query(topic, 60);
+    // A thing the shops sell (Find It) wins over its crafting blueprint of the same name,
+    // unless the question is about crafting: "fs-9 ammo", "i need a P8-AR magazine".
+    if (hits.length && hits[0].kind === 'Blueprint' && !(by === 'words' && ['craft', 'wikelo', 'mine'].includes(intent)) && !/\b(craft\w*|blueprints?|recipes?|fabricat\w*|materials?|ingredients?|goes into|go into|made (of|from|with)|to make|make (a|an|the|it))\b/i.test(q)) {
+      const sold = hits.find((h) => h.kind === 'Item' && h.s >= hits[0].s && SC_ITEMS.i[h.go[2].item][5].length);
+      if (sold) { hits = [sold, ...hits.filter((h) => h !== sold)]; if (!['buy', 'sell', 'about'].includes(intent)) { intent = 'buy'; by = 'words'; } }
+    }
     // Items (Find It) only answer questions about getting or knowing a thing: "who won the
     // world cup" is not about the Plastic Cup. A whole item name still counts.
-    if (!/\b(buy|sell|sells|sold|selling|price|prices|cost|costs|cheap\w*|where|get|find|loot|drops?|shops?|stores?|how much|tell me|what is|whats|what's|about|need)\b/i.test(q)) hits = hits.filter((h) => h.kind !== 'Item' || h.s >= 1000);
+    // An item that ties something else with its own name ("fs-9 ammo": the magazine and its
+    // blueprint) is what was asked about too.
+    if (!/\b(buy|sell|sells|sold|selling|price|prices|cost|costs|cheap\w*|where|get|find|loot|drops?|shops?|stores?|how much|tell me|what is|whats|what's|about|need|ammo|ammunition|mags?|magazines?|batter(y|ies)|clips?|rounds)\b/i.test(q)) {
+      const named = new Set(hits.filter((h) => h.kind !== 'Item').map((h) => plain(h.name) + '|' + Math.round(h.s)));
+      const pq = ' ' + plain(q) + ' ';
+      hits = hits.filter((h) => h.kind !== 'Item' || h.s >= 1000 || named.has(plain(h.name) + '|' + Math.round(h.s)) || pq.includes(' ' + plain(h.name) + ' '));
+    }
+    // "p8 ammo": the P8-SC and the P8-AR both take a magazine, so name each one sold.
+    if (hits.length && hits[0].kind === 'Item' && intent !== 'sell' && /\b(ammo|ammunition|mags?|magazines?|batter(y|ies)|clips?|rounds)\b/i.test(q)) {
+      const ammo = hits.filter((h) => h.kind === 'Item' && h.s >= hits[0].s - 3 && /\b(magazine|battery|cartridge|canister)\b/i.test(h.name) && SC_ITEMS.i[h.go[2].item][5].length).slice(0, 4);
+      if (ammo.length > 1) {
+        const a = respond(ammo[0], [ammo[0]], 'buy', by, q, topic);
+        a.html = `${ammo.length} kinds match “${esc(topic)}”:<br>${ammo.map((h) => A.Item.buy(h.go[2].item)).join('<br>')}`;
+        a.others = ammo.slice(1);
+        return a;
+      }
+    }
     // "where do i get a CF-117 Bulldog Repeater": it's sold and it's craftable, so say both
     // (the name's own words don't count: "Pitman Mining Laser" asks nothing about mining)
     const qx = hits.length ? (' ' + plain(q) + ' ').replace(' ' + plain(hits[0].name) + ' ', ' ') : '';

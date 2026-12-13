@@ -66,7 +66,9 @@ window.Search = (() => {
         // One-word props no shop sells (Cup, Book, Bottle) would answer everyday words.
         if (!r[5].length && !/[\s\d-]/.test(r[0])) return;
         const c = I.cats[r[1]] || ['', 0];
-        add('Item', r[0], `${c[0]}${r[2] ? ' · ' + r[2] : ''}${r[5].length ? ' · from ' + fmt(r[5][0][1]) + ' aUEC' : ' · not in shops'}`, ['go', 'finder', { item: i }], `${I.sec[c[1]] || ''} ${r[3] ? 's' + r[3] : ''} item gear`);
+        // "p8 ammo", "fs-9 mags": magazines and batteries are what people call ammo.
+        const ammo = /\b(magazine|battery|cartridge|canister)\b/i.test(r[0]) ? ' ammo ammunition mag mags magazine clip rounds battery' : '';
+        add('Item', r[0], `${c[0]}${r[2] ? ' · ' + r[2] : ''}${r[5].length ? ' · from ' + fmt(r[5][0][1]) + ' aUEC' : ' · not in shops'}`, ['go', 'finder', { item: i }], `${I.sec[c[1]] || ''} ${r[3] ? 's' + r[3] : ''} item gear${ammo}`);
       });
     }
 
@@ -161,6 +163,8 @@ window.Search = (() => {
           else if ((' ' + it.t + ' ').includes(' ' + w + ' ')) best = Math.max(best, 12);
         } else if (nameWords.some((y) => y.startsWith(w))) best = Math.max(best, 30);
         else if ((' ' + it.t).includes(' ' + w)) best = Math.max(best, 12);
+        // A model name typed without its dash: "s38" for "S-38", "p8sc" for "P8-SC".
+        else if (w.length >= 3 && /\d/.test(w) && /[a-z]/.test(w) && squashed(nameWords, w)) best = Math.max(best, 30);
         else if (fuzzy && w.length >= 5 && nameWords.some((y) => near(w, y))) best = Math.max(best, 18);
       }
       if (!best) return 0;
@@ -172,6 +176,14 @@ window.Search = (() => {
     }
     if (it.kind === 'Page') s += 25;
     return s - it.n.length * 0.05;
+  }
+
+  function squashed(nameWords, w) {
+    for (let i = 0; i < nameWords.length - 1; i++) {
+      let s = nameWords[i];
+      for (let j = i + 1; j < nameWords.length && s.length < w.length; j++) { s += nameWords[j]; if (s === w || (s.length > w.length && s.startsWith(w) && j > i)) return true; }
+    }
+    return false;
   }
 
   // "blacks" -> "black", "batteries" -> "battery", "boxes" -> "box".
