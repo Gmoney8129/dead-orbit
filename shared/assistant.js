@@ -164,8 +164,14 @@ window.Assistant = (() => {
   };
   A.Commodity = {
     buy(id) {
-      const { buys } = comPrices(id), name = comName(id);
-      if (!buys.length) return `No terminal in the app sells <b>${esc(name)}</b>.${oreOf(name) ? ' It is mined.' : ''}`;
+      const { buys, sells } = comPrices(id), name = comName(id);
+      if (!buys.length) {
+        // "how much is beradom worth": nobody sells it, so what it is worth is what it sells for
+        const o = oreOf(name);
+        const worth = sells.length ? ` Terminals buy it for up to <b>${n0(sells[0].price)} aUEC/SCU</b> at ${esc(sells[0].where)}.`
+          : o && o.price > 0 ? ` It is worth about <b>${n0(o.price)} aUEC/${o.unit === 'SCU' ? 'SCU' : 'unit'}</b> (Mining tab price).` : '';
+        return `No terminal in the app sells <b>${esc(name)}</b>.${o ? ' It is mined.' : ''}${worth}`;
+      }
       return `Cheapest <b>${esc(name)}</b>: <b>${n0(buys[0].price)} aUEC/SCU</b> at ${esc(buys[0].where)}${buys[0].scu ? ` (${n0(buys[0].scu)} SCU in stock)` : ''}` +
         (buys.length > 1 ? `, then ${list(buys.slice(1, 3).map((b) => `${esc(b.where)} (${n0(b.price)})`))}` : '') + '.';
     },
@@ -1128,9 +1134,9 @@ window.Assistant = (() => {
     crew: ['Crew Roster', 'everyone in the crew as ID cards with their rank; Generals and Administrators change ranks and permissions there, make invite codes (<b>Generate invite code</b>) and add people (<b>Enlist</b>)', /\b(crew roster|members?|roster|ranks? and permissions|invite)\b/],
     settings: ['Command Console', 'the settings: themes, accent colour and background, display and controls, the tab bar, the in-game helper, notifications, LAN sync, the Internet Crew Link, ranks and the data vault', /\b(settings|options|preferences|config\w*)\b/],
   };
-  const TAB_NAME = /\b(find it|item finder|mission control|navigation display|cargo manifest|comms|crew requests|mining survey|ship shops|shipyard|component finder|parts finder|dps calculator|trade routes|executive hangar|wikelo emporium|crafting|blueprints|my fleet|mission setup|crew roster|command console|settings|dashboard|countdown|supplies|requests|mining|trade|hangar|wikelo|parts|dps)\b/;
+  const TAB_NAME = /\b(find it|item finder|game log|challenges|mission control|navigation display|cargo manifest|comms|crew requests|mining survey|ship shops|shipyard|component finder|parts finder|dps calculator|trade routes|executive hangar|wikelo emporium|crafting|blueprints|my fleet|mission setup|crew roster|command console|settings|dashboard|countdown|supplies|requests|mining|trade|hangar|wikelo|parts|dps)\b/;
   const TAB_OF = { 'mission control': 'dashboard', dashboard: 'dashboard', 'navigation display': 'countdown', countdown: 'countdown', 'cargo manifest': 'supplies', supplies: 'supplies', comms: 'comms', 'crew requests': 'requests', requests: 'requests', challenges: 'challenges', challenge: 'challenges', duels: 'challenges', pvp: 'challenges', 'game log': 'gamelog', 'console log': 'gamelog', 'mining survey': 'mining', mining: 'mining', 'ship shops': 'shipyard', shipyard: 'shipyard', 'component finder': 'parts', 'parts finder': 'parts', 'find it': 'finder', 'item finder': 'finder', parts: 'parts', 'dps calculator': 'dps', dps: 'dps', 'trade routes': 'trade', trade: 'trade', 'executive hangar': 'hangar', hangar: 'hangar', 'wikelo emporium': 'wikelo', wikelo: 'wikelo', crafting: 'crafting', blueprints: 'blueprints', 'my fleet': 'fleet', 'mission setup': 'setup', 'crew roster': 'crew', 'command console': 'settings', settings: 'settings' };
-  const APP_TAB = /\b(find it|item finder|mission control|navigation display|cargo manifest|comms|crew requests|mining survey|ship shops|shipyard|component finder|dps calculator|trade routes|wikelo emporium|mission setup|crew roster|command console|my fleet|settings)\b/;
+  const APP_TAB = /\b(find it|item finder|game log|challenges|mission control|navigation display|cargo manifest|comms|crew requests|mining survey|ship shops|shipyard|component finder|dps calculator|trade routes|wikelo emporium|mission setup|crew roster|command console|my fleet|settings)\b/;
   const HOW = /\b(how (do|can|would|should) (i|we|you)|how to|where (do|can) (i|we)|where('s| is| are)|can (i|we)|is there (a|an)? ?(way|option|setting)|is it possible|i want to|i'?d like to|let me|help me)\b/;
   // "medical supplies", "agricultural supplies": commodities, not a mission's supply list
   const comSupplies = (q) => { const p = ' ' + plain(q) + ' '; return Object.values(tradeData().c).some((c) => /suppl/i.test(c[0]) && p.includes(' ' + plain(c[0].replace(/\s*\([^)]*\)/g, '')) + ' ')); };
@@ -1141,6 +1147,37 @@ window.Assistant = (() => {
     const how = HOW.test(t);
     const themes = (window.Themes && Themes.names && Themes.names().length) || 14;
     const set = (what) => `On the <b>Command Console</b> (Settings) tab, <b>${what}</b>`;
+    // The AI itself: the chat, asking out loud, where answers come from, Discord
+    const aiWord = /\b(ai|assistant|bot|chat ?bot)\b/.test(t);
+    if (/\bdiscord\b/.test(t) || (/\bbot\b/.test(t) && /\b(add|set ?up|install|invite|make|get|use|token|server)\b/.test(t)))
+      return say('settings', `Make a bot in the Discord Developer Portal, paste its token into ${set('Discord Bot')} and turn it on: people in your server ask with <b>/ask</b>, by mentioning the bot, or in a DM, and get the same answers as the app. It answers game questions only: your crew’s missions, members, requests and fleets are never shared.`);
+    if (aiWord && /\b(internet|online|offline|cloud|chatgpt|send\w*|sent|private|privacy|come from|comes from|where does it get|how does it know|make (things|stuff) up|accurate|made up)\b/.test(t))
+      return say('dashboard', 'The AI answers from the app’s own data (ship shops, parts, trade, mining, crafting, Wikelo, Find It and your crew), worked out on this PC. Its small model only reads what a question is asking; it never makes up facts, and nothing is sent to the internet. Voice is turned into text on this device too.');
+    if (/\b(voice|microphone|mic|out loud|outloud|speak|talk|say it|speech|ask (the ai|it)|ai chat|chat with the ai|open the ai|use the ai|shortcut for the ai|ai shortcut)\b/.test(t) && (aiWord || /\b(voice|microphone|mic|out loud|speech)\b/.test(t)) && !/\b(crew|message|dm|channel|in.?game|while (i'?m )?(playing|in game)|over (the|my) game|overlay|helper|hotkey)\b/.test(t))
+      return say('dashboard', 'Open the AI chat with <b>Ctrl+J</b> (or the sparkle button on the left rail), or ask in the search box with <b>Ctrl+K</b>. To ask out loud, tap the <b>mic</b> (or <b>Ctrl+M</b>): it stops listening when you stop talking and reads the answer back. In game, the helper (<b>Ctrl+Shift+Space</b>) has the same AI.');
+    // Game Log: Star Citizen's own log file
+    if (/\b(game ?logs?|game\.log|console logs?|star citizen (console|logs?)|sc (console|logs?)|in.?game console|old logs?|log ?backups?|earlier sessions?|last session'?s? log)\b/.test(t) || (/\blogs?\b/.test(t) && /\b(read|view|see|open|search)\b/.test(t) && /\b(star citizen|game|sc|my)\b/.test(t))) {
+      if (/\b(search|find (a|in|lines?|text|something)|look (for|up)|filter|ctrl\+?f)\b/.test(t))
+        return say('gamelog', 'On the <b>Game Log</b> tab open <b>Console</b> and type in the search box (<b>Ctrl+F</b>): it searches the whole Game.log, not just the newest lines, and shows every line with all your words. <b>Errors &amp; warnings</b> narrows it to problems.');
+      if (/\b(old|older|earlier|previous|last|backups?|yesterday|before)\b/.test(t))
+        return say('gamelog', 'On the <b>Game Log</b> tab pick a time from <b>Earlier sessions…</b>: it opens an old log from the game’s logbackups folder. <b>Back to live</b> returns to the session that is running.');
+      return say('gamelog', `The <b>Game Log</b> tab: ${TABS.gamelog[1]}.`);
+    }
+    // Challenges: ship battles and on-foot PvP
+    if (/\b(challenges?|challenged|duels?|dogfights?|1v1|pvp|ship battles?|call (someone|him|her|them) out|called out|win ?\/? ?loss|wins and losses|leaderboard|scoreboard|on foot (fights?|matches|match|pvp|duels?)|fps (fights?|matches|match|pvp|duels?))\b/.test(t) && !/\b(dps|damage|best|strongest|which ship|what ship|loadout)\b/.test(t)) {
+      if (/\b(won|wins?|winner|loss|losses|lost|record|result|score|leaderboard|scoreboard|board)\b/.test(t))
+        return say('challenges', 'On the <b>Challenges</b> tab, after the fight either fighter presses <b>Record result</b> and picks who won (or <b>Draw</b>); <b>Fix result</b> corrects it. The <b>Win / loss board</b> keeps everyone’s wins and losses, ship battles and on-foot fights counted apart.');
+      if (/\b(fps|on foot|foot|ground)\b/.test(t))
+        return say('challenges', 'On the <b>Challenges</b> tab press <b>Issue a challenge</b> and pick <b>On foot (FPS)</b>: choose who (or leave it open to anyone), where and when, your loadout or weapon if you like, and any rules. They press <b>Accept</b>, and after the fight either of you records who won.');
+      return say('challenges', `On the <b>Challenges</b> tab press <b>Issue a challenge</b>: pick <b>Ship battle</b> or <b>On foot (FPS)</b>, who you’re calling out (or leave it open to anyone), the ship you’re bringing, where and when, and any rules. They <b>Accept</b> with their own ship, either fighter records who won, and the <b>Win / loss board</b> keeps score.`);
+    }
+    // Find It: shopping list, loot spots, what a shop sells
+    if (/\b(shopping (list|trip|run)|plan (what to buy|my (shopping|buys|purchases))|buy (a few|several|lots of) (things|items)|fewest stops)\b/.test(t))
+      return say('finder', 'On the <b>Find It</b> tab, press <b>Add to shopping list</b> on each item you want, then open the <b>Shopping list</b>: it plans the <b>Fewest stops</b> (or the <b>Cheapest</b> buys) in your system, with the total, and <b>Copy</b> puts the plan in text. Items no shop sells are listed apart with links to where they drop.');
+    if (/\b(loot (spots?|drops?|locations?|tables?)|drop (spots?|rates?|locations?|chances?)|where (do|does|can) (items?|gear|loot|things|stuff|armou?r|weapons?) drop|where (an?|the) items? drops?|item drops?|find loot|looted|loot it)\b/.test(t))
+      return say('finder', 'On the <b>Find It</b> tab open the item and press <b>Loot &amp; drop spots</b>: it opens the Citizen Starter Guide item finder for it (where it drops and how often). Items no shop sells say so on the tab.');
+    if (/\b(everything|what else|all (the )?(items|things|stuff))\b.{0,25}\b(shops?|stores?|terminals?)\b.{0,15}\b(sells?|has|have|stocks?)\b|\bwhat (does )?(a|this|that|the) (shop|store|terminal) (sell|sells|has|have|stock)\b|\bwhat (a|this|that) (shop|store) has\b/.test(t))
+      return say('finder', 'On the <b>Find It</b> tab open any item and press <b>Sold here</b> beside a shop: it lists everything else that shop sells, by kind, with prices.');
     // Settings
     if ((how || /\b(change|switch|set|pick|use|make)\b/.test(t)) && /\b(themes?|accent|colou?rs?|dark mode|light mode|look of the app)\b/.test(t) && !/\bpaints?\b/.test(t))
       return say('settings', `${set('Theme Selection')}: pick one of ${themes} themes; <b>Accent colour</b> sets any colour for buttons and glows (<b>Use theme colour</b> undoes it), and <b>Background</b> switches between <b>Stars</b> and <b>Planet</b>.`);
@@ -1209,7 +1246,7 @@ window.Assistant = (() => {
       const v = TAB_OF[named[1]];
       if (v) return say(v, `The <b>${TABS[v][0]}</b> tab: ${TABS[v][1]}.`);
     }
-    if (named && /^ (what is|what's|whats|explain) (the )?(mission control|navigation display|cargo manifest|component finder|dps calculator|wikelo emporium|command console|mission setup|crew roster|my fleet|comms|crew requests|mining survey|ship shops|trade routes) $/.test(t)) {
+    if (named && /^ (what is|what's|whats|explain) (the )?(find it|item finder|game log|challenges|mission control|navigation display|cargo manifest|component finder|dps calculator|wikelo emporium|command console|mission setup|crew roster|my fleet|comms|crew requests|mining survey|ship shops|trade routes) $/.test(t)) {
       const v = TAB_OF[named[1]];
       return say(v, `The <b>${TABS[v][0]}</b> tab: ${TABS[v][1]}.`);
     }
@@ -1792,7 +1829,9 @@ window.Assistant = (() => {
     if (oreWord && !(named && M.ores.some((o) => (' ' + named.name + ' ').includes(' ' + plain(o.name) + ' '))) && /\b(worth|value|sells? for|go for|price)\b/.test(t) && !/\b(where|mine|mining|refin\w*|most|best|which|richest|runs?|routes?)\b/.test(t)) {
       const o = [...M.ores].sort((a, b) => b.name.length - a.name.length).find((x) => t.includes(' ' + x.name.toLowerCase() + ' '));
       const cm = o && commodityIn(q);
-      if (o && o.price > 0 && !(cm && plain(cm.name).includes(plain(o.name)) && t.includes(' ' + plain(cm.name.replace(/\s*\([^)]*\)\s*/g, ' ')) + ' '))) return done(`<b>${esc(o.name)}</b> is worth about <b>${n0(o.price)} aUEC/${o.unit === 'SCU' ? 'SCU' : 'unit'}</b> (${esc(M.prices || 'in-game prices')}).`, ['Sell price from the Mining tab.'], { kind: 'Ore', name: o.name, go: ['go', 'mining', { ore: o.name }], alt: [] }, 'mine');
+      // the commodity's price wins only when a terminal buys it ("beradom" is mined, not traded)
+      const traded = cm && tradeData().p.some((r) => r[0] === +cm.go[2].com && r[6] > 0);
+      if (o && o.price > 0 && !(cm && traded && plain(cm.name).includes(plain(o.name)) && t.includes(' ' + plain(cm.name.replace(/\s*\([^)]*\)\s*/g, ' ')) + ' '))) return done(`<b>${esc(o.name)}</b> is worth about <b>${n0(o.price)} aUEC/${o.unit === 'SCU' ? 'SCU' : 'unit'}</b> (${esc(M.prices || 'in-game prices')}).`, ['Sell price from the Mining tab.'], { kind: 'Ore', name: o.name, go: ['go', 'mining', { ore: o.name }], alt: [] }, 'mine');
     }
     if (!M || (!/\b(ores?|mine|mining|mined|rocks?|deposits?|refin\w*|found|spawns?|richest|gems?)\b/.test(t) && !(oreWord && /\b(spots?|places?|locations?|where is (the )?most|comes? with|found with|else is in|together with)\b/.test(t)))) return null;
     // "where can i sell saldynium (ore)" is a trade question
@@ -1982,6 +2021,7 @@ window.Assistant = (() => {
       .replace(/\bwhat (cooler|power plant|shield|shield generator|quantum drive|qd|gun|weapon|radar)s? (should|do|can|would) i (put|use|fit|get|run) (on|for|in) (my |the |a |an )?/i, 'best $1 for a ')
       .replace(/\b(strongest|deadliest|most powerful) (fighters?|gunships?|bombers?|combat ships?)\b/i, 'highest dps $2')
       .replace(/\b(where (do|can) i get the most for|who pays (the )?most for|highest (sell(ing)? )?price for|where do i get the best price for)\b/i, 'where can i sell')
+      .replace(/\b(what|which) (items|things|stuff|materials|parts) (does|do|will) (wikelo|he) (want|need|take|ask for)\b/i, 'what does wikelo want')
       .replace(/\bfabricator time\b/i, 'craft time')
       .replace(/\bhow hard (does|do) (the |a |an )?(.+?) hit\b/i, 'what is the alpha damage of the $3')
       .replace(/\bwhat('s| is) cheap (at|in)\b/i, 'what can i buy at');

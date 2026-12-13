@@ -17,6 +17,8 @@ Views.finder = (() => {
       id, name, cat: c[0], sec: D.sec[c[1]] || '', maker, size, slug, buy, sell,
       text: norm(`${name} ${c[0]} ${D.sec[c[1]] || ''} ${maker} ${size ? 's' + size + ' size ' + size : ''}`),
       tight: norm(name).replace(/ /g, ''),
+      // a game-file name ("@item_Name_…") no shop sells: kept for its id, never listed
+      junk: /^@|_\w*_/.test(name) && !buy.length && !sell.length,
     };
   });
   const bySlug = new Map(ITEMS.map((x) => [x.slug, x]));
@@ -61,7 +63,7 @@ Views.finder = (() => {
         <div class="mn-body">
           <section class="panel mn-list-panel" style="--i:0">
             <div class="mn-filters">
-              <input class="holo mn-search" type="search" placeholder="Search ${n0(ITEMS.length)} items: helmet, P4-AR, medpen, Pembroke…" value="${esc(st.q)}" autocomplete="off">
+              <input class="holo mn-search" type="search" placeholder="Search ${n0(ITEMS.filter((x) => !x.junk).length)} items: helmet, P4-AR, medpen, Pembroke…" value="${esc(st.q)}" autocomplete="off">
               <div class="mn-chips" id="fd-top"></div>
               <div class="mn-chips">
                 <select class="holo mn-sort fd-sel" id="fd-sec"><option value="all">Every kind</option>${D.sec.filter(secCount).map((s) => `<option ${st.sec === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
@@ -112,7 +114,7 @@ Views.finder = (() => {
   }
   function base() {
     const q = norm(st.q), words = q.split(' ').filter(Boolean), tight = q.replace(/ /g, '');
-    return ITEMS.filter((it) => (st.shops === 'all' || where(it.buy).length)
+    return ITEMS.filter((it) => !it.junk && (st.shops === 'all' || where(it.buy).length)
       && (st.sec === 'all' || it.sec === st.sec)
       && (!q || matches(it, words, tight)));
   }

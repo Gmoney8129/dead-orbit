@@ -63,6 +63,7 @@ window.Search = (() => {
       const partNames = new Set([...(P ? P.parts.map((p) => norm(p[0])) : []), ...Object.values((window.SC_TRADE || {}).c || {}).map((c) => norm(c[0].replace(/\s*\((Ore|Raw)\)$/i, '')))]);
       I.i.forEach((r, i) => {
         if (partNames.has(norm(r[0]))) return;
+        if (/^@|_\w*_/.test(r[0]) && !r[5].length && !r[6].length) return; // game-file names, never sold
         // One-word props no shop sells (Cup, Book, Bottle) would answer everyday words.
         if (!r[5].length && !/[\s\d-]/.test(r[0])) return;
         const c = I.cats[r[1]] || ['', 0];
