@@ -257,6 +257,24 @@ window.Assistant = (() => {
     for (let len = Math.min(w.length, 12); len >= 2; len--) for (let i = 0; i + len <= w.length; i++) { const k = w.slice(i, i + len).join(' '); if (itemNames.has(k)) return { name: k, i: itemNames.get(k) }; }
     return null;
   }
+  // Words that name a kind of item, not one item ("gloves", "helmet", "rifle", "backpack"): the
+  // last word of at least five item names, or a Find It category.
+  let kinds = null;
+  const sing = (w) => w.replace(/(ies)$/, 'y').replace(/(?<=[^s])s$/, '');
+  function itemKind(topic) {
+    if (!window.SC_ITEMS) return false;
+    if (!kinds) {
+      const n = new Map();
+      for (const r of SC_ITEMS.i) { const w = plain(r[0].replace(/\s*\([^)]*\)\s*$/, '')).split(' ').pop(); if (w && !/\d/.test(w)) n.set(sing(w), (n.get(sing(w)) || 0) + 1); }
+      kinds = new Set([...n].filter(([, c]) => c >= 5).map(([w]) => w));
+      for (const [c] of SC_ITEMS.cats) for (const w of plain(c).split(' ')) if (w.length > 2) kinds.add(sing(w));
+      // words that name something else in the app: contractors, editions ("best faction for blueprints")
+      for (const w of ['faction', 'edition', 'special', 'collection', 'set', 'version', 'variant', 'contractor', 'mission', 'ship', 'vehicle', 'blueprint']) kinds.delete(w);
+      if (window.BP && BP.factions) for (const f of BP.factions()) for (const w of plain(f).split(' ')) kinds.delete(sing(w));
+    }
+    const w = plain(topic).split(' ').filter(Boolean);
+    return w.length >= 1 && w.length <= 3 && w.every((x) => kinds.has(sing(x)) || /^(personal|cheap|cheapest|good|best|new|any|some|ship)$/.test(x)) && w.some((x) => kinds.has(sing(x)));
+  }
   const itemShop = (id) => { const t = SC_ITEMS.t[id]; return t ? `${t[0]}, ${t[1]}${t[2] && !t[1].includes('(' + t[2] + ')') ? ' (' + t[2] + ')' : ''}` : 'a shop'; };
   A.Item = {
     buy(i) {
@@ -427,6 +445,7 @@ window.Assistant = (() => {
     const vehicles = /\b(vehicles?|rovers?|ground|tanks?|bikes?|buggy|buggies)\b/.test(t);
     if (!vehicles && !/\b(ships?|vessels?|fighters?|haulers?|freighters?|miners?|bombers?|gunships?|dropships?|starters?)\b/.test(t)) return null;
     { const c = commodityIn(q); if (c && /\bship/i.test(c.name) && (' ' + plain(q.replace(/\bs(\d+)\b/gi, 'size $1')) + ' ').includes(' ' + plain(c.name) + ' ')) return null; }
+    if (!/\b(which|list|show|all|compare|vs|versus|than)\b/.test(t)) { const pq = ' ' + plain(q) + ' '; if (shipRows().some((s) => s.name.includes(' ') && pq.includes(' ' + plain(s.name) + ' ')) || itemNamed(q)) return null; }
     const roles = ROLES.filter(([re]) => re.test(t));
     const lim = limits(t);
     const sort = SORTS.find(([re]) => re.test(t));
@@ -691,12 +710,18 @@ window.Assistant = (() => {
     if (!bpQ && !repQ && !whoQ) return null;
     // "where do i get a spyglass": a part, ship or commodity you can buy wins over its blueprint
     if (!bpQ && !repQ) {
+      // a part or item the shops sell, named whole ("where can i get the Hofstede-S2 Mining Laser")
+      const pq = ' ' + plain(q) + ' ', inm = itemNamed(q);
+      if ((window.SC_PARTS && SC_PARTS.parts.some((p) => p[0].includes(' ') && p[8] && p[8].length && pq.includes(' ' + plain(p[0]) + ' '))) || (inm && SC_ITEMS.i[inm.i][5].length)) return null;
       const topic = topicText(q, 'buy');
       const top = topic ? Search.query(topic, 6).filter((h) => h.s >= 150) : [];
       if (top.some((h) => h.s >= top[0].s && (['Component', 'Ship', 'Commodity'].includes(h.kind) || (h.kind === 'Item' && SC_ITEMS.i[h.go[2].item][5].length)))) return null;
     }
     const steps = [`Blueprint data: ${esc((BP.D.sources || []).join(' and '))}, cross-checked.`];
-    const fx = factionIn(t);
+    // a contractor's name inside a blueprint's own name ("G-2 Helmet Covalex Edition") isn't the contractor
+    const pt0 = ' ' + plain(t) + ' ';
+    const bpIn = window.SC_CRAFT ? SC_CRAFT.blueprints.map((b) => plain(b[0])).filter((n) => n.includes(' ') && pt0.includes(' ' + n + ' ')).sort((a, b) => b.length - a.length)[0] : null;
+    const fx = factionIn(bpIn ? pt0.replace(' ' + bpIn + ' ', ' ~ ') : t);
     const rank = rankIn(t, fx && fx.f);
     const repTxt = (rep) => (rep == null ? 'rep not known' : rep === 0 ? 'no rep needed' : `${n0(rep)} rep`);
 
@@ -1140,10 +1165,18 @@ window.Assistant = (() => {
   const HOW = /\b(how (do|can|would|should) (i|we|you)|how to|where (do|can) (i|we)|where('s| is| are)|can (i|we)|is there (a|an)? ?(way|option|setting)|is it possible|i want to|i'?d like to|let me|help me)\b/;
   // "medical supplies", "agricultural supplies": commodities, not a mission's supply list
   const comSupplies = (q) => { const p = ' ' + plain(q) + ' '; return Object.values(tradeData().c).some((c) => /suppl/i.test(c[0]) && p.includes(' ' + plain(c[0].replace(/\s*\([^)]*\)/g, '')) + ' ')); };
+  const RSVP = /\brsvp\w*\b|\b(say|mark|tell (them|the crew)|let (them|the crew) know)\b.{0,15}\b(i'?m|im|i am|i'?ll be|i will be|i can'?t|i cannot|i won'?t) (going|coming|there|make it|be there|go)\b|\bsign (up|in|myself up) (for|to) (a |the )?(mission|op|event)\b|\b(mark|set|put) (myself|me)( down)? (as )?(going|coming|maybe|not going|absent|attending)\b|\bsay (maybe|yes|no|i'?m in)\b.{0,20}\b(missions?|ops?|events?)\b|\bi can'?t (make it|come|go)\b.{0,20}\b(missions?|ops?|events?)\b/;
+  const RSVP_HOW = `Press <b>Going</b> ✓, <b>Maybe</b> ? or <b>Can’t go</b> ✕ on the mission’s card in Mission Control, or under “Are you coming?” on its Countdown. The counts show beside each button. It needs the RSVP permission.`;
   function appGuide(q) {
-    const t = ' ' + q.toLowerCase().replace(/[’]/g, "'").replace(/[?!.]/g, ' ').replace(/\s+/g, ' ') + ' ';
+    let t = ' ' + q.toLowerCase().replace(/[’]/g, "'").replace(/[?!.]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
     const page = (v) => ({ kind: 'Page', name: TABS[v][0], go: ['go', v, {}], alt: [] });
     const say = (v, html, steps = []) => done(html, [...steps, `From the app’s own ${TABS[v][0]} tab.`], page(v), 'about');
+    for (const e of (window.App && App.S && App.S.events) || []) { const n = e.name && e.name.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim(); if (n && n.length >= 3 && t.includes(' ' + n + ' ') && !/\bhow (do|can|would|should) i\b/.test(t)) t = t.replace(' ' + n + ' ', ' ~ '); }
+    // a blueprint or item named in full isn't a how-to about the app ("Artimex Core Red Alert", "Strata Helmet Shooting Star")
+    { const pt0 = ' ' + plain(t) + ' ', inm = itemNamed(t);
+      const bpn = window.SC_CRAFT ? SC_CRAFT.blueprints.map((b) => plain(b[0])).filter((n) => n.includes(' ') && pt0.includes(' ' + n + ' ')).sort((a, b) => b.length - a.length)[0] : null;
+      const nm = [bpn, inm && inm.name].filter(Boolean).sort((a, b) => b.length - a.length)[0];
+      if (nm && nm.split(' ').length >= 2) t = pt0.replace(' ' + nm + ' ', ' ~ '); }
     const how = HOW.test(t);
     const themes = (window.Themes && Themes.names && Themes.names().length) || 14;
     const set = (what) => `On the <b>Command Console</b> (Settings) tab, <b>${what}</b>`;
@@ -1156,7 +1189,7 @@ window.Assistant = (() => {
     if (/\b(voice|microphone|mic|out loud|outloud|speak|talk|say it|speech|ask (the ai|it)|ai chat|chat with the ai|open the ai|use the ai|shortcut for the ai|ai shortcut)\b/.test(t) && (aiWord || /\b(voice|microphone|mic|out loud|speech)\b/.test(t)) && !/\b(crew|message|dm|channel|in.?game|while (i'?m )?(playing|in game)|over (the|my) game|overlay|helper|hotkey)\b/.test(t))
       return say('dashboard', 'Open the AI chat with <b>Ctrl+J</b> (or the sparkle button on the left rail), or ask in the search box with <b>Ctrl+K</b>. To ask out loud, tap the <b>mic</b> (or <b>Ctrl+M</b>): it stops listening when you stop talking and reads the answer back. In game, the helper (<b>Ctrl+Shift+Space</b>) has the same AI.');
     // Game Log: Star Citizen's own log file
-    if (/\b(game ?logs?|game\.log|console logs?|star citizen (console|logs?)|sc (console|logs?)|in.?game console|old logs?|log ?backups?|earlier sessions?|last session'?s? log)\b/.test(t) || (/\blogs?\b/.test(t) && /\b(read|view|see|open|search)\b/.test(t) && /\b(star citizen|game|sc|my)\b/.test(t))) {
+    if (/\b(game ?logs?|game\.log|console logs?|game console|the console|sc console|star citizen (console|logs?)|sc (console|logs?)|in.?game console|old logs?|log ?backups?|earlier sessions?|last session'?s? log)\b/.test(t) || (/\blogs?\b/.test(t) && /\b(read|view|see|open|search)\b/.test(t) && /\b(star citizen|game|sc|my)\b/.test(t))) {
       if (/\b(search|find (a|in|lines?|text|something)|look (for|up)|filter|ctrl\+?f)\b/.test(t))
         return say('gamelog', 'On the <b>Game Log</b> tab open <b>Console</b> and type in the search box (<b>Ctrl+F</b>): it searches the whole Game.log, not just the newest lines, and shows every line with all your words. <b>Errors &amp; warnings</b> narrows it to problems.');
       if (/\b(old|older|earlier|previous|last|backups?|yesterday|before)\b/.test(t))
@@ -1189,7 +1222,7 @@ window.Assistant = (() => {
       return say('settings', `${set('Display &amp; Controls')}: <b>Reset display to defaults</b> puts the sizes, darkness, stars, sound and switches back. (Tab Bar has its own <b>Reset order and show all</b>.)`);
     if (/\b(alerts?|notif\w*|remind\w*|warn\w*)\b/.test(t) && /\b(exec(utive)?|hangar|pyam)\b/.test(t))
       return say('hangar', 'The <b>Executive Hangar</b> tab can alert you before it opens: turn its alert on there and pick how many minutes before. It runs on the same timer the tab shows.');
-    if ((how || /\bhow (does|do|is)\b/.test(t)) && /\bcraft\w*\b/.test(t) && /\b(work|works|do i craft\s*$|craft (something|things|an item|stuff|anything))\b/.test(t) || /\b(material )?quality\b/.test(t) && /\b(craft\w*|material|matter|change)\b/.test(t))
+    if ((how || /\bhow (does|do|is)\b/.test(t)) && (/\bcraft\w*\b/.test(t) && /\b(work|works|do i craft\s*$|craft (something|things|an item|items|stuff|anything|gear))\b/.test(t) || /\b(use|using|work|open) (the |a )?fabricators?\b/.test(t)) || /\b(material )?quality\b/.test(t) && /\b(craft\w*|material|matter|change)\b/.test(t))
       return say('crafting', 'On the <b>Crafting</b> tab pick a blueprint you know: it lists the materials (SCU of an ore or a count of items) and the fabricator time, and how <b>material quality</b> changes the result (better materials give better stats). New blueprints come from mission rewards (the Blueprints tab says which).');
     if (/\bblueprints?\b/.test(t) && /\b(mark (a|an|it|them|my|the|blueprints?|as|which|what)|owned|own|track|tick|have)\b/.test(t) && how)
       return say('blueprints', 'On the <b>Blueprints</b> tab, tick a blueprint as owned and it is kept on this PC, so you can see which ones you still need.');
@@ -1197,7 +1230,7 @@ window.Assistant = (() => {
       return say('settings', `Drag the tabs along the top bar to put them in any order. ${set('Tab Bar')}: untick a tab to hide it (it stays on the left rail), and <b>Open on start</b> picks the tab the app opens on. <b>Reset order and show all</b> undoes it.`);
     if (/\b(in.game helper|helper|overlay|over (the|my) game|while (i'?m )?(in game|in.game|playing)|in game)\b/.test(t) || (/\bhotkey\b/.test(t) && !/\bexec/.test(t)) || /\bcaps ?lock\b/.test(t))
       return say('settings', `The in-game helper is a small window with the AI and search that pops up over Star Citizen with a hotkey (<b>Ctrl+Shift+Space</b> unless you change it; Caps Lock and others are offered) and hides again. ${set('In-game Helper')}: turn the hotkey on or off, pick the key, set the window opacity and whether it hides when you click back into the game; <b>Show it now</b> opens it and <b>Reset position</b> brings it back if it is off screen. Set the game to <b>Borderless</b> or <b>Windowed</b>. It never reads or touches the game, so Easy Anti-Cheat has nothing to object to.`);
-    if (/\b(notifications?|alerts?|t.minus|reminders?|remind me)\b/.test(t) && !/\bexec|hangar|pyam\b/.test(t) && (how || /\b(turn|get|set|change|stop|test)\b/.test(t)))
+    if (/\b(notifications?|alerts?|t.minus|reminders?|remind me)\b/.test(t) && !/\bexec|hangar|pyam\b/.test(t) && !/\bblueprints?\b/.test(t) && (how || /\b(turn|get|set|change|stop|test)\b/.test(t)))
       return say('settings', `${set('Notifications')}: turn T-minus alerts on, add desktop notifications, and tick the default alerts for new missions (T-7 days down to T-15 minutes). <b>Send test alert</b> tries one. Each mission can have its own alerts in Mission Setup.`);
     if (/\b(appear|go|show( me)?( as)?|set( myself)?( as)?|be|look|stay) (offline|online|invisible|away)\b|\b(online|offline) (status|mode|button)\b|\bpresence\b|\b(hide|hiding) (that )?i'?m online\b|\b(people|anyone|the crew) (seeing|see|know|knowing) (that )?i'?m online\b/.test(t) && !/\bwho\b/.test(t))
       return say('comms', `Click the <b>Online / Offline</b> button in the top bar: Online lets your crew see you are on; Offline hides you (you keep using the app as normal). Hover it to see who else is online; the <b>Comms</b> tab lists everyone.`);
@@ -1210,19 +1243,18 @@ window.Assistant = (() => {
     if (/\b(update|refresh|reload|newest|latest|out of date|outdated|old|new patch)\b/.test(t) && /\b(data|prices|patch|info|numbers)\b/.test(t) && !/\b(ship|commodity|ore)\b.*\bprice\b/.test(t))
       return say('dps', 'The data tabs (DPS Calculator, Mining Survey, Ship Shops, Component Finder, Find It, Crafting, Wikelo Emporium and Blueprints) each have an <b>Update data</b> button that fetches the newest data in one click. Trade prices come from UEX live, with a built-in copy when offline.');
     // Missions, RSVP, countdown, supplies, requests, comms, crew, fleet, DPS fitting
+    if (RSVP.test(t) && !/\bwho\b/.test(t)) return say('dashboard', RSVP_HOW);
     if (/\b(make|create|add|plan|schedule|set up|setup|plot|new|start|post|launch|put)\b.{0,20}\b(missions?|events?|ops?|operations?)\b/.test(t) && how && !/\b(supplies|supply|manifest|requests?|items?|members?|people|crew)\b/.test(t))
       return say('setup', `Open <b>Mission Setup</b> (or <b>Create Event</b> / <b>Plot one</b> on a day in Mission Control). Fill in the mission name, date and time, location and briefing, pick the T-minus alerts, then <b>Launch Mission</b>. It needs the missions permission.`);
     if (/\b(edit|change|move|delete|cancel|scrub|remove|reschedule|rename)\b.{0,20}\b(missions?|events?|ops?)\b/.test(t))
       return say('setup', `Open the mission and edit it in <b>Mission Setup</b> (it becomes a Mission Revision): change anything and <b>Save Revision</b>, or <b>Scrub mission</b> to delete it. It needs the missions permission.`);
-    if (/\brsvp\b|\b(say|mark|tell (them|the crew)|let (them|the crew) know)\b.{0,15}\b(i'?m|i am|i'?ll be|i will be|i can'?t|i cannot) (going|coming|there|make it)\b|\bsign (up|in) (for|to) (a |the )?(mission|op|event)\b/.test(t) && !/\bwho\b/.test(t))
-      return say('dashboard', `Press <b>Going</b> ✓, <b>Maybe</b> ? or <b>Can’t go</b> ✕ on the mission’s card in Mission Control, or under “Are you coming?” on its Countdown. The counts show beside each button. It needs the RSVP permission.`);
     if (/\b(countdown|count down|navigation display)\b/.test(t) && how && !/\bexec|hangar|pyam\b/.test(t))
       return say('countdown', `Press <b>Countdown</b> on a mission’s card in Mission Control. It shows the time left, the briefing and who is coming; <b>Esc</b> leaves it.`);
     if ((/\b(supplies|supply|manifest)\b/.test(t) || /\bassign (an? |the )?(item|thing)\b|\b(i'?m|i am) bringing\b|\bbringing something\b/.test(t)) && !comSupplies(q) && (how || /\b(add|assign|commit|bring|track)\b/.test(t)))
       return say('supplies', `On the <b>Cargo Manifest</b> (Supplies) tab, pick the mission and press <b>Add to Manifest</b>: item name, quantity, type, who it’s assigned to and notes. The crew commit what they’re bringing with − / +, and items turn complete when covered.`);
-    if ((/\brequests?\b/.test(t) || /\bask (the |my )?(crew|team|org)\b|\bask (for|someone for) (an? |some )?(escort|help|hand|lift|ride|loan)\b/.test(t)) && (how || /\b(post|make|create|add|claim|cancel|deliver\w*|reopen)\b/.test(t)) && !/\bblueprint|rep\b/.test(t))
+    if ((/\brequests?\b/.test(t) || /\bi (have|got) what (someone|somebody|they|he|she|people|a crewmate|a member) (asked|wanted|needs?|requested)\b|\bask (the |my )?(crew|team|org)\b|\bask (for|someone for) (an? |some )?(escort|help|hand|lift|ride|loan)\b/.test(t)) && (how || /\b(post|make|create|add|claim|cancel|deliver\w*|reopen)\b/.test(t)) && !/\bblueprint|rep\b/.test(t))
       return say('requests', `On the <b>Crew Requests</b> tab press <b>Post request</b>, pick the type (Ore, Item, Ship, Service or Other), say what and how much, where to bring it, a note, and tick urgent or a mission if it’s for one. Anyone who has it presses <b>I have it</b> to claim it (or <b>I can cover it</b> for a ship), and it’s marked delivered when it arrives.`);
-    if (/\bsee who('s| is)? (is )?online\b/.test(t) && how)
+    if (/\b(see|check|view|find out|know|tell|show( me)?|look at) who('s| is| are)? (is |are )?(online|on|around|on right now)\b/.test(t) && how)
       return say('comms', 'The <b>Comms</b> tab lists everyone with who is online right now at the top; hover the <b>Online / Offline</b> button in the top bar to see the same list.');
     if (/\ball crew (chat|channel)\b/.test(t) && /\bwhat\b/.test(t))
       return say('comms', 'The <b>All crew</b> channel on the <b>Comms</b> tab is the chat everyone in the crew sees; each mission also has its own channel for the people on it.');
@@ -1230,7 +1262,7 @@ window.Assistant = (() => {
       return say('comms', `Open the <b>Comms</b> tab: the <b>All crew</b> channel goes to everyone and each mission has its own channel. Type and press send; the list on the side shows who is online.`);
     if (!/\bwho (is|are) (a|an|the|our)\b/.test(t) && /\b(invite|join|enlist|recruit|add (a )?(new )?(member|person|player|friend|crew\w*)|invite code|promote|demote|permissions?|kick)\b|\b(remove|delete)\b.{0,20}\b(member|person|player|someone|somebody|from (the|our|my) crew)\b/.test(t) || /\b(change|give|assign|set)\b.{0,20}\branks?\b(?!.{0,20}\b(with|for)\b)/.test(t))
       return say('crew', `On the <b>Crew Roster</b>, Generals and Administrators press <b>Generate invite code</b> and send the code (the new member uses <b>Join crew</b>), or <b>Enlist</b> someone directly. Open a card’s <b>Rank &amp; permissions</b> to change their rank and permissions, or <b>Remove</b> them.`);
-    if (how && /\b(save|store|keep|put)\b.{0,40}\b(to|on|onto|in) my (ship|fleet)\b|\bbuild to my\b/.test(t))
+    if (how && /\b(save|store|keep|put)\b.{0,40}\b(to|on|onto|in) my (ship|fleet)\b|\bbuild to my\b/.test(t) && !/\b(put|add|save|register) (a|my|the|another) ships? (in|into|to) my fleet\b/.test(t))
       return say('fleet', 'In the <b>DPS Calculator</b> fit the ship, then save it to your ship in <b>My Fleet</b>: from My Fleet, <b>Fit it in the DPS Calculator</b> opens it there and saves the parts back to that ship.');
     if (how && /\b(back to stock|to stock|stock loadout|undo .{0,20}(loadout|changes)|reset .{0,15}(ship|loadout))\b/.test(t))
       return say('fleet', 'On <b>My Fleet</b>, open the ship and press <b>Back to stock</b> to put its stock parts back.');
@@ -1238,7 +1270,7 @@ window.Assistant = (() => {
       return say('fleet', `On <b>My Fleet</b>, press <b>+ Add a ship</b>, pick it, and give it a name, how you got it, the insurance, where it is parked and notes. <b>Fit it in the DPS Calculator</b> to change its parts and save them back; <b>Back to stock</b> resets them, and <b>Remove from fleet</b> deletes the ship.`);
     if (how && /\b(change|swap|switch|fit|upgrade|replace|customi[sz]e|edit)\b.{0,25}\b(guns?|weapons?|parts?|components?|loadout|shields?|coolers?|power plant|quantum drive)\b/.test(t) && !/\b(buy|sell|price|cost|best|strongest)\b/.test(t))
       return say('dps', `Open the <b>DPS Calculator</b>, pick the ship and click any hardpoint to swap the part; the DPS, shields and the cost of the changes update as you go. From <b>My Fleet</b>, <b>Fit it in the DPS Calculator</b> saves the loadout back to your ship.`);
-    if (/\bwikelo\b/.test(t) && /\b(track\w*|star (a |the |my )?(wikelo )?trades?|starred|inventory|count what|mark|keep track|progress|working on)\b/.test(t) && !/\bwhat (does|do) (wikelo|he) (want|need)\b/.test(t))
+    if (/\bwikelo\b/.test(t) && /\b(track\w*|star (a |the |my )?(wikelo )?trades?|starred|inventory|count what|mark (it|them|as|a|the|my|what|which|trades?|items?)|keep track|progress|working on)\b/.test(t) && !/\bwhat (does|do) (wikelo|he) (want|need)\b/.test(t))
       return say('wikelo', 'On the <b>Wikelo Emporium</b> tab, star the trades you’re working on and count what you have in <b>My inventory</b>; it shows what is still left to collect across all of them. It is kept on this PC.');
     // What a tab is for, or which tab has something
     const named = t.match(TAB_NAME);
@@ -1246,7 +1278,7 @@ window.Assistant = (() => {
       const v = TAB_OF[named[1]];
       if (v) return say(v, `The <b>${TABS[v][0]}</b> tab: ${TABS[v][1]}.`);
     }
-    if (named && /^ (what is|what's|whats|explain) (the )?(find it|item finder|game log|challenges|mission control|navigation display|cargo manifest|component finder|dps calculator|wikelo emporium|command console|mission setup|crew roster|my fleet|comms|crew requests|mining survey|ship shops|trade routes) $/.test(t)) {
+    if (named && !/\bin my fleet\b/.test(t) && /^ (what is|what's|whats|explain|what is in|what's in|whats in|what can i do (in|on)) (the )?(settings|crafting|blueprints|find it|item finder|game log|challenges|mission control|navigation display|cargo manifest|component finder|dps calculator|wikelo emporium|command console|mission setup|crew roster|my fleet|comms|crew requests|mining survey|ship shops|trade routes) $/.test(t)) {
       const v = TAB_OF[named[1]];
       return say(v, `The <b>${TABS[v][0]}</b> tab: ${TABS[v][1]}.`);
     }
@@ -1261,11 +1293,14 @@ window.Assistant = (() => {
 
   // ---- Your crew: missions, supplies, requests, the roster (the app's live data) ----
   async function crewData(q) {
-    const t = ' ' + (ORIG || q).toLowerCase().replace(/[’]/g, "'").replace(/[?!.]/g, ' ').replace(/\s+/g, ' ') + ' ';
+    let t = ' ' + (ORIG || q).toLowerCase().replace(/[’]/g, "'").replace(/[?!.]/g, ' ').replace(/\s+/g, ' ') + ' ';
     if (!window.App || !App.S || !App.call) return null;
+    // "what materials does the Aves Talon helmet need" is crafting, not Talon from the crew
+    if (/\b(materials?|craft\w*|recipes?|blueprints?|fabricat\w*|ingredients?)\b/.test(t) && !/\b(missions?|ops?|supplies|supply|requests?|crew)\b/.test(t)) return null;
     const when = (ms) => new Date(ms).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     const dur = (ms) => { const m = Math.round(Math.abs(ms) / 60e3), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60); return d ? `${d} d ${h} h` : h ? `${h} h ${m % 60} min` : `${m} min`; };
-    if (!/\b(missions?|ops?|operations?|launch\w*|going|coming|flying|rsvp|signed up|supplies|supply|needed|need|needs|requests?|requested|asked for|urgent|claimed|crew|members?|roster|online|rank|role|next|when|where|how long|what time|bring\w*|who has|covered|done|generals?|admins?|administrators?|commanders?|captains?|lieutenants?|sergeants?|corporals?|recruits?|officers?)\b|\bwho (is|are) (a|an|the)\b/.test(t)) return null;
+    const evNamed = (App && App.S && App.S.events || []).some((e) => e.name && e.name.length >= 3 && t.includes(' ' + e.name.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim() + ' '));
+    if (!evNamed && !/\b(right now|on now|calendar|planned|fly next|people|everyone|anyone|asking|list|short|missing|own)\b/.test(t) && !/\b(missions?|ops?|operations?|launch\w*|going|coming|flying|rsvp|signed up|supplies|supply|needed|need|needs|requests?|requested|asked for|urgent|claimed|crew|members?|roster|online|rank|role|next|when|where|how long|what time|bring\w*|who has|covered|done|generals?|admins?|administrators?|commanders?|captains?|lieutenants?|sergeants?|corporals?|recruits?|officers?)\b|\bwho (is|are) (a|an|the)\b/.test(t)) return null;
     // the in-game helper starts with nothing loaded: fetch the missions and the roster
     let raw = App.S.events || [];
     if (!raw.length) { try { raw = (await App.call('events.list')) || []; } catch { raw = []; } }
@@ -1276,6 +1311,8 @@ window.Assistant = (() => {
     // a mission named in the question, else the next one
     const named = evs.find((e) => e.name && e.name.length >= 3 && t.includes(' ' + e.name.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim() + ' '));
     const ev = named || upcoming[0] || null;
+    // the question without the mission's own name ("supply drop" isn't asking about supplies)
+    const tq = named ? t.replace(' ' + named.name.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim() + ' ', ' ~ ') : t;
     const page = (view, params = {}) => ({ kind: 'Page', name: view, go: ['go', view, params], alt: [] });
     const pt = ' ' + plain(t) + ' ';
     const inQ = (name) => { const n = plain(name); return n.length >= 3 && pt.includes(' ' + n + ' '); };
@@ -1285,7 +1322,7 @@ window.Assistant = (() => {
     const howTo = /\bhow (do|can|to|would)\b/.test(t);
 
     // A mission by name: when, where, how long until it starts
-    if (named && !howTo && /\b(when|where|what time|how long|starts?|starting|location|meet\w*|date|day)\b/.test(t) && !/\bwho\b|\b(supplies|supply|need|needs|needed)\b/.test(t)) {
+    if (named && !howTo && /\b(when|where|what time|how long|starts?|starting|location|meet\w*|date|day|until|till|time left|time to)\b/.test(tq) && !/\bwho\b|\b(supplies|supply|need|needs|needed)\b/.test(tq)) {
       const e = named, ahead = e.starts_at > now;
       return done(`<b>${esc(e.name)}</b> is ${esc(when(e.starts_at))} (${ahead ? 'in ' + dur(e.starts_at - now) : 'started ' + dur(e.starts_at - now) + ' ago'})${e.location ? `, at <b>${esc(e.location)}</b>` : ', with no location set'}.`, [`Read the mission ${esc(e.name)}.`], missionHit(e), 'about');
     }
@@ -1298,7 +1335,9 @@ window.Assistant = (() => {
     if (ev && !howTo && /\b(need|needed|needs|bring\w*|who (has|got|is bringing)|covered|committed|assigned|how many|how much)\b/.test(t)) {
       let items = [];
       try { items = (await App.call('items.list', ev.id)) || []; } catch { items = []; }
-      const it = items.filter((i) => i.name && inQ(i.name)).sort((a, b) => b.name.length - a.name.length)[0];
+      // "i need a magnus iv water bottle" is the shop item, not the crew's "Water"
+      const shopItem = itemNamed(t);
+      const it = items.filter((i) => i.name && inQ(i.name) && !(shopItem && shopItem.name.length > plain(i.name).length && shopItem.name.includes(plain(i.name)))).sort((a, b) => b.name.length - a.name.length)[0];
       if (it) {
         const got = it.qty_committed || 0, left = Math.max(0, it.qty_needed - got);
         return done(`<b>${esc(it.name)}</b> for <b>${esc(ev.name)}</b>: ${got}/${it.qty_needed} committed${it.status === 'Complete' || !left ? ' (covered)' : `, ${left} still needed`}${it.assigned_to ? `; assigned to <b>${esc(it.assigned_to)}</b>` : '; not assigned to anyone'}.`, [`Read the supplies for ${esc(ev.name)}.`], page('supplies', { id: ev.id }), 'about');
@@ -1312,6 +1351,7 @@ window.Assistant = (() => {
       return done(`<b>${esc(ev.name)}</b>: ${ok.length} of ${items.length} supplies covered${ok.length ? ': ' + ok.map((i) => esc(i.name)).join(', ') : ''}.${items.length > ok.length ? ` Still needed: ${items.filter((i) => i.status !== 'Complete').map((i) => esc(i.name)).join(', ')}.` : ''}`, [], page('supplies', { id: ev.id }), 'about');
     }
     // Crew requests: urgent ones, claimed ones, who asked for something, what someone needs
+    if (!howTo && /\bwhat (are|is) (people|the crew|everyone|anyone|someone) (asking for|requesting|after|looking for)\b/.test(t)) t = t.replace(/ $/, ' requests ');
     if (!howTo && /\b(requests?|urgent|claimed|asked for|requested|needs?|wants?)\b/.test(t) && !/\b(blueprints?|rep|reputation|supplies|supply)\b/.test(t)) {
       let rs = [];
       try { rs = (await App.call('requests.list')) || []; } catch { rs = []; }
@@ -1352,7 +1392,7 @@ window.Assistant = (() => {
       return done(on.length ? `Online now: ${on.map((u) => `<b>${esc(u.name)}</b>`).join(', ')}.` : 'Nobody in the crew is online right now.', [], page('comms'), 'about');
     }
 
-    if (/\b(next|upcoming|coming up|scheduled)\b.*\b(missions?|ops?|operations?|events?|launch(es)?)\b|\bwhat'?s? (coming up|up next|next)\b|\bcoming up next\b|\bwhen is (the |our )?(next )?(mission|op|operation|launch)\b|\b(missions?|ops?) (today|tonight|this week|soon)\b|\bwhat missions?\b|\bhow long (until|till|to) (the )?(next )?(mission|launch|op)\b/.test(t)) {
+    if (/\b(next|upcoming|coming up|scheduled)\b.*\b(missions?|ops?|operations?|events?|launch(es)?)\b|\bwhat'?s? (coming up|up next|next)\b|\bcoming up next\b|\bwhen is (the |our )?(next )?(mission|op|operation|launch)\b|\b(missions?|ops?) (today|tonight|this week|soon)\b|\bwhat missions?\b|\bwhen do we (fly|play|go|launch|meet)( next| again)?\b|\bwhat('s| is|s) on the calendar\b|\bwhat do we have (planned|coming up)\b|\bhow long (until|till|to) (the )?(next )?(mission|launch|op)\b/.test(t)) {
       if (!upcoming.length) return done('No missions are coming up. Make one on the <b>Mission Setup</b> tab.', ['Read the crew’s missions: none ahead.'], page('setup'), 'about');
       const e = named || upcoming[0], r = e.rsvp || { list: [] };
       const going = (r.list || []).filter((x) => x.status === 'going').map((x) => x.name);
@@ -1361,7 +1401,7 @@ window.Assistant = (() => {
       return done(`Next mission: <b>${esc(e.name)}</b>, ${esc(when(e.starts_at))} (${e.starts_at > now ? 'in ' : 'started '}${dur(e.starts_at - now)}${e.starts_at > now ? '' : ' ago'})${e.location ? ` at ${esc(e.location)}` : ''}. ${going.length ? `${going.length} going: ${list(going.map(esc))}.` : 'Nobody has said they are going yet.'}${sup.total ? ` Supplies: ${sup.done} of ${sup.total} done.` : ''}${more.length ? ` After that: ${more.map((x) => `${esc(x.name)} (${esc(when(x.starts_at))})`).join(', ')}.` : ''}`,
         [`Read ${evs.length} missions from the crew.`], { kind: 'Mission', name: e.name, go: ['go', 'countdown', { id: e.id }], alt: [] }, 'about');
     }
-    if (/\bwho('s| is) (going|coming|flying)\b|\bwho (rsvp|signed up)\b|\bwhat ships? (is|are) (everyone|the crew|people) (bringing|flying)\b/.test(t)) {
+    if (/\bwho('s| is) (going|coming|flying)\b|\bwho (rsvp\w*|r s v p|signed up|is signed up|has signed up|said yes)\b|\bwhat ships? (is|are) (everyone|the crew|people) (bringing|flying)\b/.test(t)) {
       if (!ev) return done('No missions are coming up.', [], page('setup'), 'about');
       const l = (ev.rsvp && ev.rsvp.list) || [];
       const by = (st) => l.filter((x) => x.status === st).map((x) => `${esc(x.name)}${x.ship ? ` <small>(${esc(x.ship)})</small>` : ''}`);
@@ -1369,14 +1409,21 @@ window.Assistant = (() => {
       return done(`<b>${esc(ev.name)}</b>: ${g.length ? `going: ${g.join(', ')}` : 'nobody going yet'}${m.length ? `; maybe: ${m.join(', ')}` : ''}${n.length ? `; can’t go: ${n.join(', ')}` : ''}.`, [`RSVPs for ${ev.name}.`], { kind: 'Mission', name: ev.name, go: ['go', 'countdown', { id: ev.id }], alt: [] }, 'about');
     }
     if (comSupplies(q)) return null;
-    if ((named && /\bwhat (does|do) .{2,40} (still )?need\b/.test(t)) || /\bsupplies\b|\bwhat (do|does) (we|the crew|the mission) (still )?need\b|\bwhat('s| is) (still )?needed\b|\bsupply list\b/.test(t)) {
+    if ((named && /\bwhat (does|do) .{2,40} (still )?need\b/.test(t)) || /\bsupplies\b|\bwhat (do|does) (we|the crew|the mission) (still )?need\b|\bwhat('s| is) (still )?needed\b|\bsupply list\b|\bwhat (are|is) we (short|low|missing)( on| of)?\b|\bwhat are we missing\b/.test(t)) {
       if (!ev) return done('No missions are coming up, so there is no supply list.', [], page('supplies'), 'about');
       let items = [];
       try { items = (await App.call('items.list', ev.id)) || []; } catch { items = []; }
       if (!items.length) return done(`<b>${esc(ev.name)}</b> has no supplies listed yet. Add them on the <b>Supplies</b> tab.`, [], page('supplies', { id: ev.id }), 'about');
       const left = items.filter((i) => i.status !== 'Complete');
       const row = (i) => `${esc(i.name)} <small>(${i.qty_committed || 0}/${i.qty_needed}${i.assigned_to ? `, ${esc(i.assigned_to)}` : ''})</small>`;
-      return done(`<b>${esc(ev.name)}</b> supplies: ${items.length - left.length} of ${items.length} done. ${left.length ? `Still needed: ${left.slice(0, 12).map(row).join(', ')}${left.length > 12 ? ` and ${left.length - 12} more` : ''}.` : 'Everything is covered.'}`,
+      let asks = '';
+      if (/\bwhat (does|do) (the |our )?crew (still )?need\b/.test(t)) {
+        let rs = [];
+        try { rs = (await App.call('requests.list')) || []; } catch { rs = []; }
+        const live = rs.filter((r) => r.status === 'open' || r.status === 'claimed');
+        if (live.length) asks = ` Crew requests (${live.length}): ${live.slice(0, 10).map((r) => `${r.urgent ? '⚠ ' : ''}<b>${esc(r.title)}</b> for ${esc(r.from)}`).join('; ')}.`;
+      }
+      return done(`<b>${esc(ev.name)}</b> supplies: ${items.length - left.length} of ${items.length} done. ${left.length ? `Still needed: ${left.slice(0, 12).map(row).join(', ')}${left.length > 12 ? ` and ${left.length - 12} more` : ''}.` : 'Everything is covered.'}${asks}`,
         [`Read ${items.length} supply items for ${ev.name}.`], page('supplies', { id: ev.id }), 'about');
     }
     if (/\b(crew )?requests?\b/.test(t) && /\b(open|any|what|who|list|show|need|pending|unclaimed|my)\b/.test(t) && !/\bblueprint|rep\b/.test(t)) {
@@ -1388,7 +1435,7 @@ window.Assistant = (() => {
       const row = (r) => `${r.urgent ? '⚠ ' : ''}<b>${esc(r.title)}</b>${r.qty ? ` <small>${n0(r.qty)} ${esc(r.unit || '')}</small>` : ''} for ${esc(r.from)}${r.status === 'claimed' ? ` <small>(claimed by ${esc(r.claimer)})</small>` : ''}`;
       return done(`${mine.length} open request${mine.length === 1 ? '' : 's'}: ${mine.slice(0, 10).map(row).join('; ')}${mine.length > 10 ? `; and ${mine.length - 10} more` : ''}.`, [`Read ${rs.length} requests.`], page('requests'), 'about');
     }
-    if (!howTo && /\b(who('s| is) (in|on) (the|our) crew|crew (roster|members?|list)|how many (people|members|crew members)( are)?( in| on)? (the|our) crew|who are the (members|crew))\b/.test(t)) {
+    if (!howTo && /\b(who('s| is) (in|on) (the|our) crew|crew (roster|members?|list)|how many (people|members|crew members)( are)?( in| on)? (the|our) crew|who are the (members|crew)|list (the |all |our |all the )?(crew|members|crew members|people)|(show|list) (me )?(the |our )?(whole )?crew|all (the |our )?members)\b/.test(t)) {
       const us = (App.S.users || []).filter((u) => !u.deleted);
       return done(`Your crew has <b>${us.length}</b> member${us.length === 1 ? '' : 's'}: ${us.map((u) => `${esc(u.name)} <small>(${esc(u.role)})</small>`).join(', ')}.`, [], page('crew'), 'about');
     }
@@ -1493,7 +1540,7 @@ window.Assistant = (() => {
   // "what size 2 weapons are there", "best size 2 cooler". Ranked with the DPS Calculator's
   // part data (erkul.games), prices and shops from the same data.
   const GUN_CLASS = [['Laser', /\blasers?\b/], ['Ballistic', /\bballistics?\b/], ['Distortion', /\bdistortions?\b/], ['Neutron', /\bneutrons?\b/], ['Plasma', /\bplasmas?\b/], ['Tachyon', /\btachyons?\b/], ['Mass Driver', /\bmass ?drivers?\b/]];
-  const GUN_FAM = [['Cannon', /\bcannons?\b/], ['Repeater', /\brepeaters?\b/], ['Gatling', /\bgatlings?\b/], ['Scattergun', /\bscatter ?guns?\b|\bshotguns?\b/], ['Beam', /\bbeams?\b/]];
+  const GUN_FAM = [['Cannon', /\bcannons?\b/], ['Repeater', /\brepeaters?\b/], ['Gatling', /\bgatlings?\b/], ['Scattergun', /\bscatter ?guns?\b|\bship shotguns?\b|\bshotguns? (for|on) (a |an |my |the )?(ship|fighter)\b|\bs\d shotguns?\b|\bsize \d shotguns?\b/], ['Beam', /\bbeams?\b/]];
   const PART_CAT = [
     ['cooler', /\bcoolers?\b/, 'cool', 'cooling', 'cooler'],
     ['shield', /\bshields?( generators?)?\b/, 'hp', 'shield HP', 'shield generator'],
@@ -1734,6 +1781,7 @@ window.Assistant = (() => {
     const t = ' ' + q.toLowerCase().replace(/[’]/g, "'").replace(/[?!]/g, ' ') + ' ';
     const W = window.SC_WIKELO;
     if (!W || (!/\bwikelo\b/.test(t) && !/\b(trades?|contracts?) (need|needs|use|uses|ask for|asks for|require|requires|want|wants)\b/.test(t) && !/\bfavou?rs?\b/.test(t))) return null;
+    if (/\bfavou?rs?\b/.test(t) && !/\bwikelo\b/.test(t) && (commodityIn(q) || itemNamed(q))) return null; // "party favors", "Luck's Favor Tankard"
     if (/\bfavou?rs?\b/.test(t) && /\b(get|earn|come from|comes from|obtain|farm|where|how)\b/.test(t) && !/\b(cost|costs|how many|for the)\b/.test(t)) return favors();
     if (!/\bwikelo\b/.test(t) && !/\b(trades?|contracts?) (need|needs|use|uses|ask for|asks for|require|requires|want|wants)\b/.test(t)) return null;
     const cats = {};
@@ -1765,6 +1813,7 @@ window.Assistant = (() => {
     const t = ' ' + plain(q) + ' ';
     if (!/\b(where|how)\b.*\b(find|get|pick up|grab|do)\b.*\b(cargo|hauling|haul|freight|deliver(y|ies)?)\b|\b(hauling|cargo|delivery|freight) (missions?|contracts?|jobs?|work)\b|\bcargo to haul\b/.test(t)) return null;
     if (/\b(ship|ships|vehicle|hold|scu|how much|how many)\b/.test(t) && !/\b(missions?|contracts?|jobs?)\b/.test(t)) return null;
+    if (shipRows().some((s) => s.name.includes(' ') && t.includes(' ' + plain(s.name) + ' '))) return null; // "where do i buy the MPUV Cargo"
     if (!/\b(missions?|contracts?|jobs?)\b/.test(t) && commodityIn(q)) return null; // "money hauling borase" is a trade run
     const steps = [];
     const parts = [];
@@ -1977,7 +2026,7 @@ window.Assistant = (() => {
   }
 
   // My Fleet: "what ships do I have", "what's on my cutlass", "my fleet's cargo".
-  const FLEET_Q = /\bmy (fleet|ships|hangar|garage)\b|\b(ships?|vessels?) (do |that |did )?i (own|have|got|bought)\b|\bwhat(?:'?s| is| have i| did i put| do i have)(?: (?:the )?(?:loadout|fit|fitting|parts|setup|weapons|guns))? (on|fitted (on|to)|in) my\b|\bwhat (?:loadout|fit|fitting|parts|setup|weapons|guns|components) (?:is|are|do i have|have i got) (?:on|in|fitted (?:on|to)) my\b|\bmy .{2,40}?(?:'s)? (loadout|fit|fitting|parts|weapons|guns|components|setup)\b/;
+  const FLEET_Q = /\bmy (fleet|ships|hangar|garage)\b|\bwhat (do|did) i (own|have in my hangar)\b|\b(ships?|vessels?) (do |that |did )?i (own|have|got|bought)\b|\bwhat(?:'?s| is| have i| did i put| do i have)(?: (?:the )?(?:loadout|fit|fitting|parts|setup|weapons|guns))? (on|fitted (on|to)|in) my\b|\bwhat (?:loadout|fit|fitting|parts|setup|weapons|guns|components) (?:is|are|do i have|have i got) (?:on|in|fitted (?:on|to)) my\b|\bmy .{2,40}?(?:'s)? (loadout|fit|fitting|parts|weapons|guns|components|setup)\b/;
   async function myFleet(q) {
     const t = q.toLowerCase().replace(/[’]/g, "'");
     const loose = /\b(where (is|did i (leave|park))|parked|insurance|insured|lti)\b/.test(t);
@@ -2015,6 +2064,19 @@ window.Assistant = (() => {
     return t;
   }
   async function ask(q, ctx = {}) {
+    // How people type: "HEY WHERE DO I SELL GOLD PLS??" is "where do i sell gold".
+    q = String(q || '');
+    if (!/[a-z]/.test(q) && /[A-Z]/.test(q)) q = q.toLowerCase();
+    // Chat spellings: "whos" "wheres" "whens" "do u know"
+    q = q.replace(/\bwhats\b/gi, 'what is').replace(/\bwhos\b/gi, 'who is').replace(/\bwheres\b/gi, 'where is').replace(/\bwhens\b/gi, 'when is').replace(/\b(do|can|could|would|will|thank) u\b/gi, '$1 you');
+    for (let k = 0; k < 3; k++) {
+      for (let i = 0; i < 3; i++) q = ((s) => (/[a-z0-9]/i.test(s) && !/^(there|all|everyone|guys|y'?all|man|bro|dude|buddy|friend|mate|pal|you|again|ai|bot|team|crew)\W*$/i.test(s) ? s : q))(q.replace(/^\s*(hey dead orbit|hey there|hello there|hi there|hey ai|yo ai|hey bot|quick question|quick q|real quick|excuse me|sorry|hey|hi|hello|hiya|yo|sup|ok(ay)?( so)?|so|um+|uh+|question|dead orbit|ai|bot)\b\s*[,:!.-]*\s*/i, ''));
+      // "can you tell me / do you know / i wanna know …" wrap the real question
+      q = q.replace(/^\s*(?:(?:can|could|would|will) you (?:please )?(?:tell|show) me|(?:do|would|did) you (?:happen to )?know|(?:please )?tell me|i was wondering|i wonder|any idea|got any idea|i(?:'?d| would) (?:like|love) to know|i (?:wanna|want to|need to) know|i'?m curious|curious)\b\s*[,:-]*\s*(?=(?:how|what|whats|what's|where|when|who|which|why|is|are|any|do|does|can|if)\b)/i, '');
+    }
+    // "help me / what do i do to / is there a way to / how should i …" all ask how to do something.
+    q = q.replace(/^(can you |could you |would you |pls |please )?(help me( to)?|show me how to|tell me how to|teach me (how )?to|explain how to|what do i (do|need to do) to|what(?:'s|s| is) the (?:best |easiest |quickest |right |fastest )?way to|what are the steps to|(?:the )?steps to|how am i supposed to|how (?:do|can|could|would|should|does) (?:you|we|someone|somebody|one|a person|people)|what should i do to|where do i go to|where can i go to|is there (a|any) way (for me )?to|is there an option to|is it possible to|how (would|should|can|could|might) i|how to|i want to|i wanna|i need to|i'?d like to|i'?m trying to|im trying to)\s+(?=[a-z])/i, 'how do i ');
+    q = ((s) => (/[a-z0-9]/i.test(s) ? s : q))(q.replace(/[\s,]*\b(please|pls|plz|thanks|thank you|thx|ty)\b[\s!.?]*$/i, '').replace(/[\s?!.]+$/, '').trim());
     // "is the X size 1 or 2" asks X's size (not two questions)
     q = q.replace(/^\s*(?:is|are) (?:the |a |an )?(.+?)\s+(?:size|s) ?\d+ or (?:size |s)?\d+\s*\??\s*$/i, 'what size is the $1');
     q = q.replace(/\bwhat ship (should|do|can) i (mine|use for mining)( with)?\b/i, 'best mining ship')
@@ -2023,6 +2085,7 @@ window.Assistant = (() => {
       .replace(/\b(where (do|can) i get the most for|who pays (the )?most for|highest (sell(ing)? )?price for|where do i get the best price for)\b/i, 'where can i sell')
       .replace(/\b(what|which) (items|things|stuff|materials|parts) (does|do|will) (wikelo|he) (want|need|take|ask for)\b/i, 'what does wikelo want')
       .replace(/\bfabricator time\b/i, 'craft time')
+      .replace(/\bhow much (for|to buy|would it cost for|does it cost for) (a|an|the|one)\b/i, 'how much is $2')
       .replace(/\bhow hard (does|do) (the |a |an )?(.+?) hit\b/i, 'what is the alpha damage of the $3')
       .replace(/\bwhat('s| is) cheap (at|in)\b/i, 'what can i buy at');
     // Common slips in the question words ("wher can i buy", "whre to get").
@@ -2052,7 +2115,7 @@ window.Assistant = (() => {
     let { intent, by } = await intentOf(q);
     // "where do i sell inert materials": selling a named commodity is trade, not crafting
     // ("where can i sell party favors" isn't Wikelo; "buy jaclium (ore)" isn't mining)
-    if (['craft', 'wikelo', 'mine'].includes(intent) && /\b(sell|sells|selling|buy|buys|buying|price|prices|cheapest|lowest|highest|cost|costs)\b/i.test(q) && !/\b(craft\w*|blueprints?|recipe|wikelo|mine|mining)\b/i.test(q) && commodityIn(q)) intent = /\bsell|highest/i.test(q) ? 'sell' : 'buy';
+    if (['craft', 'wikelo', 'mine'].includes(intent) && /\b(sell|sells|selling|buy|buys|buying|price|prices|cheapest|lowest|highest|cost|costs)\b/i.test(q) && !/\b(craft\w*|blueprints?|recipe|wikelo|mine|mining)\b/i.test(q) && (commodityIn(q) || itemNamed(q))) intent = /\bsell|highest/i.test(q) ? 'sell' : 'buy';
     const topic = topicText(q, intent);
     if (!topic && intent === 'wikelo' && /favou?r/i.test(q)) return favors();
     if (!topic && ctx.last && PRONOUN.test(q)) return respond(ctx.last, [ctx.last], intent, by, q, ctx.last.name, true);
@@ -2061,8 +2124,12 @@ window.Assistant = (() => {
     // A thing the shops sell (Find It) wins over its crafting blueprint of the same name,
     // unless the question is about crafting: "fs-9 ammo", "i need a P8-AR magazine".
     if (hits.length && hits[0].kind === 'Blueprint' && !(by === 'words' && ['craft', 'wikelo', 'mine'].includes(intent)) && !/\b(craft\w*|blueprints?|recipes?|fabricat\w*|materials?|ingredients?|goes into|go into|made (of|from|with)|to make|make (a|an|the|it))\b/i.test(q)) {
-      const sold = hits.find((h) => h.kind === 'Item' && h.s >= hits[0].s && SC_ITEMS.i[h.go[2].item][5].length);
+      const sold = hits.find((h) => h.s >= hits[0].s && ((h.kind === 'Item' && SC_ITEMS.i[h.go[2].item][5].length) || (h.kind === 'Component' && window.SC_PARTS && SC_PARTS.parts[h.go[2].part] && (SC_PARTS.parts[h.go[2].part][8] || []).length)));
       if (sold) { hits = [sold, ...hits.filter((h) => h !== sold)]; if (!['buy', 'sell', 'about'].includes(intent)) { intent = 'buy'; by = 'words'; } }
+    }
+    if (hits.length && ['Item', 'Component'].includes(hits[0].kind) && /\b(craft\w*|blueprints?|recipes?|fabricat\w*|materials?|ingredients?|goes into|go into|made (of|from|with)|to make)\b/i.test(q)) {
+      const bp = hits.find((h) => h.kind === 'Blueprint' && plain(h.name) === plain(hits[0].name));
+      if (bp) { hits = [bp, ...hits.filter((h) => h !== bp)]; intent = 'craft'; by = 'words'; }
     }
     // Items (Find It) only answer questions about getting or knowing a thing: "who won the
     // world cup" is not about the Plastic Cup. A whole item name still counts.
@@ -2071,7 +2138,23 @@ window.Assistant = (() => {
     if (!/\b(buy|sell|sells|sold|selling|price|prices|cost|costs|cheap\w*|where|get|find|loot|drops?|shops?|stores?|how much|tell me|what is|whats|what's|about|need|ammo|ammunition|mags?|magazines?|batter(y|ies)|clips?|rounds)\b/i.test(q)) {
       const named = new Set(hits.filter((h) => h.kind !== 'Item').map((h) => plain(h.name) + '|' + Math.round(h.s)));
       const pq = ' ' + plain(q) + ' ';
-      hits = hits.filter((h) => h.kind !== 'Item' || h.s >= 1000 || named.has(plain(h.name) + '|' + Math.round(h.s)) || pq.includes(' ' + plain(h.name) + ' '));
+      hits = hits.filter((h) => h.kind !== 'Item' || h.s >= 1000 || named.has(plain(h.name) + '|' + Math.round(h.s)) || pq.includes(' ' + plain(h.name) + ' ') || (plain(h.name).startsWith(plain(topic) + ' ') && !(by === 'words' && ['craft', 'wikelo', 'mine'].includes(intent))) || (topic && itemKind(topic)));
+    }
+    // "gloves", "where can i buy a helmet": a kind of item, so the cheapest ones the shops sell
+    // (not one pair at random), and Find It opens on that search.
+    // (a hat is a hat, not the Hat and Monocle nobody sells, nor Hathor Caves)
+    const kw = topic && itemKind(topic) ? plain(topic).split(' ').filter((x) => kinds.has(sing(x))).map(sing) : null;
+    const PART_OF = /^(magazine|mag|battery|cartridge|canister|ammo|attachment|scope|sight|suppressor|compensator|flashlight|barrel|stock|grip|case|box|rack|poster|model|livery|paint|skin|holster|sling|strap|cap)$/;
+    const ofKind = (n) => { const w = plain(n.replace(/\s*\([^)]*\)\s*$/, '')).split(' ').map(sing); return kw.every((k) => w.includes(k)) && !(PART_OF.test(w[w.length - 1]) && !kw.includes(w[w.length - 1])); };
+    if (kw && hits.length && (hits[0].kind === 'Item' || !ofKind(hits[0].name)) && intent !== 'sell' && !hits.some((h) => h.s >= 1000)) {
+      const all = Search.query(topic, 4000);
+      const sold = all.filter((h) => h.kind === 'Item' && ofKind(h.name) && SC_ITEMS.i[h.go[2].item][5].length)
+        .map((h) => SC_ITEMS.i[h.go[2].item]).sort((a, b) => a[5][0][1] - b[5][0][1]);
+      if (sold.length >= 2) {
+        const top = sold.slice(0, 3);
+        return { html: `${n0(sold.length)} kinds of “${esc(topic)}” are sold in shops. Cheapest: ${list(top.map((r) => `<b>${esc(r[0])}</b> for <b>${n0(r[5][0][1])} aUEC</b> at ${esc(itemShop(r[5][0][0]))}`))}. Open Find It to see every one and where it’s sold.`,
+          hit: { kind: 'Page', name: 'Find It', go: ['go', 'finder', { q: topic }], alt: [] }, intent: 'buy', by, others: [], steps: [`Find It items matching “${esc(topic)}” that a shop sells: ${n0(sold.length)}, cheapest first.`] };
+      }
     }
     // "p8 ammo": the P8-SC and the P8-AR both take a magazine, so name each one sold.
     if (hits.length && hits[0].kind === 'Item' && intent !== 'sell' && /\b(ammo|ammunition|mags?|magazines?|batter(y|ies)|clips?|rounds)\b/i.test(q)) {
