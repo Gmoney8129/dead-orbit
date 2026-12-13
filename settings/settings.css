@@ -103,3 +103,10 @@
 .pf-fields .field { margin-bottom: 8px; }
 .pf-fields input:disabled { opacity: 0.55; cursor: not-allowed; }
 .pf-note { margin: 0; }
+
+/* Discord Bot panel */
+.dc-how { margin: 4px 0 12px; color: var(--muted); font-size: 13px; }
+.dc-how summary { cursor: pointer; color: var(--accent); }
+.dc-how ol { margin: 8px 0 0 18px; padding: 0; line-height: 1.6; }
+.dc-token-row { display: flex; gap: 8px; margin: 4px 0 12px; }
+.dc-token-row input { flex: 1; min-width: 0; }

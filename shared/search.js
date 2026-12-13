@@ -5,6 +5,7 @@
 // Search.query(text, limit) is the same lookup the local assistant will use.
 window.Search = (() => {
   const { esc } = UI;
+  let crewOff = 0; // > 0 while answering someone outside the crew (Discord): no missions
   let IX = null, box = null, results = [], cur = 0, ans = null, asking = 0, pending = false;
 
   const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[“”"'’]/g, '').replace(/[^a-z0-9.+]+/g, ' ').trim();
@@ -170,7 +171,7 @@ window.Search = (() => {
     const raw = q.replace(/\bgrade ([a-d])\b/g, 'grade_$1').replace(/\bsize (\d+)\b/g, 's$1').split(' ');
     const words = raw.map((w) => (w.startsWith('grade_') ? ['grade ' + w.slice(6)] : [w, ALIAS[w], singular(w)].filter(Boolean)));
     const qs = raw.map((w) => ALIAS[w] || singular(w) || w).join(' ');
-    const all = [...live(), ...IX];
+    const all = crewOff ? IX : [...live(), ...IX];
     const run = (fuzzy) => {
       const res = [];
       for (const it of all) {
@@ -313,5 +314,7 @@ window.Search = (() => {
 
   // Every name the app knows (ships, parts, ores, commodities, blueprints…), for voice to correct what it heard.
   const names = () => (IX || (IX = build())).map((x) => x.name);
-  return { open, close, query, names, rebuild: () => { IX = null; }, onPick: (fn) => { onPick = fn; }, isOpen: () => !!box };
+  // Run fn with the crew's own missions left out of results (answers for Discord).
+  const withoutCrew = async (fn) => { crewOff++; try { return await fn(); } finally { crewOff--; } };
+  return { open, close, query, names, withoutCrew, rebuild: () => { IX = null; }, onPick: (fn) => { onPick = fn; }, isOpen: () => !!box };
 })();

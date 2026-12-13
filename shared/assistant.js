@@ -1963,6 +1963,7 @@ window.Assistant = (() => {
     for (const [re, html] of SMALL) if (re.test(q.trim()) && q.trim().split(/\s+/).length <= 6) return { html, intent: 'chat', by: 'words' };
     // Questions that need working out come first; each returns null when it isn't one.
     for (const f of [arithmetic, aboutApp, appGuide, execHangar, crewData, craftQ, blueprintRep, myFleet, shipDps, partQuery, gearQuery, fuelQ, oreQ, shipsAt, placeTrade, wikeloTrade, wikeloAbout, wikeloShips, trips, cargoWhere, tradeRuns, tradeMath, shopMath, compare, shipFact, shipQuery]) {
+      if (ctx.public && (f === crewData || f === myFleet)) continue; // Discord: game data only, never the crew's own
       const r = await f(q, ctx);
       if (r) return r;
     }

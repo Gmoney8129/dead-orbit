@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.04.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.05.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a phone app on iPhone and Android. Each copy keeps its data encrypted on its own computer. Crews share data over the local network or over the internet with an invite code.
 
@@ -22,6 +22,11 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.05
+
+- **Dead Orbit AI in Discord.** Make a Discord bot, paste its token into **Settings → Discord Bot** and turn it on: people in your server can ask with **/ask**, by mentioning the bot, or in a DM, and get the same answers as the app. It runs inside Dead Orbit while it is open on your PC, with nothing else to install.
+- **Game questions only.** The bot answers about ships, trade, mining, crafting, parts and Wikelo. Your crew's missions, members, requests and fleets are never shared, even if someone asks.
 
 ## What's new in 1.04
 
@@ -149,6 +154,16 @@ Ctrl+Shift+Space, even while in a game, pops up a small always-on-top window wit
 - It shows over games in **Borderless** or **Windowed** mode. Nothing can show over exclusive full screen.
 - Star Citizen swallows normal hotkeys, so on Windows a tiny key watcher reads only the keyboard state to notice the key.
 
+### Discord bot
+
+Lets people in your Discord server ask the Dead Orbit AI. It answers while Dead Orbit is open on the PC where it is set up.
+
+1. Open **Settings → Discord Bot** and click **Open Developer Portal**. Sign in to Discord there, click **New Application** and give it a name (for example Dead Orbit).
+2. On the application's **Bot** page, click **Reset Token**, then **Copy**. Paste it into the token box in Dead Orbit and click **Save token**. Treat the token like a password: anyone who has it can run your bot. It is kept encrypted on your PC and is only ever sent to Discord.
+3. Turn on **Bot on**. When it says Online, click **Invite to a server**, pick your server and click Authorize.
+
+Then in Discord type **/ask** and your question, mention the bot (`@Dead Orbit where do I sell laranite?`), or send it a direct message. Follow-ups like "where can I buy it?" work for each person. It answers game questions only (ships, trade, mining, crafting, parts, Wikelo). Questions about your crew's missions, members, requests or fleets get "that stays inside the Dead Orbit app". One question every few seconds per person. No special intents need switching on in the Developer Portal. **Remove token** in Settings takes it offline and deletes the token from your PC.
+
 ---
 
 ## Crews, ranks and sync
@@ -240,6 +255,7 @@ Sources: UEX (uexcorp.space), erkul.games, scminer.rocks, sccrafter.com, starcit
 - Where it lives: `%APPDATA%\DeadOrbit` on Windows, `~/.config/DeadOrbit` on Linux. **Settings → Data Vault → Open data folder** opens it.
 - Private messages and request chats are hidden by the app from everyone but the people in them (and Generals and Administrators). They travel with the crew's synced data like everything else, so they are private in the app, not end-to-end encrypted.
 - The Game Log reads Star Citizen's log file on your computer and never sends it anywhere.
+- The Discord bot, when you turn it on, connects only to Discord. It shares nothing but its answers to game questions; the crew's own data never goes to Discord.
 - Voice questions are turned into text on your own computer or phone. The microphone is only on while the mic button is lit, and no audio is saved or sent.
 - Nothing leaves your computer unless you turn on LAN sync or the internet crew link. The AI works offline. The data tabs only download from the public sites above when you refresh them.
 
@@ -326,6 +342,13 @@ node scripts/make-schema-sql.js
 
 `tests/logic.test.js` fails if the two drift apart. The project URL and anon key are entered at runtime and kept in the encrypted database. Invite codes carry the URL, anon key, crew secret and crew name.
 
+### Discord bot
+
+- `src/logic/discord/bot.js`: Discord's gateway (v10, JSON) over Electron's built-in WebSocket plus REST via fetch: no package. Intents are guilds, guild messages and direct messages only (no privileged intents: messages that mention the bot and DMs carry their text anyway). It registers a global `/ask` command, answers interactions with a deferred reply then an edit, replies to mentions and DMs, resumes dropped sessions, backs off on reconnects, retries once on 429, and stops on fatal close codes (4004 = token refused). One question every 3 s per user.
+- The token is saved with `discord.setToken` into the local settings table (inside the encrypted database, not synced) and never returned to the window. Invite permissions: View Channel, Send Messages, Read Message History (68608).
+- Answers: main.js runs `window.DiscordAnswer` (src/ui/shared/discord-answer.js) in the main window: `Assistant.ask` with `{ public: true }` inside `Search.withoutCrew`, so crewData and myFleet are skipped and missions leave search results; the HTML answer becomes Discord markdown.
+- `DEADORBIT_DISCORD_API` points the bot at a fake server for tests (test runs never connect otherwise).
+
 ### The built-in AI
 
 - **Model:** SmolLM2-135M-Instruct, Q4_K_M GGUF (105 MB, Apache 2.0), from huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF, sha256 `2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d`. Kept in `models\` (git-ignored) and shipped as `resources\models` (extraResources).
@@ -388,6 +411,7 @@ node --test tests/
 - `tests/assistant.test.js`: search and the assistant on the real data, without the model, including the 150-question exam round.
 - `tests/server-ranks.test.js`: the crew server's rank checks on a real Postgres (PGlite) set up like Supabase. A modified app tries to promote itself, post announcements, write as someone else, read private chats and take over profiles.
 - `tests/server-crew.test.js`: the real app syncing a whole crew through that server: everything a rank allows still works, changes a modified app writes into its own database go nowhere, and the upgrade from a 1.02 crew.
+- `tests/discord.test.js`: the bot against a fake Discord (`tests/helpers/fake-discord.js`, REST plus a gateway on a tiny built-in WebSocket server): logging in, `/ask`, mentions and DMs, the per-person limit, a refused token, resuming after a dropped connection, stopping.
 - `tests/voice.test.js`: the sound-alike fixes for what the speech model hears ("Lara Knight" → Laranite) on the real data, and that ordinary questions are left alone.
 - `tests/gamelog-challenges.test.js`: reading a growing `Game.log` (new launches, earlier sessions, search) and challenges (who may accept, call off and record, the board, pings).
 - The rest cover the DPS power maths, fleet, hangar timing, trade, Wikelo, presence, the helper and data updates.

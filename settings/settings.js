@@ -85,6 +85,27 @@ Views.settings = (() => {
             </div>
           </section>`}
 
+          ${web ? '' : `<section class="panel" style="--i:1">
+            <div class="panel-title">Discord Bot<span class="grow"></span><span class="count" id="dc-state"></span></div>
+            <p class="hint">Let people in your Discord server ask the Dead Orbit AI with <b>/ask</b>, by mentioning the bot, or in a DM. It answers game questions only (ships, trade, mining, crafting, parts, Wikelo): your crew's missions, members, requests and fleet are never shared. It answers while Dead Orbit is open on this PC.</p>
+            <details class="dc-how"><summary>How to make the bot (about 3 minutes)</summary><ol>
+              <li>Open the <b>Discord Developer Portal</b> (button below), click <b>New Application</b> and name it, e.g. Dead Orbit.</li>
+              <li>On the <b>Bot</b> page click <b>Reset Token</b>, then <b>Copy</b>, and paste it below. Keep it secret: anyone with it can run your bot.</li>
+              <li>Turn <b>Bot on</b>, then click <b>Invite to a server</b> and pick your server. No special intents need switching on.</li>
+            </ol></details>
+            <div class="dc-token-row">
+              <input class="holo" id="dc-token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste the bot token">
+              <button class="btn-secondary" id="dc-save">Save token</button>
+            </div>
+            ${tog('dc-on', false, 'Bot on')}
+            <p class="hint" id="dc-info"></p>
+            <div class="console-actions">
+              <button class="btn-secondary" id="dc-invite" disabled>Invite to a server</button>
+              <button class="btn-ghost" id="dc-portal">Open Developer Portal</button>
+              <button class="btn-ghost" id="dc-clear" hidden>Remove token</button>
+            </div>
+          </section>`}
+
           <section class="panel" style="--i:1">
             <div class="panel-title">Notifications</div>
             <div class="tog-list">
@@ -207,7 +228,7 @@ Views.settings = (() => {
       await savePrefs({ clock24: e.target.checked });
       UI.toast('Clock set', e.target.checked ? '24-hour: 13:00' : '12-hour: 1:00 PM');
     });
-    if (!web) wireHelper(savePrefs);
+    if (!web) { wireHelper(savePrefs); wireDiscord(); }
     wireProfile();
     root.querySelector('#n-on').addEventListener('change', (e) => savePrefs({ notifications: { enabled: e.target.checked } }));
     root.querySelector('#n-desk').addEventListener('change', async (e) => {
@@ -338,6 +359,55 @@ Views.settings = (() => {
       UI.toast('Helper moved', 'It opens at the top right of your screen again.');
     });
     paintHelper();
+  }
+
+  // Discord Bot panel: the token goes to the main process and is never read back.
+  function paintDiscord(st) {
+    const el = root && root.querySelector('#dc-state');
+    if (!el || !el.isConnected || !st || !st.available) return;
+    const label = { off: 'Off', connecting: 'Connecting…', online: 'Online', error: 'Problem' }[st.state] || st.state;
+    el.textContent = label;
+    el.classList.toggle('bad', st.state === 'error');
+    const on = root.querySelector('#dc-on');
+    on.checked = !!st.on;
+    on.disabled = !st.hasToken;
+    const tok = root.querySelector('#dc-token');
+    tok.placeholder = st.hasToken ? 'Token saved (paste a new one to replace it)' : 'Paste the bot token';
+    root.querySelector('#dc-clear').hidden = !st.hasToken;
+    const inv = root.querySelector('#dc-invite');
+    inv.disabled = !st.invite;
+    inv.dataset.url = st.invite || '';
+    root.querySelector('#dc-info').textContent = st.state === 'error' ? st.error
+      : st.state === 'online' ? `Online as ${st.user} in ${st.servers} server${st.servers === 1 ? '' : 's'}${st.answered ? ` · ${st.answered} question${st.answered === 1 ? '' : 's'} answered` : ''}.${st.servers ? '' : ' Click Invite to a server to add it to one.'}`
+      : st.state === 'connecting' ? 'Connecting to Discord…'
+      : st.hasToken ? 'Token saved. Turn the bot on to start answering.' : 'Paste your bot token to start.';
+  }
+  async function refreshDiscord() { paintDiscord(await App.call('discord.status').catch(() => null)); }
+  let dcListening = false;
+  function wireDiscord() {
+    if (!dcListening && window.orbit && window.orbit.on) { dcListening = true; window.orbit.on('discord', () => refreshDiscord()); }
+    const tok = root.querySelector('#dc-token');
+    const saveTok = async () => {
+      const v = tok.value.trim();
+      if (!v) { UI.shake(tok); return; }
+      try {
+        paintDiscord(await App.call('discord.setToken', v));
+        tok.value = '';
+        UI.toast('Token saved', 'Kept encrypted on this PC. Turn the bot on to start.');
+      } catch (e) { UI.toast('Not saved', e.message, 'error'); }
+    };
+    root.querySelector('#dc-save').addEventListener('click', saveTok);
+    tok.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveTok(); });
+    root.querySelector('#dc-on').addEventListener('change', async (e) => {
+      try { paintDiscord(await App.call('discord.setOn', e.target.checked)); } catch (err) { UI.toast('Discord bot', err.message, 'error'); refreshDiscord(); }
+    });
+    root.querySelector('#dc-clear').addEventListener('click', async () => {
+      const ok = await UI.confirm({ title: 'Remove the bot token?', text: 'The bot goes offline and the token is deleted from this PC. You can paste it again later.', ok: 'Remove' }).catch(() => true);
+      if (ok) paintDiscord(await App.call('discord.clearToken').catch(() => null));
+    });
+    root.querySelector('#dc-invite').addEventListener('click', (e) => { const u = e.currentTarget.dataset.url; if (u) App.call('app.openUrl', u).catch(() => {}); });
+    root.querySelector('#dc-portal').addEventListener('click', () => App.call('app.openUrl', 'https://discord.com/developers/applications').catch(() => {}));
+    refreshDiscord();
   }
 
   // The Tab Bar panel: show/hide per tab and the start tab. The order comes from dragging in the top bar.
