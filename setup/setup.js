@@ -6,11 +6,11 @@ Views.setup = (() => {
   function render(root, params) {
     const editing = params.id ? App.S.events.find((e) => e.id === params.id) : null;
     if (!App.can('missions')) {
-      root.innerHTML = `<div class="cd-none panel" style="--i:0"><div class="empty"><span class="orb">Access restricted</span>Mission Setup needs the missions permission (Commander and up, or granted by a General or Administrator). Your rank is ${esc(App.S.me ? App.S.me.role : 'unknown')}.</div></div>`;
+      root.innerHTML = `<div class="cd-none panel" style="--i:0"><div class="empty"><span class="orb">Access restricted</span>Mission Setup needs the missions permission (Captain and up, or granted by a General or Administrator). Your rank is ${esc(App.S.me ? App.S.me.role : 'unknown')}.</div></div>`;
       return;
     }
     if (editing && editing.locked) {
-      root.innerHTML = `<div class="cd-none panel" style="--i:0"><div class="empty"><span class="orb">Rank protected</span>${esc(editing.name)} was added by ${esc(editing.locked.name)} (${esc(editing.locked.role)}). Only a ${esc(editing.locked.role)} or higher can change or scrub it. Your rank is ${esc(App.S.me ? App.S.me.role : 'unknown')}.</div></div>`;
+      root.innerHTML = `<div class="cd-none panel" style="--i:0"><div class="empty"><span class="orb">Not your mission</span>${esc(editing.name)} was made by ${esc(editing.locked.name)}${editing.locked.role ? ` (${esc(editing.locked.role)})` : ''}. Only the person who made a mission, a General or an Administrator can change or scrub it. Your rank is ${esc(App.S.me ? App.S.me.role : 'unknown')}.</div></div>`;
       return;
     }
     let when = editing ? editing.starts_at : params.at || defaultTime();

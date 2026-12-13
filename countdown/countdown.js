@@ -53,7 +53,7 @@ Views.countdown = (() => {
           <button class="switch" data-go="dashboard"><i></i>${icons.back}<span>Back</span></button>
           <button class="switch" data-go="supplies" data-id="${ev.id}"><i></i>${icons.supplies}<span>Supplies</span></button>
           <button class="switch" id="cd-chat"><i></i>${icons.comms}<span>Mission Chat</span></button>
-          <button class="switch" id="cd-edit" ${App.can('missions') && !ev.locked ? '' : 'disabled'} ${ev.locked ? `title="Added by ${esc(ev.locked.name)} (${esc(ev.locked.role)}). Only a ${esc(ev.locked.role)} or higher can change it."` : ''}><i></i>${icons.edit}<span>Edit Event</span></button>
+          <button class="switch" id="cd-edit" ${App.can('missions') && !ev.locked ? '' : 'disabled'} ${ev.locked ? `title="Made by ${esc(ev.locked.name)}. Only they, a General or an Administrator can change it."` : ''}><i></i>${icons.edit}<span>Edit Event</span></button>
           <button class="switch" data-go="launch"><i></i>${icons.launch}<span>Launch Mode</span></button>
         </div>
       </div>`;

@@ -1244,10 +1244,13 @@ window.Assistant = (() => {
       return say('dps', 'The data tabs (DPS Calculator, Mining Survey, Ship Shops, Component Finder, Find It, Crafting, Wikelo Emporium and Blueprints) each have an <b>Update data</b> button that fetches the newest data in one click. Trade prices come from UEX live, with a built-in copy when offline.');
     // Missions, RSVP, countdown, supplies, requests, comms, crew, fleet, DPS fitting
     if (RSVP.test(t) && !/\bwho\b/.test(t)) return say('dashboard', RSVP_HOW);
+    // who may make, edit or scrub missions
+    if (/\b(who|which ranks?|what ranks?|can (a|an|my)|is (a|an))\b.{0,30}\b(make|create|plan|schedule|add|post|launch|edit|change|scrub|delete|cancel|remove)\b.{0,25}\b(missions?|events?|ops?)\b|\b(missions?|events?) permissions?\b/.test(t) && !/\b(rsvp|supplies|supply|cargo)\b/.test(t))
+      return say('setup', `<b>Captains and up</b> can make missions (or anyone a General or Administrator gives the missions permission). Whoever makes a mission can edit or scrub it; other people’s missions only a <b>General</b> or <b>Administrator</b> can change.`);
     if (/\b(make|create|add|plan|schedule|set up|setup|plot|new|start|post|launch|put)\b.{0,20}\b(missions?|events?|ops?|operations?)\b/.test(t) && how && !/\b(supplies|supply|manifest|requests?|items?|members?|people|crew)\b/.test(t))
-      return say('setup', `Open <b>Mission Setup</b> (or <b>Create Event</b> / <b>Plot one</b> on a day in Mission Control). Fill in the mission name, date and time, location and briefing, pick the T-minus alerts, then <b>Launch Mission</b>. It needs the missions permission.`);
+      return say('setup', `Open <b>Mission Setup</b> (or <b>Create Event</b> / <b>Plot one</b> on a day in Mission Control). Fill in the mission name, date and time, location and briefing, pick the T-minus alerts, then <b>Launch Mission</b>. It needs the missions permission (Captain and up).`);
     if (/\b(edit|change|move|delete|cancel|scrub|remove|reschedule|rename)\b.{0,20}\b(missions?|events?|ops?)\b/.test(t))
-      return say('setup', `Open the mission and edit it in <b>Mission Setup</b> (it becomes a Mission Revision): change anything and <b>Save Revision</b>, or <b>Scrub mission</b> to delete it. It needs the missions permission.`);
+      return say('setup', `Open the mission and edit it in <b>Mission Setup</b> (it becomes a Mission Revision): change anything and <b>Save Revision</b>, or <b>Scrub mission</b> to delete it. You can edit or scrub missions you made; other people’s only a General or Administrator can.`);
     if (/\b(countdown|count down|navigation display)\b/.test(t) && how && !/\bexec|hangar|pyam\b/.test(t))
       return say('countdown', `Press <b>Countdown</b> on a mission’s card in Mission Control. It shows the time left, the briefing and who is coming; <b>Esc</b> leaves it.`);
     if ((/\b(supplies|supply|manifest)\b/.test(t) || /\bassign (an? |the )?(item|thing)\b|\b(i'?m|i am) bringing\b|\bbringing something\b/.test(t)) && !comSupplies(q) && (how || /\b(add|assign|commit|bring|track)\b/.test(t)))

@@ -2,12 +2,13 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.11.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.12.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a phone app on iPhone and Android. Each copy keeps its data encrypted on its own computer. Crews share data over the local network or over the internet with an invite code.
 
 **Contents**
 
+- [What's new in 1.12](#whats-new-in-112): Captains make missions, only the maker edits them
 - [What's new in 1.11](#whats-new-in-111): Executive Hangar ships with drop chances, how to get in
 - [What's new in 1.10](#whats-new-in-110): the AI understands many more ways of asking
 - [What's new in 1.09](#whats-new-in-109): the AI knows every tab
@@ -30,6 +31,13 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.12
+
+- **Captains and up can make missions.** The missions permission now comes with the Captain rank (a General or Administrator can still give it to anyone, or take it away).
+- **Only the person who made a mission edits or scrubs it.** Other people's missions can only be changed by a General or Administrator, whatever your rank. The Edit button and Mission Setup say whose mission it is.
+- **Crew server:** the internet crew link checks the same rules. After updating, a General or Administrator copies the setup SQL again (**Settings → Internet Crew Link → Copy setup SQL**) and runs it in the Supabase SQL Editor; running it again is safe.
+- The AI answers "who can make missions" and "what rank do I need to make a mission".
 
 ## What's new in 1.11
 
@@ -218,11 +226,11 @@ Then in Discord type **/ask** and your question, mention the bot (`@Dead Orbit w
 | --- | --- |
 | Recruit | RSVP, chat, post and claim crew requests |
 | Squad Leader | + commit supplies |
-| Captain | + add, edit and remove supplies |
-| Commander | + create, edit and scrub missions; invite crew; delete others' messages and requests |
+| Captain | + add, edit and remove supplies; create missions (and edit or scrub their own) |
+| Commander | + invite crew; delete others' messages and requests |
 | General / Administrator | everything, and they are the only ranks that assign ranks or grant and remove single permissions |
 
-A mission or supply item added by a higher rank can only be changed by that rank or higher. Anyone can still commit to supplies.
+A mission can only be edited or scrubbed by the person who made it, or by a General or Administrator. A supply item added by a higher rank can only be changed by that rank or higher. Anyone can still commit to supplies.
 
 ### Two ways to share data
 
