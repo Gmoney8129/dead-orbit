@@ -36,8 +36,9 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 
 - **Captains and up can make missions.** The missions permission now comes with the Captain rank (a General or Administrator can still give it to anyone, or take it away).
 - **Only the person who made a mission edits or scrubs it.** Other people's missions can only be changed by a General or Administrator, whatever your rank. The Edit button and Mission Setup say whose mission it is.
-- **Crew server:** the internet crew link checks the same rules. After updating, a General or Administrator copies the setup SQL again (**Settings → Internet Crew Link → Copy setup SQL**) and runs it in the Supabase SQL Editor; running it again is safe.
+- **Crew server:** the internet crew link checks the same rules. After updating, a General or Administrator copies the setup SQL again (**Settings → Internet Crew Link → Copy setup SQL**) and runs it in the Supabase SQL Editor; running it again is safe. Until then the server keeps the old rules (Captains can't save new missions). The result shows one row, **linked**: that means it worked.
 - The AI answers "who can make missions" and "what rank do I need to make a mission".
+- **Phone app:** if it opens blank or still acts like 1.11, close it fully and open it again to load 1.12.
 
 ## What's new in 1.11
 
@@ -252,7 +253,7 @@ Each crew runs its **own** free Supabase project. Nothing about any crew's proje
 ### The crew leader, once (about 10 minutes)
 
 1. Sign up at [supabase.com](https://supabase.com) and create a **New project**. The free plan is enough.
-2. In Dead Orbit, open **Settings → Internet Crew Link** and click **Copy setup SQL**. In Supabase, open **SQL Editor → New query**, paste it and click **Run**. It should say "Success".
+2. In Dead Orbit, open **Settings → Internet Crew Link** and click **Copy setup SQL**. In Supabase, open **SQL Editor → New query**, paste it and click **Run**. Leave the role next to Run on **postgres**. If Supabase asks, pick **Run with RLS** (the SQL turns Row Level Security on itself, so either works), and if it warns about a "destructive operation", click **Run this query**: it only replaces the rules, not your crew's data. It should say "Success", or show one row reading **linked** (the last line linking your login).
 3. In Supabase, open **Authentication → Sign In / Providers**. Turn **Allow anonymous sign-ins** on and **Confirm email** off. This lets members join with just an invite code.
 4. Open **Project Settings → API** and copy the **Project URL** and the **anon public** key. (Never use the `service_role` key.)
 5. Back in **Settings → Internet Crew Link**, paste the URL and key, type a crew name and a login email and password, and click **Create crew**. The status turns to "linked".
@@ -268,7 +269,7 @@ Each crew runs its **own** free Supabase project. Nothing about any crew's proje
 
 - **Keep invite codes private.** A code holds the project's details, and anyone with it can join.
 - **The free plan pauses** a project after about a week with no activity. Opening it in the Supabase dashboard wakes it up.
-- **After an update that adds crew features**, a General or Administrator copies the setup SQL again and runs it. It only adds what is missing. The app says when this is needed.
+- **After an update that adds crew features or changes rank rules** (like 1.12), a General or Administrator copies the setup SQL again and runs it the same way. It only adds what is missing and replaces the rules; crew data is kept. Until then the server keeps the old rules.
 - **Ranks are enforced by the crew server** (setup SQL from 1.03 on). Each login is linked to one crew profile, and every change is checked against that profile's rank. A modified app can't get around it. Settings → Internet Crew Link shows whether your server checks ranks.
 
 The full guide is in [docs/Internet_Setup.md](docs/Internet_Setup.md).
