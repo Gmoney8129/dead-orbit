@@ -83,6 +83,27 @@
 }
 .aic-send svg { width: 18px; height: 18px; }
 .aic-send:hover { filter: brightness(1.15); }
+/* Voice: the mic (glows with your voice while listening), the line above the box, read aloud. */
+.aic-mic {
+  --lvl: 0; position: relative; width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; cursor: pointer;
+  color: var(--accent); background: rgba(var(--accent-rgb), 0.08); border: 1px solid rgba(var(--accent-rgb), 0.35);
+}
+.aic-mic svg { width: 18px; height: 18px; }
+.aic-mic:hover { background: rgba(var(--accent-rgb), 0.16); }
+.aic-mic.on { color: #fff; background: #d23a4a; border-color: #ff6b78; box-shadow: 0 0 calc(6px + var(--lvl) * 26px) rgba(255, 90, 105, calc(0.35 + var(--lvl) * 0.6)); }
+.aic-mic.busy { opacity: 0.75; cursor: progress; }
+.aic-mic.busy svg { animation: aic-think 1s ease-in-out infinite; }
+@keyframes aic-think { 50% { opacity: 0.35; } }
+.aic-vnote { padding: 8px 14px 0; font-size: 12.5px; color: var(--accent); }
+.aic-spk.off { opacity: 0.55; }
+.aic-vhelp { font-size: 12.5px; }
+.aic-vhelp svg { width: 14px; height: 14px; vertical-align: -2px; color: var(--accent); }
+.aic-say {
+  vertical-align: middle; margin-left: 6px; width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: 8px; cursor: pointer;
+  color: var(--muted); background: transparent; border: 1px solid rgba(var(--accent-rgb), 0.2);
+}
+.aic-say svg { width: 14px; height: 14px; }
+.aic-say:hover { color: var(--accent); border-color: rgba(var(--accent-rgb), 0.5); }
 
 .rail-ai { color: var(--accent); }
 body.aic-open .rail-ai { background: rgba(var(--accent-rgb), 0.12); border-color: rgba(var(--accent-rgb), 0.4); }

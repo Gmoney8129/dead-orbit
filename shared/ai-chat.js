@@ -8,6 +8,14 @@ window.AIChat = (() => {
     'Cutlass Black vs Freelancer', 'Cheapest ship with at least 100 SCU', 'Profit on gold with a Cutlass Black', 'Where do I mine agricium?'];
   const msgs = []; // {who: 'me'|'ai', text|a}
   let panel = null, last = null, busy = false;
+  // Voice (voice/voice.js): the mic asks out loud; answers to spoken questions are read aloud
+  // unless the speaker in the header is off (remembered on this device).
+  const V = () => window.Voice;
+  const SVG = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const MIC = SVG('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>');
+  const SPK = SVG('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>');
+  const SPK_OFF = SVG('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/>');
+  const speakOn = () => localStorage.getItem('aic-speak') !== '0';
 
   function open(q) {
     if (!panel) build();
@@ -20,6 +28,7 @@ window.AIChat = (() => {
   }
   function close() {
     if (!panel) return;
+    if (V()) { V().stop(); V().hush(); }
     panel.classList.remove('in');
     document.body.classList.remove('aic-open');
   }
@@ -33,12 +42,15 @@ window.AIChat = (() => {
       <header class="aic-head">
         <span class="aic-orb">${UI.icons.ai || ''}</span>
         <div class="aic-title"><b>Dead Orbit AI</b><small class="aic-status">Built in · offline · answers from the app's data</small></div>
+        <button class="aic-btn aic-spk" data-act="speak"></button>
         <button class="aic-btn" data-act="clear" title="New conversation">${UI.icons.sync || '↺'}</button>
         <button class="aic-btn" data-act="close" title="Close (Esc)">✕</button>
       </header>
       <div class="aic-log" aria-live="polite"></div>
+      <div class="aic-vnote" aria-live="polite" hidden></div>
       <form class="aic-form">
-        <textarea rows="1" placeholder="Ask about a ship, part, ore, blueprint, commodity or Wikelo…" spellcheck="false"></textarea>
+        <textarea rows="1" placeholder="${V() && V().supported() ? 'Ask a question or tap the mic…' : 'Ask about a ship, part, ore, blueprint, commodity or Wikelo…'}" spellcheck="false"></textarea>
+        ${V() && V().supported() ? `<button type="button" class="aic-mic" data-act="mic" title="Ask with your voice (Ctrl+M)" aria-label="Ask with your voice">${MIC}</button>` : ''}
         <button type="submit" class="aic-send" title="Ask (Enter)">${UI.icons.send || '➤'}</button>
       </form>`;
     document.body.appendChild(panel);
@@ -46,15 +58,19 @@ window.AIChat = (() => {
     panel.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); send(input.value); });
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input.value); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'm') { e.preventDefault(); mic(); }
       else if (e.key === 'Escape') { e.preventDefault(); close(); }
       else if (e.key === 'ArrowUp' && !input.value) { const mine = msgs.filter((m) => m.who === 'me'); if (mine.length) { e.preventDefault(); input.value = mine[mine.length - 1].text; } }
     });
     input.addEventListener('input', grow);
     panel.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-act], [data-ask], [data-go-i], [data-other]');
+      const b = e.target.closest('[data-act], [data-ask], [data-go-i], [data-other], [data-say]');
       if (!b) return;
       if (b.dataset.act === 'close') close();
-      else if (b.dataset.act === 'clear') { msgs.length = 0; last = null; paint(); input.focus(); }
+      else if (b.dataset.act === 'mic') mic();
+      else if (b.dataset.act === 'speak') { localStorage.setItem('aic-speak', speakOn() ? '0' : '1'); if (!speakOn() && V()) V().hush(); paintSpeak(); }
+      else if (b.dataset.say != null) { const m = msgs[+b.dataset.say]; if (m && m.a && V()) V().say(m.a.html); }
+      else if (b.dataset.act === 'clear') { if (V()) V().hush(); msgs.length = 0; last = null; paint(); input.focus(); }
       else if (b.dataset.ask != null) send(b.dataset.ask);
       else if (b.dataset.goI != null) { const m = msgs[+b.dataset.goI]; if (m && m.a.hit) { close(); App.go(m.a.hit.go[1], m.a.hit.go[2]); } }
       else if (b.dataset.other != null) {
@@ -68,7 +84,61 @@ window.AIChat = (() => {
       if (s && s.ready) el.textContent = `${s.model} · built in · offline · answers from the app's data`;
       else if (s && s.error) el.textContent = 'Reading questions by their wording · answers from the app\'s data';
     });
+    paintSpeak();
     paint();
+  }
+
+  function paintSpeak() {
+    const b = panel.querySelector('.aic-spk');
+    if (!b) return;
+    b.hidden = !(V() && V().canSpeak());
+    b.innerHTML = speakOn() ? SPK : SPK_OFF;
+    b.title = speakOn() ? 'Answers to spoken questions are read aloud (click to turn off)' : 'Answers are not read aloud (click to turn on)';
+    b.classList.toggle('off', !speakOn());
+  }
+
+  // A short line above the box: listening, working it out, or what went wrong.
+  let noteTimer = 0;
+  function note(text, keep) {
+    const el = panel.querySelector('.aic-vnote');
+    clearTimeout(noteTimer);
+    el.textContent = text || '';
+    el.hidden = !text;
+    if (text && !keep) noteTimer = setTimeout(() => { el.hidden = true; }, 5000);
+  }
+
+  // Ask with the voice: record until a moment of quiet (or a second click), turn it into
+  // text on this device, then ask it like a typed question.
+  async function mic() {
+    const v = V(), btn = panel && panel.querySelector('.aic-mic');
+    if (!v || !btn) return;
+    if (v.listening()) { v.stop(); return; }
+    if (busy || btn.classList.contains('busy')) return;
+    v.hush();
+    v.load().catch(() => {}); // get the model ready while you talk
+    btn.classList.add('on');
+    note('Listening… ask your question (it stops when you stop talking).', true);
+    try {
+      const { samples, heard } = await v.listen({ onLevel: (l) => btn.style.setProperty('--lvl', l.toFixed(2)) });
+      btn.classList.remove('on');
+      btn.style.removeProperty('--lvl');
+      if (!heard) { note('I didn’t hear anything. Check your microphone and try again.'); return; }
+      btn.classList.add('busy');
+      note('Working out what you said…', true);
+      const heardText = await v.transcribe(samples, (s) => note(s, true));
+      const text = v.fix(heardText, window.Search && Search.names ? Search.names() : []);
+      if (!text) { note('I couldn’t make that out. Try again, a little closer to the mic.'); return; }
+      note('');
+      ask(text, null, null, true);
+    } catch (e) {
+      const blocked = e && /NotAllowed|Permission|denied/i.test(e.name + ' ' + e.message);
+      const none = e && /NotFound|DevicesNotFound/i.test(e.name);
+      note(blocked ? (document.body.classList.contains('web') ? 'The microphone is blocked. Allow it for this app in your browser or phone settings.' : 'The microphone is blocked. Allow desktop apps to use it in Windows Settings → Privacy & security → Microphone.')
+        : none ? 'No microphone found.' : 'Voice didn’t work: ' + ((e && e.message) || e));
+    } finally {
+      btn.classList.remove('on', 'busy');
+      btn.style.removeProperty('--lvl');
+    }
   }
 
   function grow() {
@@ -87,7 +157,7 @@ window.AIChat = (() => {
   }
 
   // forced: a result picked from "also matched", asked about with the last question's intent.
-  async function ask(q, forced, intent) {
+  async function ask(q, forced, intent, spoken) {
     busy = true;
     msgs.push({ who: 'me', text: q });
     msgs.push({ who: 'ai', wait: true });
@@ -102,6 +172,7 @@ window.AIChat = (() => {
     if (a.hit) last = a.base || a.hit;
     busy = false;
     paint();
+    if (spoken && speakOn() && V()) V().say(a.html);
   }
 
   const OPEN = { Ship: 'Open in Ships', Component: 'Open in Parts', Commodity: 'Open in Trade', Ore: 'Open in Mining', 'Mining spot': 'Open in Mining', Blueprint: 'Open in Crafting', 'Wikelo trade': 'Open in Wikelo', 'Wikelo item': 'Open in Wikelo', Page: 'Open', Mission: 'Open mission' };
@@ -113,6 +184,7 @@ window.AIChat = (() => {
       log.innerHTML = `<div class="aic-hello">
           <div class="aic-big">${UI.icons.ai || ''}</div>
           <p>${Assistant.HELP}</p>
+          ${panel.querySelector('.aic-mic') ? `<p class="aic-vhelp">${MIC} Tap the mic${document.body.classList.contains('web') ? '' : ' (or Ctrl+M)'} and ask out loud: it stops when you stop talking, and reads the answer back. Your voice is turned into text on this device and never sent anywhere.</p>` : ''}
           <div class="aic-sugs">${SUGGEST.map((s) => `<button class="aic-sug" data-ask="${esc(s)}">${esc(s)}</button>`).join('')}</div>
         </div>`;
       return;
@@ -127,8 +199,9 @@ window.AIChat = (() => {
       // How a worked-out answer got there (comparisons, filters, sums).
       const why = (a.steps || []).length ? `<details class="aic-why"><summary>How I worked it out</summary><ol>${a.steps.map((s) => `<li>${s}</li>`).join('')}</ol></details>` : '';
       const isLast = i === msgs.length - 1;
+      const say = V() && V().canSpeak() ? `<button class="aic-say" data-say="${i}" title="Read this answer aloud" aria-label="Read aloud">${SPK}</button>` : '';
       const next = isLast && hit ? followUps(hit).map((s) => `<button class="aic-chip ghost" data-ask="${esc(s)}">${esc(s)}</button>`).join('') : '';
-      return `<div class="aic-msg ai"><div class="aic-bub">${a.html}${why}${open || others ? `<div class="aic-acts">${open}</div>${others}` : ''}</div>${next ? `<div class="aic-next">${next}</div>` : ''}</div>`;
+      return `<div class="aic-msg ai"><div class="aic-bub">${a.html}${why}${open || others || say ? `<div class="aic-acts">${open}${say}</div>${others}` : ''}</div>${next ? `<div class="aic-next">${next}</div>` : ''}</div>`;
     }).join('');
     log.scrollTop = log.scrollHeight;
   }

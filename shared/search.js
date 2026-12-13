@@ -311,5 +311,7 @@ window.Search = (() => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); box ? close() : open(); }
   });
 
-  return { open, close, query, rebuild: () => { IX = null; }, onPick: (fn) => { onPick = fn; }, isOpen: () => !!box };
+  // Every name the app knows (ships, parts, ores, commodities, blueprints…), for voice to correct what it heard.
+  const names = () => (IX || (IX = build())).map((x) => x.name);
+  return { open, close, query, names, rebuild: () => { IX = null; }, onPick: (fn) => { onPick = fn; }, isOpen: () => !!box };
 })();

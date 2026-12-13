@@ -2,12 +2,13 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.02.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.04.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a phone app on iPhone and Android. Each copy keeps its data encrypted on its own computer. Crews share data over the local network or over the internet with an invite code.
 
 **Contents**
 
+- [What's new in 1.03](#whats-new-in-103)
 - [What's new in 1.02](#whats-new-in-102)
 - [Getting started](#getting-started)
 - [The screens](#the-screens)
@@ -21,6 +22,27 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.04
+
+- **Ask the AI out loud.** The Dead Orbit AI has a mic button (or Ctrl+M): ask your question, it stops listening when you stop talking, and the answer is read back to you. It works in the main window, the in-game helper and the phone app.
+- **Nothing you say leaves your device.** Speech is turned into text by a small speech model built into the app (Whisper tiny English), and answers are read with your computer's or phone's own voice. Star Citizen names it mishears, like "Lara Knight" for laranite, are matched to the app's own names by how they sound.
+- **Smaller download.** The Windows exe no longer carries the AI engine's unused graphics-card builds.
+
+## What's new in 1.03
+
+- **Ranks are enforced by the crew server.** On the internet crew link, Supabase now checks every change against the sender's rank, with the same rules the app shows. A modified copy of the app can only change what its own rank allows. Anything else is dropped, and private chats are only sent to the people in them (plus Generals and Administrators).
+- **Each login is one crew profile.** The server remembers which profile each login is, so nobody can act as someone else. New members join as Recruits whatever their app says. Generals and Administrators see **Login linked** on each card in the Crew Roster and can **Reset login** if someone's profile got taken.
+- **Bigger chat on phones.** On the phone app, Comms gives the messages most of the screen, with larger text.
+- **The taskbar says Dead Orbit.**
+
+**Turning it on for an existing crew** (one time):
+
+1. Everyone updates to 1.03 first. Once the server checks ranks, older versions can still read but their changes are dropped.
+2. A General or Administrator opens **Settings → Internet Crew Link**, clicks **Copy setup SQL**, and runs it in the Supabase **SQL Editor**. Its last line links your own login to your profile.
+3. For the next 14 days, each member's app links their login to the profile they already use the next time it syncs. After that, a new login joins as a new Recruit. If someone else took a profile, use **Reset login** on that person's card.
+
+While the server checks ranks, LAN sync pauses on that computer, because rows from the local network aren't checked. Everyone syncs through the crew server instead.
 
 ## What's new in 1.02
 
@@ -49,7 +71,7 @@ Unpack `DeadOrbit-linux-x64.tar.gz`, open a terminal in the `DeadOrbit` folder a
 
 ### iPhone and Android
 
-Open <https://gmoney8129.github.io/dead-orbit/> and add it to your home screen: on iPhone **Safari → Share → Add to Home Screen**, on Android **Chrome → Install app** (or ⋮ → Add to Home screen). It has every screen. Notifications on iPhone only work once it is on the Home Screen. The phone app has no LAN sync, in-game helper or AI model; it joins crews over the internet.
+Open <https://gmoney8129.github.io/dead-orbit/> and add it to your home screen: on iPhone **Safari → Share → Add to Home Screen**, on Android **Chrome → Install app** (or ⋮ → Add to Home screen). It has every screen. Notifications on iPhone only work once it is on the Home Screen. The phone app has no LAN sync, in-game helper or AI model; it joins crews over the internet. Voice questions work on the phone too: the first time you tap the mic it saves the speech model on the phone (about 57 MB, once, kept across updates), then it works offline.
 
 ### Joining someone else's crew
 
@@ -115,6 +137,8 @@ A chat panel that answers questions from the app's own data. Open it with Ctrl+J
 
 Follow-ups work ("where do I sell it?"). Each answer has an **Open in …** button, suggested next questions, and "How I worked it out" for answers that are worked out from the data.
 
+**Voice:** click the mic beside the box (or press Ctrl+M) and ask out loud. It stops listening a moment after you stop talking (or click the mic again), shows what it heard, and reads the answer aloud. The speaker button at the top turns reading aloud off; every answer also has a small speaker button to hear it. Your voice is turned into text on your own device by a speech model built into the app, and the answers are spoken by the voices built into Windows, Linux or your phone, so nothing you say is sent anywhere. The first time you use the mic Windows may ask to allow the microphone (**Settings → Privacy & security → Microphone → Let desktop apps access your microphone**).
+
 The AI runs entirely on your computer with no internet. A small built-in model (SmolLM2-135M) only works out what kind of question was asked. The answer itself always comes from the app's data, so it does not make things up. When the app doesn't know, it says so.
 
 ### In-game helper (Ctrl+Shift+Space)
@@ -178,7 +202,7 @@ Each crew runs its **own** free Supabase project. Nothing about any crew's proje
 - **Keep invite codes private.** A code holds the project's details, and anyone with it can join.
 - **The free plan pauses** a project after about a week with no activity. Opening it in the Supabase dashboard wakes it up.
 - **After an update that adds crew features**, a General or Administrator copies the setup SQL again and runs it. It only adds what is missing. The app says when this is needed.
-- **Ranks are enforced by each copy of the app.** The server only checks that someone joined with a valid code.
+- **Ranks are enforced by the crew server** (setup SQL from 1.03 on). Each login is linked to one crew profile, and every change is checked against that profile's rank. A modified app can't get around it. Settings → Internet Crew Link shows whether your server checks ranks.
 
 The full guide is in [docs/Internet_Setup.md](docs/Internet_Setup.md).
 
@@ -216,6 +240,7 @@ Sources: UEX (uexcorp.space), erkul.games, scminer.rocks, sccrafter.com, starcit
 - Where it lives: `%APPDATA%\DeadOrbit` on Windows, `~/.config/DeadOrbit` on Linux. **Settings → Data Vault → Open data folder** opens it.
 - Private messages and request chats are hidden by the app from everyone but the people in them (and Generals and Administrators). They travel with the crew's synced data like everything else, so they are private in the app, not end-to-end encrypted.
 - The Game Log reads Star Citizen's log file on your computer and never sends it anywhere.
+- Voice questions are turned into text on your own computer or phone. The microphone is only on while the mic button is lit, and no audio is saved or sent.
 - Nothing leaves your computer unless you turn on LAN sync or the internet crew link. The AI works offline. The data tabs only download from the public sites above when you refresh them.
 
 ---
@@ -226,6 +251,7 @@ Sources: UEX (uexcorp.space), erkul.games, scminer.rocks, sccrafter.com, starcit
 | --- | --- |
 | Ctrl+K | Search everything |
 | Ctrl+J | Open or close Dead Orbit AI |
+| Ctrl+M | Ask the AI out loud (in the AI panel) |
 | Ctrl+Shift+Space | Show or hide the in-game helper (changeable) |
 | Ctrl+N | New mission |
 | Ctrl+F | Search the Game Log |
@@ -244,8 +270,11 @@ Electron 41, plain JavaScript, no framework. The phone web app shares the same s
 
 ```powershell
 npm install
+node scripts/vendor-voice.js
 npm start
 ```
+
+`scripts/vendor-voice.js` copies the voice engine and model into `src/ui/voice` (git-ignored), so they ship inside the exe and the phone app. Run it before any build. It needs the model in `models\whisper-tiny.en` (see The built-in AI below).
 
 Windows portable exe (output `dist\DeadOrbit.exe`). Build the helper's key watcher first; it uses the C# compiler that ships with Windows:
 
@@ -301,6 +330,8 @@ node scripts/make-schema-sql.js
 
 - **Model:** SmolLM2-135M-Instruct, Q4_K_M GGUF (105 MB, Apache 2.0), from huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF, sha256 `2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d`. Kept in `models\` (git-ignored) and shipped as `resources\models` (extraResources).
 - **Engine:** node-llama-cpp (MIT), CPU only, in the main process (`src/logic/ai/brain.js`, IPC `ai`). Its binaries are unpacked from the asar (`asarUnpack`). Install with `npm install --omit=optional` plus `@node-llama-cpp/win-x64`, so the CUDA and Vulkan builds are not pulled in.
+- **Voice model:** Whisper tiny English (OpenAI, MIT), the 8-bit ONNX export from huggingface.co/Xenova/whisper-tiny.en (`onnx/encoder_model_quantized.onnx`, `onnx/decoder_model_merged_quantized.onnx` and the JSON/tokenizer files beside them, about 42 MB). Kept in `models\whisper-tiny.en` (git-ignored).
+- **Voice engine:** transformers.js (`@huggingface/transformers`, Apache 2.0) with ONNX Runtime Web (MIT), CPU WebAssembly build, single-threaded, in the page (`src/ui/voice/voice.js`). Recording stops on a moment of quiet; the transcript is matched by sound against `Search.names()` so Star Citizen names come out right. Answers are read with the browser's `speechSynthesis`. The phone app's service worker keeps the voice files in their own cache (`deadorbit-voice-…`), fetched on first use, so app updates don't download them again.
 - **How it's used:** a model this small invents facts when it writes freely, so it never writes the answer. It turns the question into a meaning vector to tell what is being asked when cue words don't settle it. Search finds the thing, and `src/ui/shared/assistant.js` writes the answer from the app's data.
 
 ### Windows icons and the taskbar
@@ -329,7 +360,7 @@ Fact-check (2026-12-06): crafting, commodities, components and ships were compar
 
 - SQLite through sql.js (WebAssembly), so no native module has to be rebuilt per platform. Tables: `events`, `items`, `users`, `countdown_meta`, `rsvps`, `messages`, `requests`, `settings`.
 - The file is AES-256-GCM encrypted. Its random key is protected by the OS keystore through Electron's `safeStorage`.
-- Permission checks run in the main process, not just the UI. They guard each copy of the app; they do not stop someone who controls the computer or modifies their copy.
+- Permission checks run in the main process, not just the UI. On the internet crew link the server checks them again (`dorb_guard` in `docs/supabase_schema.sql`), so a modified copy can't change anything its rank doesn't allow. LAN sync and a single offline copy rely on the app's own checks.
 
 ### Sync details
 
@@ -355,6 +386,9 @@ node --test tests/
 
 - `tests/logic.test.js`: crew requests, ranks and permissions, milestones, supplies, RSVPs, Comms, invite codes, internet sync against a mock Supabase server, the encrypted file, LAN sync between two databases, and the setup SQL copy.
 - `tests/assistant.test.js`: search and the assistant on the real data, without the model, including the 150-question exam round.
+- `tests/server-ranks.test.js`: the crew server's rank checks on a real Postgres (PGlite) set up like Supabase. A modified app tries to promote itself, post announcements, write as someone else, read private chats and take over profiles.
+- `tests/server-crew.test.js`: the real app syncing a whole crew through that server: everything a rank allows still works, changes a modified app writes into its own database go nowhere, and the upgrade from a 1.02 crew.
+- `tests/voice.test.js`: the sound-alike fixes for what the speech model hears ("Lara Knight" → Laranite) on the real data, and that ordinary questions are left alone.
 - `tests/gamelog-challenges.test.js`: reading a growing `Game.log` (new launches, earlier sessions, search) and challenges (who may accept, call off and record, the board, pings).
 - The rest cover the DPS power maths, fleet, hangar timing, trade, Wikelo, presence, the helper and data updates.
 
