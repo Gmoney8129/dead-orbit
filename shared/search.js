@@ -11,7 +11,7 @@ window.Search = (() => {
   const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[“”"'’]/g, '').replace(/[^a-z0-9.+]+/g, ' ').trim();
   // Words people type for things the data names differently.
   const ALIAS = {
-    qd: 'quantum drive', pp: 'power plant', powerplant: 'power plant', gun: 'weapon', guns: 'weapon', coolers: 'cooler', shields: 'shield',
+    qd: 'quantum drive', blk: 'black', pp: 'power plant', powerplant: 'power plant', gun: 'weapon', guns: 'weapon', coolers: 'cooler', shields: 'shield',
     bp: 'blueprint', blueprints: 'blueprint', armour: 'armor', ores: 'ore', mine: 'mining', exec: 'executive hangar', pyam: 'executive hangar', rmc: 'recycled material composite', quantanium: 'quantainium', quant: 'quantainium',
   };
   const fmt = (n) => Number(n || 0).toLocaleString('en-US');
