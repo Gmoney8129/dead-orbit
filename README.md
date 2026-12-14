@@ -2,12 +2,13 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.17.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.18.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a phone app on iPhone and Android. Each copy keeps its data encrypted on its own computer. Crews share data over the local network or over the internet with an invite code.
 
 **Contents**
 
+- [What's new in 1.18](#whats-new-in-118): the AI understands spelling mistakes and vague questions
 - [What's new in 1.17](#whats-new-in-117): AI price answers fixed ("in game", "blk")
 - [What's new in 1.16](#whats-new-in-116): sharper planets, starrise checked against VerseGuide, Bug Reports screen dropdown
 - [What's new in 1.15](#whats-new-in-115): Locations tab with a Map and Globe planet view, local time anywhere
@@ -36,6 +37,19 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.18
+
+- **The AI understands spelling mistakes.** "how much is a cutlas blak", "wher can i by a cutlas" and "waht missions are coming up" now get the right answer. It checks words it doesn't know against the app's own words, every ship, item and place name, 10,000 common English words and your crew's names. If its first guess finds nothing, it tries the next one.
+- **Shorter, vaguer questions work.** "settings", "any ops", "missions?", "cutlass price", "the pit?" and a place name on its own now get a full answer.
+- **Fixes found by a 1.2-million-question test** (50,000 different questions for each of the 24 tabs, none repeated; the AI now scores 99.54%):
+  - "where is Supply Gap" and "Rod's Fuel 'n Supplies" show the place instead of the Supplies help.
+  - "how far is Lost and Found from Lorville" works (the "and" in the name broke it).
+  - "890 jump how much" gives the ship's price, not 890 of something.
+  - "MPUV Cargo" gives its price; "f7c price" gives the version a shop sells.
+  - "unlock X" means the blueprint, "compboard value" gives the trade price, and part names with "mining" in them no longer open the Mining tab.
+- The Discord bot's `/ask` gets the same improvements.
+- Dead Orbit 1.13 and later on Windows update themselves to 1.18. No server change is needed (no SQL to rerun).
 
 ## What's new in 1.17
 
@@ -535,6 +549,7 @@ node --test tests/
 AI exams (not part of `npm test`; each prints a score per tab and the questions it missed):
 
 - `node scripts/exam-10000.js [Tab_Name ...] [--seed N] [-v]`: 10,000 different questions for every tab (every ship, part, item, ore, commodity, blueprint, Wikelo trade, the Executive Hangar, and a made-up crew), typed the ways people type. The data tabs are slow, so run them in a few processes at once.
+- `node scripts/exam-50000.js [Tab_Name ...] [--n 50000] [--jobs 6] [--fails file]`: 50,000 different questions for each of the 24 tabs (1.2 million in all, none asked twice anywhere in the exam), about a third with a slight spelling mistake and many less specific ones ("cutlass price", "missions?", "crew"). `--jobs` splits the tabs over that many low-priority processes (about 40 minutes for the whole exam with 6). Last full run: 99.54%.
 - `node scripts/exam-tabs.js <seed>` (100 how-to questions over every tab) and `node scripts/exam-items.js <seed>` (100 Find It item questions).
 
 `scripts/capture.js` seeds a throwaway profile, renders every screen off screen and saves screenshots:
