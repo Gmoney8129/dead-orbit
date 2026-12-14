@@ -2,12 +2,13 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.16.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.17.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a phone app on iPhone and Android. Each copy keeps its data encrypted on its own computer. Crews share data over the local network or over the internet with an invite code.
 
 **Contents**
 
+- [What's new in 1.17](#whats-new-in-117): AI price answers fixed ("in game", "blk")
 - [What's new in 1.16](#whats-new-in-116): sharper planets, starrise checked against VerseGuide, Bug Reports screen dropdown
 - [What's new in 1.15](#whats-new-in-115): Locations tab with a Map and Globe planet view, local time anywhere
 - [What's new in 1.14](#whats-new-in-114): Bug Reports tab
@@ -35,6 +36,13 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.17
+
+- **AI price answers fixed.** "How much does a Cutlass Black cost in game" now gives the price. Before, "in game" made the AI explain the in-game helper window instead. Prices asked "in Star Citizen" or "in the verse" work too.
+- **"blk" means Black.** "Cutlass blk" now finds the Cutlass Black (it found the Cutlass Red before).
+- The same fixes are live in the Discord bot's `/ask`.
+- Dead Orbit 1.13 and later on Windows update themselves to 1.17. No server change is needed (no SQL to rerun).
 
 ## What's new in 1.16
 
