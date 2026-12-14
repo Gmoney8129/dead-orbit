@@ -2,12 +2,13 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.12.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.13.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a phone app on iPhone and Android. Each copy keeps its data encrypted on its own computer. Crews share data over the local network or over the internet with an invite code.
 
 **Contents**
 
+- [What's new in 1.13](#whats-new-in-113): updates itself, save a login within 24 hours, Crew Roster Sync, DPS Ordnance and Modules checked against erkul
 - [What's new in 1.12](#whats-new-in-112): Captains make missions, only the maker edits them
 - [What's new in 1.11](#whats-new-in-111): Executive Hangar ships with drop chances, how to get in
 - [What's new in 1.10](#whats-new-in-110): the AI understands many more ways of asking
@@ -31,6 +32,16 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.13
+
+- **Dead Orbit updates itself** (Windows). A minute after it starts, then every 6 hours, it checks for a new version, downloads it in the background and offers **Restart now**; if you wait, it installs the next time you close Dead Orbit. **Settings → Data Vault** has **Check for updates** and an **Update automatically** switch. This is the last version you need to download by hand.
+- **Save a login within 24 hours.** On an internet crew, someone who joined with only an invite code is removed from the crew 24 hours after joining unless they save a login (**Settings → Internet Crew Link → Save your login**). The same goes for profiles that have no login linked, counted from when they were made. Dead Orbit reminds you after 5 minutes and Settings shows how long you have left. Email logins and **Reset login** profiles are kept. People already in your crew get a full 24 hours from the moment the new server rules go in.
+- **Crew server:** for the 24-hour rule, a General or Administrator copies the setup SQL again (**Settings → Internet Crew Link → Copy setup SQL**) and runs it in the Supabase SQL Editor. Running it again is safe; the result shows one row, **linked**.
+- **Sync button on the Crew Roster**: fetches everyone's latest names, ranks and profiles right away (Internet Crew Link and LAN Sync).
+- **DPS calculator checked against erkul on every ship.** New **Ordnance** section (missile, torpedo and bomb racks, including racks inside modules) and **Modules** section. The Retaliator's ordnance bays take the torpedo rack or the 64×S3, 48×S3 and 8×S5 bomb racks. Any gimbal can come off (erkul's **Fixed SN Mount**). Every ship's pickers (weapons, mounts, turrets, racks, missiles, bombs, modules, shields, power, coolers, radars, quantum drives, blades, paints, tools) were compared card by card with erkul.games 4.10.3-LIVE and fixed where they differed, for example the Idris-M front turret and Heartseeker Mk II ball turret can be swapped, rocket pod slots and ship-tagged racks are locked like erkul, and a turret holding a tractor beam lists tractor beams, not guns.
+- The Missiles card counts missiles, torpedoes and bombs separately.
+- The AI answers questions about the login rule, updating and roster sync.
 
 ## What's new in 1.12
 
@@ -119,6 +130,7 @@ While the server checks ranks, LAN sync pauses on that computer, because rows fr
 1. Download `DeadOrbit-Windows.exe` from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) and run it. It is a portable app, so there is nothing to install.
 2. Windows may show **"Windows protected your PC"**, because the app is not code-signed. Click **More info → Run anyway**.
 3. The first time, you are the **Administrator** of a new crew on this computer. Rename yourself in **Crew**.
+4. **It updates itself.** A minute after it starts (then every 6 hours) Dead Orbit checks for a new version, downloads it in the background and offers **Restart now**; if you wait, it installs the next time you close Dead Orbit. **Settings → Data Vault** has **Check for updates** and an **Update automatically** switch. (From 1.13 on; earlier versions need one manual download.)
 
 ### Linux (x64)
 
@@ -131,6 +143,8 @@ Open <https://gmoney8129.github.io/dead-orbit/> and add it to your home screen: 
 ### Joining someone else's crew
 
 Get an invite code (`DORB-…`) from your crew's leader, open **Crew → Join**, paste it, type your name and click **Join crew**. You start as a Recruit.
+
+**Save a login within 24 hours of joining**, or the crew server removes you from the crew automatically. After 5 minutes in the app, Dead Orbit reminds you, and Settings shows how long you have left.
 
 Your profile is kept on that device. To keep it on other devices too, save a login: **Settings → Internet Crew Link → Save your login** (an email and password). On another phone, browser or computer, or after the browser's data is cleared, open **Crew → Join**, paste an invite code, open **Joined before and saved a login?** and enter that login. You come back as the same person with the same rank instead of a new Recruit.
 
@@ -164,7 +178,7 @@ The tab bar along the top holds the screens. Drag tabs to reorder them, and use 
 | **Blueprints** | Which missions pay out each blueprint, who gives them, and the rank and reputation needed. A second view picks a contractor and lists what each rank opens up. |
 | **Parts** (Component Finder) | Every ship component (weapons, shields, coolers, power plants, quantum drives, missiles, paints…) with key stats and every shop that sells it, with prices. Filter by category, size, grade and system. |
 | **Find It** | Where to buy any item: armor, clothing, personal weapons and attachments, gadgets, medical, food, decorations and ship parts (7,600+ items from UEX). Every shop that sells or buys it with the price, nearest system first, **Sold here** for everything else a shop has, and a **Shopping list** that plans the fewest stops (or the cheapest buys) and copies as text. **Loot & drop spots** opens the Citizen Starter Guide item finder for that item. |
-| **DPS** (DPS Calculator) | Fit any ship or ground vehicle and see its damage, shields and power, using the same maths as erkul.games. Every part erkul lists for each ship: guns, missile, bomb and torpedo racks, point defence turrets, shields, power plants, coolers, quantum and jump drives, radars, EMPs, quantum dampeners, flight blades (which change the ship's speeds), paints, mining lasers and modules, salvage heads and modules, tractor beams, ore and fuel pods, and module bays such as the Retaliator's Ordnance torpedo bays; manage power pips; set crafted quality per part; compare fits; test against a target ship; a cart lists where to buy the parts you swapped in. Builds can be saved and shared with the crew. |
+| **DPS** (DPS Calculator) | Fit any ship or ground vehicle and see its damage, shields and power, using the same maths as erkul.games. Every part erkul lists for each ship: guns, missile, bomb and torpedo racks, point defence turrets, shields, power plants, coolers, quantum and jump drives, radars, EMPs, quantum dampeners, flight blades (which change the ship's speeds), paints, mining lasers and modules, salvage heads and modules, tractor beams, ore and fuel pods, and module bays such as the Retaliator's Ordnance bays (torpedo racks or its 64×S3, 48×S3 and 8×S5 bomb racks); any gimbal can come off (erkul's **Fixed SN Mount**) for a gun the hardpoint's full size; an **Ordnance** section lists every missile, torpedo and bomb rack (including racks inside modules) and a **Modules** section every module bay; manage power pips; set crafted quality per part; compare fits; test against a target ship; a cart lists where to buy the parts you swapped in. Builds can be saved and shared with the crew. |
 | **Ships** (Ship Shops) | Where to buy or rent every ship and ground vehicle, cheapest first. |
 | **My Fleet** | The ships you own, each with a name, insurance, where it is, notes and its loadout. "Fit it in the DPS Calculator" opens its parts there. Totals for hold, seats, DPS and value. |
 | **Exec Hangar** | The PYAM Executive Hangar timer: open, resetting or closed, the five lights, countdowns, every opening for the next two days in your local time and alerts before it opens. **Ships in the hangars**: all 8 reward ships with the terminal's 13 Military and Stealth builds and their drop chances. **How to get in**: the steps, the three contested zones, where each of the seven compboards is and which keycard it needs, where to print keycards, and tips. Timing comes from REDLINE; ships, chances and the guide from the Star Citizen Wiki, contestedzonetimers.com, the Citizen Starter Guide and The Orbital Ledger. |
@@ -270,6 +284,8 @@ Each crew runs its **own** free Supabase project. Nothing about any crew's proje
 - **Keep invite codes private.** A code holds the project's details, and anyone with it can join.
 - **The free plan pauses** a project after about a week with no activity. Opening it in the Supabase dashboard wakes it up.
 - **After an update that adds crew features or changes rank rules** (like 1.12), a General or Administrator copies the setup SQL again and runs it the same way. It only adds what is missing and replaces the rules; crew data is kept. Until then the server keeps the old rules.
+- **Everyone needs a login linked within 24 hours** (setup SQL from 1.13 on). Someone who joined with just an invite code and saved no email login is taken off the crew 24 hours after joining, and a profile no login is linked to (for example one added with **Enlist**) is removed 24 hours after it was made. Email logins are never removed, and a profile a General or Administrator pressed **Reset login** on waits for its relink. People already on the crew when the SQL is first run get 24 hours from then.
+- **Crew Roster → Sync** fetches the newest roster right away (it also syncs on its own every 15 seconds).
 - **Ranks are enforced by the crew server** (setup SQL from 1.03 on). Each login is linked to one crew profile, and every change is checked against that profile's rank. A modified app can't get around it. Settings → Internet Crew Link shows whether your server checks ranks.
 
 The full guide is in [docs/Internet_Setup.md](docs/Internet_Setup.md).

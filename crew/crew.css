@@ -87,3 +87,9 @@ textarea.invite-code { font-family: 'Consolas', monospace; font-size: 11.5px; wo
 .j-saved[open] summary { margin-bottom: 10px; }
 .cc-link { display: block; font-size: 10.5px; letter-spacing: .04em; color: var(--muted, #8a97b0); margin-top: 2px; }
 .cc-link.on { color: #5ef2b0; }
+
+/* Sync button in the header: the icon turns while it syncs */
+#cr-sync { display: inline-flex; align-items: center; gap: 8px; }
+#cr-sync svg { width: 16px; height: 16px; }
+#cr-sync.spinning svg { animation: cr-spin 0.9s linear infinite; }
+@keyframes cr-spin { to { transform: rotate(360deg); } }

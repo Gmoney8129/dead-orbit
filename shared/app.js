@@ -474,6 +474,20 @@ window.App = (() => {
       paintBadge();
       if (Views[S.view] && Views[S.view].onSync) Views[S.view].onSync();
     });
+    // Auto update: say when a new version is downloaded (once), or out but not installable.
+    let updSaid = '';
+    window.orbit.on('update', async (u) => {
+      if (Views.settings && Views.settings.paintUpdate && S.view === 'settings') Views.settings.paintUpdate(u);
+      if (!u || updSaid === u.state + u.latest) return;
+      if (u.state === 'ready') {
+        updSaid = u.state + u.latest;
+        const ok = await UI.confirm({ title: `Dead Orbit ${u.latest} is ready`, text: `The update is downloaded. Restart now to use it, or it installs the next time you close Dead Orbit.`, ok: 'Restart now' });
+        if (ok) call('update.restart').catch(() => {});
+      } else if (u.state === 'available') {
+        updSaid = u.state + u.latest;
+        toast(`Dead Orbit ${u.latest} is out`, u.canInstall ? 'Open Settings → Data Vault to download it.' : 'Click to open the download page.', 'info', () => (u.canInstall ? go('settings') : call('app.openUrl', u.page).catch(() => {})), 10000);
+      }
+    });
     window.orbit.on('fullscreen', (on) => { if (!on && Launch.isOpen()) Launch.close(true); });
 
     document.addEventListener('click', async (e) => {
@@ -520,10 +534,42 @@ window.App = (() => {
     await load();
     const start = S.prefs.startTab;
     await go(start && Views[start] ? start : 'dashboard');
+    setTimeout(linkReminder, LINK_REMIND_AFTER);
+  }
+
+  // Joined the crew with just the invite code: after 5 minutes in the app, remind them to
+  // save an email login (Settings → Internet Crew Link). The crew server removes a
+  // code-only login 24 hours after it joined.
+  const LINK_REMIND_AFTER = 5 * 60e3;
+  function linkLeft(c) {
+    const ms = (c && c.linkBy) - Date.now();
+    if (!(ms > 0)) return '';
+    const h = Math.floor(ms / 3600e3), m = Math.max(1, Math.ceil((ms % 3600e3) / 60e3));
+    return h ? `${h} h ${m} min` : `${m} min`;
+  }
+  async function linkReminder() {
+    const c = S.cloud || {};
+    if (c.removed) { toast('Removed from the crew', 'No email login was saved within 24 hours. Ask for an invite code and join again (Crew → Join).', 'error', () => go('settings'), 12000); return; }
+    if (!c.signedIn || !c.anonymous || !c.member) return;
+    const left = linkLeft(c);
+    const ok = await UI.confirm({
+      title: 'Save your login',
+      text: `You joined the crew with just an invite code, so you have no login saved. Save an email and password in Settings → Internet Crew Link, or you will be removed from the crew automatically ${left ? `in ${left}` : '24 hours after joining'}.`,
+      ok: 'Open Settings',
+    });
+    if (!ok) return;
+    await go('settings');
+    setTimeout(() => {
+      const box = document.querySelector('.cl-save');
+      if (!box) return;
+      box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const em = box.querySelector('#cl-email');
+      if (em) em.focus();
+    }, 300);
   }
 
   addEventListener('DOMContentLoaded', boot);
 
-  return { S, call, can, go, load, reload: scheduleReload, focusEvent, userName, applyPrefs, paintBadge, paintUnread, setRequestBadge,
+  return { S, call, can, go, load, reload: scheduleReload, focusEvent, linkLeft, linkReminder, userName, applyPrefs, paintBadge, paintUnread, setRequestBadge,
     TABS, tabOrder, paintTabs, isOnline, lastSeen, paintPresence };
 })();

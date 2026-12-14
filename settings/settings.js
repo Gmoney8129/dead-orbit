@@ -162,6 +162,12 @@ Views.settings = (() => {
               <div><span class="label">Version</span><div>Dead Orbit ${esc(App.S.boot.version)}</div></div>
             </div>
             ${web ? '' : '<button class="btn-secondary" id="open-data">Open data folder</button>'}
+            ${web ? '' : `<div class="upd-box">
+              <span class="label">Updates</span>
+              <div id="upd-status" class="hint">Checking…</div>
+              ${tog('upd-auto', true, 'Update automatically')}
+              <div class="console-actions"><button class="btn-secondary" id="upd-check">Check for updates</button><button class="btn-secondary" id="upd-restart" hidden>Restart now</button></div>
+            </div>`}
           </section>
         </div>
       </div>`;
@@ -249,6 +255,15 @@ Views.settings = (() => {
     }));
     root.querySelector('#n-test').addEventListener('click', () => App.call('app.testAlert').catch(() => {}));
     if (!web) root.querySelector('#open-data').addEventListener('click', () => App.call('app.openDataFolder').catch(() => {}));
+    if (!web) {
+      App.call('update.status').then(paintUpdate).catch(() => {});
+      root.querySelector('#upd-auto').addEventListener('change', (e) => App.call('update.setAuto', e.target.checked).catch(() => {}));
+      root.querySelector('#upd-check').addEventListener('click', async (e) => {
+        e.target.disabled = true;
+        try { paintUpdate(await App.call('update.check')); } catch {} finally { e.target.disabled = false; }
+      });
+      root.querySelector('#upd-restart').addEventListener('click', () => App.call('update.restart').catch(() => {}));
+    }
 
     // LAN (desktop only)
     if (lanOk) {
@@ -439,6 +454,25 @@ Views.settings = (() => {
   // A tab was dragged in the top bar while Settings is open.
   const onPrefs = () => paintTabList();
 
+  // Settings → Data Vault → Updates (desktop): what the auto updater is doing.
+  function paintUpdate(u) {
+    const el = root && root.querySelector('#upd-status');
+    if (!el || !u) return;
+    if (typeof u.auto === 'boolean') root.querySelector('#upd-auto').checked = u.auto;
+    const v = esc(u.latest || '');
+    el.innerHTML = {
+      idle: 'Checks for a new version a minute after Dead Orbit starts, then every 6 hours.',
+      checking: 'Checking GitHub for a new version…',
+      latest: `You have the newest version (${esc(u.current || '')}).`,
+      downloading: `Downloading Dead Orbit ${v}… ${u.progress || 0}%`,
+      ready: `Dead Orbit ${v} is downloaded. Restart now, or it updates the next time you close Dead Orbit.`,
+      available: `Dead Orbit ${v} is out. ${u.canInstall ? 'Press Check for updates to download it.' : 'Download it from the Releases page (this copy can’t update itself).'}`,
+      error: `Couldn’t check for updates: ${esc(u.error || 'unknown error')}`,
+      off: 'Updates are not available here.',
+    }[u.state] || '';
+    root.querySelector('#upd-restart').hidden = u.state !== 'ready';
+  }
+
   // Live sync status (peers, cloud sign-in).
   function onSync() {
     if (!root || !root.isConnected) return;
@@ -542,6 +576,7 @@ Views.settings = (() => {
       const box = document.createElement('div');
       box.className = 'cl-save';
       box.innerHTML = `<span class="label">Save your login</span>
+        <div class="cl-ranks warn">${App.linkLeft(c) ? `Save a login within <b>${App.linkLeft(c)}</b>` : 'Save a login within 24 hours of joining'}, or the crew server removes you from the crew automatically.</div>
         <p class="hint">You joined with just the code, so this profile is kept only on this device. Save an email and password to get the same profile and rank back on another phone, browser or computer, or if this one's data is cleared: use <b>Crew → Join</b> with an invite code and this login.</p>
         ${creds.replace('current-password', 'new-password')}
         <div class="console-actions"><button class="btn-secondary" id="cl-save">Save login</button></div>`;
@@ -591,5 +626,5 @@ Views.settings = (() => {
     el.innerHTML = `<span class="sync-dot on"></span>${c.anonymous ? `Linked as <b>${esc(App.S.me ? App.S.me.name : '')}</b> · login kept on this device` : `Signed in as <b>${esc(c.email || '')}</b>`}${c.lastSync ? ` · synced ${fmt.time(c.lastSync)}` : ''}${ranks}${c.linkProblem ? `<div class="err">${esc(c.linkProblem)}</div>` : ''}${c.error ? `<div class="err">${esc(c.error)}</div>` : ''}`;
   }
 
-  return { render, onSync, onPrefs };
+  return { render, onSync, onPrefs, paintUpdate };
 })();

@@ -18,7 +18,7 @@ window.Assistant = (() => {
 
   // ---- 1. What is being asked ----
   const CUES = [
-    ['wikelo', /\b(wikelo|favou?rs?)\b/],
+    ['wikelo', /\bwikelo\b|(?<!\bluck'?s )\bfavou?rs?\b/],
     ['craft', /\b(craft\w*|blueprints?|recipes?|materials?|ingredients?|fabricat\w*|make|made)\b/],
     ['sell', /\b(sell\w*|offload|unload)\b/],
     ['mine', /\b(mine|mining|mined|ore|rocks?|deposits?|moons?|planets?)\b/],
@@ -1234,6 +1234,14 @@ window.Assistant = (() => {
       return say('settings', `${set('Notifications')}: turn T-minus alerts on, add desktop notifications, and tick the default alerts for new missions (T-7 days down to T-15 minutes). <b>Send test alert</b> tries one. Each mission can have its own alerts in Mission Setup.`);
     if (/\b(appear|go|show( me)?( as)?|set( myself)?( as)?|be|look|stay) (offline|online|invisible|away)\b|\b(online|offline) (status|mode|button)\b|\bpresence\b|\b(hide|hiding) (that )?i'?m online\b|\b(people|anyone|the crew) (seeing|see|know|knowing) (that )?i'?m online\b/.test(t) && !/\bwho\b/.test(t))
       return say('comms', `Click the <b>Online / Offline</b> button in the top bar: Online lets your crew see you are on; Offline hides you (you keep using the app as normal). Hover it to see who else is online; the <b>Comms</b> tab lists everyone.`);
+    // Updating the app itself, and syncing the roster.
+    if (/\b(update|upgrade)\b.{0,20}\b(the )?(app|dead orbit|program|exe|desktop app)\b|\b(app|dead orbit)\b.{0,20}\b(update|upgrade)s?\b.{0,12}\b(itself|automatically|on its own)?|\bauto ?-?updat\w*\b|\b(new|newest|latest) version of (the app|dead orbit)\b|\b(get|download|install)\b.{0,15}\b(new|newest|latest) version\b/.test(t) && !/\b(data|prices|blueprints?|crafting|mining|ships? list)\b/.test(t))
+      return say('settings', `Dead Orbit updates itself: a minute after it starts (then every 6 hours) it checks for a new version, downloads it in the background and asks to <b>Restart now</b>; if you wait, it installs when you close Dead Orbit. ${set('Data Vault')} has <b>Check for updates</b> and an <b>Update automatically</b> switch. The phone app updates itself when you reopen it. (Data like prices updates separately with <b>Update data</b> on each data tab.)`);
+    if (/\bsync\w*\b.{0,20}\b(roster|crew roster|crew list|members)\b|\b(roster|crew roster)\b.{0,20}\bsync\w*\b/.test(t))
+      return say('crew', `Press <b>Sync</b> at the top right of the <b>Crew Roster</b>: it fetches the newest roster from your crew right away (over the Internet Crew Link and LAN Sync, whichever are on). It also syncs on its own every 15 seconds.`);
+    // Code-only logins: save an email login within 24 hours or the crew server removes you.
+    if (/\b(save|link|make|set up|add|keep)\b.{0,20}\b(a |my |an )?(email )?(login|log ?in|account)\b|\blogin link\w*\b|\b(removed|kicked|dropped|deleted|taken off) (from|off) (the )?crew\b|\bwhy (was|did|am|were) (i|we|they|people)\b.{0,20}\b(removed|kicked)\b|\b24 hours?\b.{0,30}\b(login|crew|removed)\b|\b(need|have) (to have |to save |to make )?(an? )?(email )?(login|account)\b|\bemail login\b/.test(t) && !/\b(ship|vehicle|rsvp|mission)\b/.test(t))
+      return say('settings', `If you joined the crew with just an invite code, go to the <b>Command Console</b> (Settings) tab, <b>Internet Crew Link</b>, and use <b>Save your login</b>: enter an email and password and press <b>Save login</b>. Do it within <b>24 hours of joining</b>, or the crew server removes you from the crew automatically (the app reminds you after 5 minutes). Removed? Ask for an invite code and join again with <b>Crew → Join</b>, then save a login straight away.`);
     if (/\b(lan|sync\w*|supabase|crew link|internet crew|same network|across (pcs|computers)|other pcs?|passcode)\b/.test(t) && (how || /\b(turn|set|use|share)\b/.test(t)))
       return say('settings', `${set('LAN Sync')} keeps copies of Dead Orbit on the same network in step when they share a crew passcode (traffic is encrypted with it). Over the internet, <b>Internet Crew Link</b> on the same tab signs in and syncs the crew; <b>Sync now</b> forces it.`);
     if (/\b(data folder|data vault|my data|backup|back up|encrypt\w*|where (is|are) (my|the) (data|saves?|files?)|version of (the app|dead orbit)|app version|what version|which version|version (is|of) (the|this) app)\b/.test(t))
@@ -1785,7 +1793,7 @@ window.Assistant = (() => {
     const W = window.SC_WIKELO;
     if (!W || (!/\bwikelo\b/.test(t) && !/\b(trades?|contracts?) (need|needs|use|uses|ask for|asks for|require|requires|want|wants)\b/.test(t) && !/\bfavou?rs?\b/.test(t))) return null;
     if (/\bfavou?rs?\b/.test(t) && !/\bwikelo\b/.test(t) && (commodityIn(q) || itemNamed(q))) return null; // "party favors", "Luck's Favor Tankard"
-    if (/\bfavou?rs?\b/.test(t) && /\b(get|earn|come from|comes from|obtain|farm|where|how)\b/.test(t) && !/\b(cost|costs|how many|for the)\b/.test(t)) return favors();
+    if (/\bfavou?rs?\b/.test(t) && !/\bluck'?s favou?r/.test(t) && /\b(get|earn|come from|comes from|obtain|farm|where|how)\b/.test(t) && !/\b(cost|costs|how many|for the)\b/.test(t)) return favors();
     if (!/\bwikelo\b/.test(t) && !/\b(trades?|contracts?) (need|needs|use|uses|ask for|asks for|require|requires|want|wants)\b/.test(t)) return null;
     const cats = {};
     for (const x of W.trades) cats[x.cat] = (cats[x.cat] || 0) + 1;
@@ -2146,7 +2154,7 @@ window.Assistant = (() => {
     // ("where can i sell party favors" isn't Wikelo; "buy jaclium (ore)" isn't mining)
     if (['craft', 'wikelo', 'mine'].includes(intent) && /\b(sell|sells|selling|buy|buys|buying|price|prices|cheapest|lowest|highest|cost|costs)\b/i.test(q) && !/\b(craft\w*|blueprints?|recipe|wikelo|mine|mining)\b/i.test(q) && (commodityIn(q) || itemNamed(q))) intent = /\bsell|highest/i.test(q) ? 'sell' : 'buy';
     const topic = topicText(q, intent);
-    if (!topic && intent === 'wikelo' && /favou?r/i.test(q)) return favors();
+    if (!topic && intent === 'wikelo' && /favou?r/i.test(q) && !/\bluck'?s favou?r/i.test(q)) return favors();
     if (!topic && ctx.last && PRONOUN.test(q)) return respond(ctx.last, [ctx.last], intent, by, q, ctx.last.name, true);
     if (!topic) return { html: 'I couldn’t find anything about that in the app’s data. Ask about a ship, part, blueprint, ore, commodity or Wikelo item.', intent, by };
     let hits = Search.query(topic, 60);

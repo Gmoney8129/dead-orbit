@@ -29,7 +29,7 @@ Views.crew = (() => {
     if (!tab) tab = App.can('ranks') ? 'enlist' : App.S.cloud && App.S.cloud.member ? 'ranks' : 'join';
     root.innerHTML = `
       <div class="crew">
-        <div class="view-head"><div><h1>Crew Roster</h1><div class="sub"><span id="cr-sub"></span><span id="cr-online"></span></div></div></div>
+        <div class="view-head"><div><h1>Crew Roster</h1><div class="sub"><span id="cr-sub"></span><span id="cr-online"></span></div></div><span class="grow"></span><button class="btn-secondary" id="cr-sync" title="Fetch the newest roster from your crew now (Internet Crew Link and LAN Sync)">${icons.sync}<span>Sync</span></button></div>
         <div class="crew-main">
           <div class="crew-grid scroll" id="cr-grid"></div>
           <aside class="panel crew-side" style="--i:1">
@@ -44,6 +44,7 @@ Views.crew = (() => {
       const b = e.target.closest('[data-tab]');
       if (b) { tab = b.dataset.tab; paintSide(); }
     });
+    root.querySelector('#cr-sync').addEventListener('click', syncNow);
     const grid = root.querySelector('#cr-grid');
     grid.addEventListener('click', onCard);
     grid.addEventListener('change', onPerm);
@@ -296,6 +297,33 @@ Views.crew = (() => {
       <div class="rk-row">${UI.rankBadge(r)}
         <small>${b.topRanks.includes(r) ? 'Every permission. Assigns ranks and grants or removes permissions.' : b.rankDefaults[r].map((p) => esc(b.permissions[p])).join(' · ')}</small></div>`).join('')}</div>
       <p class="side-note">A General or Administrator can grant or remove any single permission for one person on top of their rank.</p>`;
+  }
+
+  // Sync button: internet crew link and LAN sync, whichever are on, then repaint.
+  async function syncNow() {
+    const btn = root && root.querySelector('#cr-sync');
+    const c = App.S.cloud || {}, lan = App.S.lan || {};
+    const cloudOn = !!(c.member && c.signedIn), lanOn = !!lan.running;
+    if (!cloudOn && !lanOn) { UI.toast('Nothing to sync', 'Turn on the Internet Crew Link or LAN Sync in Settings to share the roster with your crew.', 'warn'); return; }
+    if (btn) { btn.disabled = true; btn.classList.add('spinning'); }
+    const errors = [];
+    try {
+      if (cloudOn) {
+        const s = await App.call('cloud.syncNow').catch((e) => ({ error: e.message }));
+        if (s && s.error) errors.push(s.error); else if (s) App.S.cloud = s;
+      }
+      if (lanOn) {
+        const r = await App.call('lan.syncNow').catch((e) => ({ errors: [e.message] }));
+        if (r && r.errors && r.errors.length) errors.push(r.errors[0]);
+      }
+      await App.load();
+      await loadLinked(true);
+      refresh();
+      App.paintBadge();
+      UI.toast(errors.length ? 'Sync problem' : 'Roster synced', errors[0] || 'Up to date with the crew', errors.length ? 'error' : 'info');
+    } finally {
+      if (btn && btn.isConnected) { btn.disabled = false; btn.classList.remove('spinning'); }
+    }
   }
 
   function refresh() {

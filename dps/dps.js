@@ -5,7 +5,11 @@
 Views.dps = (() => {
   const { esc } = UI;
   const D = window.SC_LOADOUT || { shops: [], items: [], ships: [] };
-  const I = D.items;
+  // the screen's own copy of the parts list, plus erkul's "Fixed SN Mount": the gimbal taken
+  // off so a gun of the hardpoint's own size sits on it (erkul adds these itself, sizes 1-12)
+  const I = D.items.slice();
+  const FIXED = new Map();
+  for (let z = 1; z <= 12; z++) { FIXED.set(I.length, z); I.push({ n: `Fixed S${z} Mount`, k: 'mount', t: 'Turret:FixedMount', s: z, c: 'Fixed', m: '', x: {}, p: [[`hardpoint_fixed_s${z}`, z, z, ['WeaponGun:Gun'], 1]], fx: 1 }); }
   const n0 = (v) => Math.round(Number(v) || 0).toLocaleString();
   const n1 = (v) => (Math.round((Number(v) || 0) * 10) / 10).toLocaleString();
   const SHIPS = D.ships.map((s, id) => ({ ...s, id, text: `${s.n} ${s.m} ${s.r} ${s.c}`.toLowerCase() }));
@@ -158,6 +162,9 @@ Views.dps = (() => {
     const avail = [...(hp.pt && hp.pt.length ? hp.pt : hp.rt || []), ...host];
     return allIn(it.rq || [], avail) && allIn(hp.rt || [], it.tg || []);
   }
+  // what a rack's tubes take: its missile sub-type, and whether it holds bombs
+  const rackSub = (it) => { for (const p of (it && it.p) || []) for (const a of p[3] || []) if (a.startsWith('Missile:')) return a.split(':')[1].split(',')[0] || undefined; return undefined; };
+  const rackBombs = (it) => ((it && it.p) || []).some((p) => (p[3] || []).some((a) => a.split(':')[0] === 'Bomb'));
   // the stock part's size, or within min..max when the port spans two sizes
   const sameSize = (size, hp, want) => want == null || size === want || (hp.lo >= 1 && hp.hi === hp.lo + 1 && size >= hp.lo && size <= hp.hi);
   const COMP_FAM = { shield: 'shields', power: 'powerplants', cooler: 'coolers', radar: 'radars', qd: 'quantumdrives', jd: 'jumpdrives' };
@@ -182,7 +189,16 @@ Views.dps = (() => {
         if (base && ['mount', 'turret'].includes(base.k)) ok = ctFit(it, hp, [...host, ...(pdc ? ['PDC'] : [])]) && (pdc ? it.t === 'Turret:PDCTurret' : !!it.hu && !it.at);
         else if (!base && types.includes('WeaponGun')) ok = ctFit(it, G, host) && !!it.hu && !it.at;
       }
-      else if (types.some((t) => /MissileLauncher|BombLauncher/.test(t)) && inFam(it, 'missileracks') && ctFit(it, hp, veh)) ok = sameSize(it.s, hp, node.hi > 0 ? node.hi : undefined);
+      else if (types.some((t) => /MissileLauncher|BombLauncher/.test(t)) && inFam(it, 'missileracks') && ctFit(it, hp, veh)) {
+        // erkul's rack picker: a port locked by tags (only racks made for it fit) or a bomb rack
+        // skips the size test, so a Retaliator torpedo bay also takes its bomb racks
+        const def = stockIt || cur;
+        const want = (def && def.s) ?? (node.hi > 0 ? node.hi : undefined);
+        const sub = rackSub(def), s = rackSub(it);
+        const gv = (x) => x === 'GroundVehicleMissile';
+        ok = !(sub && s && s !== sub && (gv(s) !== gv(sub) || it.m !== 'Behring'))
+          && ((node.rt || []).length > 0 || rackBombs(it) || sameSize(it.s, hp, want > 0 ? want : undefined));
+      }
       else if (types.includes('Missile') && inFam(it, 'missiles') && ctFit(it, hp, veh)) ok = true;
       else if (types.includes('Bomb') && inFam(it, 'bombs') && ctFit(it, hp, veh)) ok = true;
       else if (node.slotless) ok = false;
@@ -206,6 +222,16 @@ Views.dps = (() => {
   }
   // Everything that can go in a slot (the fitted and stock parts always show). The game data
   // lists some parts several times (same name and numbers): show each once.
+  // erkul's mount picker on a ship's own gun hardpoint (never one inside another part) also
+  // lists "Fixed SN Mount" for every size the port takes, largest first
+  function fixedFor(node) {
+    if (!node.ed || !node.pp || node.pp.includes('/') || !node.acc.some((a) => a.split(':')[0] === 'WeaponGun')) return [];
+    const cur = I[node.item];
+    if (cur && !['mount', 'turret', 'gun'].includes(cur.k)) return [];
+    const hi = node.hi || node.lo, lo = node.lo || hi, out = [];
+    for (let z = hi; z >= lo && z > 0; z--) for (const [i, fz] of FIXED) if (fz === z) out.push(i);
+    return out;
+  }
   function options(node, veh = node.vt || []) {
     const out = [];
     const seen = new Set();
@@ -220,6 +246,7 @@ Views.dps = (() => {
     if (node.item >= 0) add(node.item);
     if (node.stock >= 0 && !node.dyn) add(node.stock);
     if (!node.ed) return out;
+    fixedFor(node).forEach(add);
     (node.ol >= 0 ? OL[node.ol] || [] : ruleOptions(node, veh)).forEach(add);
     return out;
   }
@@ -240,7 +267,7 @@ Views.dps = (() => {
     return false;
   }
   // can part i go in this slot?
-  const fitsIdx = (i, node) => i === node.item || (!node.dyn && i === node.stock) || (node.ed && (node.ol >= 0 ? (OL[node.ol] || []).includes(i) : ruleOptions(node, node.vt || []).includes(i)));
+  const fitsIdx = (i, node) => i === node.item || (!node.dyn && i === node.stock) || (FIXED.has(i) && fixedFor(node).includes(i)) || (node.ed && (node.ol >= 0 ? (OL[node.ol] || []).includes(i) : ruleOptions(node, node.vt || []).includes(i)));
   // </fit-rules>
   // Can this slot be changed to something else? (Locked slots and one-option slots can't.)
   const canPick = (node) => node.ed && options(node).length > 1;
@@ -368,7 +395,7 @@ Views.dps = (() => {
   function totals(nodes, ship = SHIPS[st.ship], pr, held = null) {
     const ctx = shipCtx(ship, nodes, pr === undefined ? powerOf(ship, nodes) : pr);
     const by = [0, 1, 2, 3].map(() => ({ a: 0, s: 0, b: 0, n: 0 }));
-    const t = { a: 0, s: 0, b: 0, by, ctx, pr: ctx.pr, guns: 0, mis: 0, misN: 0, hp: 0, rg: 0, out: 0, use: 0, cool: 0, qd: null, ty: {} };
+    const t = { a: 0, s: 0, b: 0, by, ctx, pr: ctx.pr, guns: 0, mis: 0, misN: 0, misK: {}, hp: 0, rg: 0, out: 0, use: 0, cool: 0, qd: null, ty: {} };
     walk(nodes, (n, path) => {
       const it = I[n.item];
       if (!it) return;
@@ -380,7 +407,7 @@ Views.dps = (() => {
         w.a += x.a || 0; w.s += x.s || 0; w.b += x.b || 0; w.n++;
         t.a += x.a || 0; t.s += x.s || 0; t.b += x.b || 0; t.guns++;
         t.ty[x.ty] = (t.ty[x.ty] || 0) + (x.b || 0);
-      } else if (it.k === 'missile' && !n.pdc) { t.mis += x.d || 0; t.misN++; } else if (it.k === 'shield') { t.hp += x.hp || 0; t.rg += x.rg || 0; } else if (it.k === 'power') t.out += x.out || 0;
+      } else if (it.k === 'missile' && !n.pdc) { t.mis += x.d || 0; t.misN++; const mk = it.t.startsWith('Bomb') ? 'bomb' : /Torpedo/.test(it.t + ' ' + it.c) ? 'torpedo' : 'missile'; t.misK[mk] = (t.misK[mk] || 0) + 1; } else if (it.k === 'shield') { t.hp += x.hp || 0; t.rg += x.rg || 0; } else if (it.k === 'power') t.out += x.out || 0;
       else if (it.k === 'cooler') t.cool += x.cool || 0;
       else if (it.k === 'qd' && !t.qd) t.qd = it;
     });
@@ -614,11 +641,14 @@ Views.dps = (() => {
   function slotHtml(n, path, depth, many = null) {
     const it = I[n.item];
     const sizeTag = `<span class="pt-size">${it ? `S${it.s}` : `S${n.hi}`}</span>`;
+    // a module with racks says what they hold now (its racks are drawn under Ordnance)
+    const ordLive = it && it.k === 'module' ? modRacks(n, path) : [];
+    const ordText = ordLive.length ? ordSummary(ordLive.map(([r]) => r)) : '';
     const picker = (target, slotPath, all) => {
       const cur = I[target.item];
       const empty = target.acc.some((a) => a.startsWith('Paints')) ? '<i>Stock livery</i>' : '<i>Empty</i>';
       if (!canPick(target)) return `<span class="dp-fixed">${cur ? esc(cur.n) : empty}${cur && !target.ed ? ' <i>· fixed</i>' : ''}</span>`;
-      const sub = cur ? subLabel(cur) : '';
+      const sub = target === n && ordText ? ordText : cur ? subLabel(cur) : '';
       return `<button class="holo dp-pick" data-open="${slotPath}"${all ? ` data-all="${all}"` : ''}${many && target === n ? ` data-many="${many.join(',')}"` : ''} title="Choose a part">
         <span class="dp-pick-n">${cur ? esc(cur.n) : empty}</span>${sub ? `<span class="dp-pick-m">${esc(sub)}</span>` : ''}<span class="dp-caret">▸</span></button>`;
     };
@@ -629,7 +659,9 @@ Views.dps = (() => {
       const mi = I[m.item];
       body = `<div class="dp-slot dp-kid"><span class="pt-size">S${mi ? mi.s : m.hi}</span><span class="dp-count">${n.kids.length}×</span>${picker(m, `${path}.0`, path)}${changeTag(m)}${mi ? statLine(mi, n.kids.length) : ''}</div>`;
     } else {
-      body = n.kids.map((k, i) => slotHtml(k, `${path}.${i}`, depth + 1, many && many.length > 1 && !k.ed ? many : null)).join('');
+      const inMod = it && it.k === 'module';
+      body = n.kids.map((k, i) => (inMod && isOrd(k) ? '' : slotHtml(k, `${path}.${i}`, depth + 1, many && many.length > 1 && !k.ed ? many : null))).join('');
+      if (ordText) body += `<div class="dp-slot dp-kid dp-note">Racks are under Ordnance</div>`;
     }
     const label = many && many.length > 1 && n.pdc && depth === 0 ? 'PDC' : n.sysLabel || n.label || (it ? KIND[it.k] : '');
     const tag = depth === 0 && !n.pdc && n.loc ? ` <em>${n.loc === 1 ? 'manned turret' : 'remote turret'}</em>` : '';
@@ -640,9 +672,25 @@ Views.dps = (() => {
     const held = hasGun && holdOf(SHIPS[st.ship]).has(path);
     const holdBtn = hasGun ? `<button class="dp-hold ${held ? 'off' : ''}" data-hold="${path}" title="${held ? 'Holding fire: click to fire this hardpoint again' : 'Firing: click to hold fire on this hardpoint and see the DPS without it'}">${held ? '○ Hold' : '● Fire'}</button>` : '';
     return `<div class="dp-node ${depth ? 'dp-kid' : ''} ${held ? 'held' : ''}">
-      ${showRow ? `<div class="dp-slot">${holdBtn}${sizeTag}${times}<span class="dp-lbl">${esc(label)}${tag}</span>${picker(n, path)}${changeTag(n)}${many ? '' : craftChip(n, path)}${it ? statLine(it, 1, n) : ''}</div>${many ? '' : craftPanel(n, path)}`
+      ${showRow ? `<div class="dp-slot">${holdBtn}${sizeTag}${times}<span class="dp-lbl">${esc(label)}${tag}</span>${picker(n, path)}${changeTag(n)}${many ? '' : craftChip(n, path)}${it && !ordText ? statLine(it, 1, n) : ''}</div>${many ? '' : craftPanel(n, path)}`
         : `<div class="dp-slot dp-turret">${holdBtn}<span class="dp-lbl">${esc(it.n)} <em>${n.pdc ? 'point defence' : n.loc === 1 ? 'manned turret' : n.loc === 2 ? 'remote turret' : 'pilot'}</em></span></div>`}
       ${body}</div>`;
+  }
+  // a rack slot (fitted or empty) inside a module: drawn under Ordnance
+  function isOrd(n) {
+    const it = I[n.item];
+    return it ? it.k === 'rack' : n.acc.some((a) => /^(MissileLauncher|BombLauncher)\b/.test(a));
+  }
+  function modRacks(n, path) {
+    const out = [];
+    n.kids.forEach((k, i) => { const p = `${path}.${i}`; if (isOrd(k)) out.push([k, p]); else if (!I[k.item] || I[k.item].k === 'module') out.push(...modRacks(k, p)); });
+    return out;
+  }
+  // "4× Argos IX Torpedo (S9)" for what a module's racks hold
+  function ordSummary(racks) {
+    const count = new Map();
+    for (const r of racks) for (const k of r.kids) { const it = I[k.item]; if (it) { const key = `${it.n} (S${it.s})`; count.set(key, (count.get(key) || 0) + 1); } }
+    return count.size ? [...count].map(([nm, c]) => `${c}× ${nm}`).join(', ') : racks.map((r) => (I[r.item] ? I[r.item].n : 'Empty rack')).join(', ');
   }
   // The small grey line under a part's name on its slot button.
   function subLabel(it) {
@@ -833,7 +881,11 @@ Views.dps = (() => {
     else if (all) {
       const rack = nodeAt(fitOf(ship), all);
       rack.kids.forEach((k) => { if (k.ed && (v < 0 || fitsIdx(v, k))) setItem(k, v); });
-    } else setItem(nodeAt(fitOf(ship), path), v);
+    } else {
+      const node = nodeAt(fitOf(ship), path);
+      const was = I[node.item];
+      setItem(node, v, FIXED.has(v) && was && was.k === 'gun' && was.s === FIXED.get(v) ? [node.item] : undefined);
+    }
     autoPips(ship);
     keep(ship);
     paintShip();
@@ -998,9 +1050,9 @@ Views.dps = (() => {
     if (n.pdc) return 'pdc';
     const it = I[n.item];
     const k = it ? it.k : '';
-    if (['rack', 'missile'].includes(k)) return 'missiles';
-    // a module bay goes with ordnance when one of its modules carries a rack
-    if (k === 'module' || n.acc.some((a) => /^Module\b/.test(a))) return ORD_MODS.has(n.item) || options(n).some((i) => ORD_MODS.has(i)) ? 'missiles' : 'utility';
+    if (['rack', 'missile', 'bomb'].includes(k)) return 'missiles';
+    // every module bay has its own section (racks inside one also show under Ordnance)
+    if (k === 'module' || n.acc.some((a) => /^Module\b/.test(a))) return 'modules';
     if (['emp', 'qed'].includes(k)) return 'special';
     if (UTIL_KINDS.includes(k)) return 'utility';
     if (LOOK_KINDS.includes(k)) return 'looks';
@@ -1012,7 +1064,7 @@ Views.dps = (() => {
     if (it) return 'systems';
     // an empty slot goes by what it takes
     if (n.acc.some((a) => /^(WeaponGun|Turret)/.test(a))) return 'weapons';
-    if (n.acc.some((a) => /^(MissileLauncher|BombLauncher|Missile|Bomb|Module)/.test(a))) return 'missiles';
+    if (n.acc.some((a) => /^(MissileLauncher|BombLauncher|Missile|Bomb)/.test(a))) return 'missiles';
     if (n.acc.some((a) => /^(EMP|QuantumInterdictionGenerator)/.test(a))) return 'special';
     if (n.acc.some((a) => /^(WeaponMining|SalvageHead|TractorBeam|TowingBeam|MiningModifier|SalvageModifier|Container|ExternalFuelTank|DockingCollar)/.test(a))) return 'utility';
     if (n.acc.some((a) => /^(Paints|FlightController)/.test(a))) return 'looks';
@@ -1041,11 +1093,14 @@ Views.dps = (() => {
     const tyTotal = Object.values(t.ty).reduce((a, b) => a + b, 0) || 1;
     const mix = Object.entries(t.ty).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="dp-ty ${esc(k)}">${esc(TYPE[k] || k)} ${Math.round((v / tyTotal) * 100)}%</span>`).join('');
     const ch = changes(nodes);
-    const groups = { weapons: [], pdc: [], missiles: [], special: [], utility: [], looks: [], systems: [] };
+    const groups = { weapons: [], pdc: [], missiles: [], modules: [], special: [], utility: [], looks: [], systems: [] };
     let fl = ship.fl;
     walk(nodes, (x) => { const xi = I[x.item]; if (xi && xi.k === 'blade' && xi.x && xi.x.scm) fl = [xi.x.scm, xi.x.bst, xi.x.max]; });
     nodes.forEach((n, i) => groups[group(n)].push([n, i]));
     groups.systems.sort((a, b) => SYSTEM_ORDER.indexOf(sysKind(a[0])) - SYSTEM_ORDER.indexOf(sysKind(b[0])));
+    for (const [m, i] of groups.modules) modRacks(m, String(i)).forEach((r) => groups.missiles.push(r));
+    // a module bay that can take an ordnance module, when none is fitted yet
+    const ordBay = !groups.missiles.length && groups.modules.some(([m]) => m.ed && options(m).some((j) => ORD_MODS.has(j)));
     const kindCount = {}, kindSeen = {};
     groups.systems.forEach(([n]) => { const k = sysKind(n); kindCount[k] = (kindCount[k] || 0) + 1; });
     groups.systems.forEach(([n]) => {
@@ -1077,7 +1132,7 @@ Views.dps = (() => {
         ${card('Σ Alpha', n0(A), 'one volley')}
         ${card('Sustained DPS', n0(S), 'with heat and recharge', 'hi')}
         ${card('Burst DPS', n0(B), 'until it overheats')}
-        ${card('Missiles', n0(t.mis), t.misN ? `${t.misN} missile${t.misN === 1 ? '' : 's'}` : 'none')}
+        ${card(t.misK.bomb && !t.misK.missile && !t.misK.torpedo ? 'Bombs' : t.misK.bomb ? 'Missiles and bombs' : 'Missiles', n0(t.mis), t.misN ? ['missile', 'torpedo', 'bomb'].filter((k) => t.misK[k]).map((k) => `${t.misK[k]} ${k === 'torpedo' ? (t.misK[k] === 1 ? 'torpedo' : 'torpedoes') : k + (t.misK[k] === 1 ? '' : 's')}`).join(' · ') : 'none')}
         ${card('Shield HP', n0(t.hp), t.hp ? `${n0(t.rg)} hp/s regen` : 'no shields')}
         ${pr ? card('Power', `${pr.used}<small>/${pr.total}</small>`, `pips · cooling ${Math.floor(pr.cooling.ratio * 100)}%`, pr.left < 0 || pr.cooling.over ? 'bad' : '') : card('Power', n1(t.out), t.cool ? `${n1(t.cool)} cooling` : '')}
       </div>
@@ -1094,7 +1149,8 @@ Views.dps = (() => {
       ${craftBar(nodes)}
       ${sec('Weapons', groups.weapons, `${t.guns} gun${t.guns === 1 ? '' : 's'}`)}
       ${pdcSec}
-      ${sec('Missiles and bombs', groups.missiles)}
+      ${sec('Ordnance', groups.missiles, 'missile, torpedo and bomb racks')}${ordBay ? `<div class="mn-sec"><div class="mn-sec-h">Ordnance</div><div class="dp-note">No racks fitted. Swap an ordnance module into a bay under Modules to add torpedoes or bombs.</div></div>` : ''}
+      ${sec('Modules', groups.modules)}
       ${sec('Special equipment', groups.special, 'EMP and quantum dampeners')}
       ${sec('Mining, salvage and utility', groups.utility)}
       ${sec('Systems', groups.systems)}
