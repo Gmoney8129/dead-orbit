@@ -2,12 +2,13 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.13.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.14.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a phone app on iPhone and Android. Each copy keeps its data encrypted on its own computer. Crews share data over the local network or over the internet with an invite code.
 
 **Contents**
 
+- [What's new in 1.14](#whats-new-in-114): Bug Reports tab
 - [What's new in 1.13](#whats-new-in-113): updates itself, save a login within 24 hours, Crew Roster Sync, DPS Ordnance and Modules checked against erkul
 - [What's new in 1.12](#whats-new-in-112): Captains make missions, only the maker edits them
 - [What's new in 1.11](#whats-new-in-111): Executive Hangar ships with drop chances, how to get in
@@ -32,6 +33,15 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.14
+
+- **Bug Reports tab.** Anyone in the crew can tell whoever runs Dead Orbit what's broken. Give it a short title, how bad it is (**Minor**, **Annoying**, **Broken**, **Crash / freeze**), which screen (it fills in the one you just left), what happened, the steps to make it happen again and what should have happened. Dead Orbit adds its version, the platform and its own recent errors (untick the box to leave the errors out).
+- **Generals and Administrators** get a pop-up and a badge on the tab for each new report. They press **Set status** (**Confirmed**, **Being worked on**, **Fixed** with the version it's fixed in, **Won't fix**, **Duplicate**) and can add a note; the person who reported it gets a pop-up.
+- **The person who reported it** can **Add info**, **Edit** it while it's open, press **It's fine now** to close it, or reopen it. **Copy** gives the report as text for Discord or a GitHub issue. Filters: **Open**, **Done**, **Mine**, **All**, plus search.
+- Reports sync with the crew like chat does, so **no server change is needed** (no SQL to rerun).
+- Search (Ctrl+K) and the AI know the new tab ("how do I report a bug").
+- Dead Orbit 1.13 on Windows updates itself to 1.14.
 
 ## What's new in 1.13
 
@@ -114,6 +124,7 @@ While the server checks ranks, LAN sync pauses on that computer, because rows fr
 
 - **Game Log** (Windows and Linux app): reads Star Citizen's log live while you play, the same lines as the in-game `~` console. See what happened this session, search every line, and open earlier sessions. It only reads the text file the game writes.
 - **Challenges:** call out a crew member (or anyone) to a ship battle or an on-foot PvP fight, with the ship you're bringing, where and when. Record who won; a win/loss board keeps score.
+- **Bug Reports:** anyone in the crew reports what's broken (with the app version and recent errors added); Generals and Administrators set the status and the reporter is told.
 - **Requests:** a claim stays on the request with the claimer's name, and the person who asked is pinged. Only the claimer (or a General or Administrator) can drop a claim, and only the person who asked (or a General or Administrator) can mark it complete.
 - **Comms:** direct messages between crew members, and a private chat for each claimed request.
 - **Announcements:** Generals and Administrators can send an announcement that pops up in the middle of everyone's app until they acknowledge it.
@@ -166,6 +177,7 @@ The tab bar along the top holds the screens. Drag tabs to reorder them, and use 
 | **Comms** | Crew chat: one channel for the whole crew plus one per mission, **direct messages** (click a name, or **+** under Direct messages), a private **chat for each claimed request**, and **Announcements**. Private chats are seen only by the people in them; Generals and Administrators can read them to settle disputes, and only Administrators can write in a request chat they are not part of. |
 | **Requests** | Ask the crew for ore, an item, a ship (with the aUEC still needed), a service such as an escort, or anything else. Anyone who can help claims it; the request stays on the list with **Claimed by** their name, and the person who asked is pinged. Only the claimer (or a General or Administrator) can drop the claim; only the person who asked (or a General or Administrator) marks it complete. **Chat** opens the private request chat. |
 | **Challenges** | Call out someone in the crew, or post an open challenge anyone can take, to a **Ship battle** or an **On foot (FPS)** PvP fight. Say the ship (or loadout) you're bringing, where, when, and any rules or stakes. They get a pop-up and **Accept** with their own ship, or decline. Either fighter records who won and the score; the **Win / loss board** keeps everyone's record. **Message** opens a private chat with your opponent. On the desktop app the form offers the ship and place the Game Log last saw you in. |
+| **Bug Reports** | Tell whoever runs Dead Orbit what's broken. Give it a short title, how bad it is (**Minor**, **Annoying**, **Broken**, **Crash / freeze**), which screen (it guesses the one you just left), what happened and the steps to make it happen again. The app version, the platform and the app's recent errors are added for you. Generals and Administrators get a pop-up and a badge, then **Set status** (**Confirmed**, **Being worked on**, **Fixed** in a version, **Won't fix**, **Duplicate**) with a note; the reporter is told. The reporter can **Add info**, **Edit** while it's open, or press **It's fine now**. **Copy** gives the report as text for Discord or a GitHub issue. Reports sync with the crew like everything else; no server change is needed. |
 | **Crew** (Crew Roster) | Everyone in the crew, their rank and permissions, who is online, invite codes and joining. **Use console** hands this computer to another crew member. |
 
 ### Star Citizen tools

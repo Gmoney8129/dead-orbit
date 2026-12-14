@@ -49,6 +49,7 @@ window.UI = (() => {
     launch: P('<path d="M12 2c3 2.5 4.5 6 4.5 10l-1.8 3.5H9.3L7.5 12C7.5 8 9 4.5 12 2z"/><circle cx="12" cy="9" r="1.6"/><path d="M9.3 15.5L7 19l2.6-.6M14.7 15.5L17 19l-2.6-.6M12 17v4"/>'),
     plus: P('<path d="M12 5v14M5 12h14"/>'),
     duel: P('<path d="M4 4l9.5 9.5M4 4v3.2M4 4h3.2M20 4l-9.5 9.5M20 4v3.2M20 4h-3.2"/><path d="M7.5 15.5l1 1M16.5 15.5l-1 1M6 18l2-2 2 2-2 2zM18 18l-2-2-2 2 2 2z"/>'),
+    bug: P('<ellipse cx="12" cy="14" rx="5" ry="6.5"/><path d="M12 7.5v13M9 6.2a3 3 0 0 1 6 0M7 11H3.5M7 15.5H3.5M8 19.5l-2.5 2M17 11h3.5M17 15.5h3.5M16 19.5l2.5 2M9.5 4.5L8 3M14.5 4.5L16 3"/>'),
     log: P('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12.5 15H17"/>'),
     edit: P('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
     trash: P('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),

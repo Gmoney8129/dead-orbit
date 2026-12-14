@@ -17,10 +17,22 @@ window.App = (() => {
     fresh: new Set(), // missions just created here: their planet plays a birth animation
   };
 
+  // The last errors this window saw, attached to bug reports (Bug Reports tab).
+  const errors = [];
+  const noteError = (msg) => {
+    const m = String(msg || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    if (!m) return;
+    errors.push(`${new Date().toISOString().slice(11, 19)} [${S.view || '?'}] ${m}`);
+    if (errors.length > 15) errors.shift();
+  };
+  window.addEventListener('error', (e) => noteError(e.message + (e.filename ? ` (${String(e.filename).split('/').pop()}:${e.lineno})` : '')));
+  window.addEventListener('unhandledrejection', (e) => noteError('Unhandled: ' + ((e.reason && e.reason.message) || e.reason)));
+
   const call = async (method, ...args) => {
     try {
       return await window.orbit.call(method, ...args);
     } catch (e) {
+      noteError(`${method}: ${e.message}`);
       toast('Command refused', e.message, 'error');
       throw e;
     }
@@ -61,6 +73,7 @@ window.App = (() => {
     paintPresence();
     paintUnread();
     setRequestBadge(S.requestsNew);
+    refreshBugBadge();
     checkAnnouncements();
   }
 
@@ -129,7 +142,7 @@ window.App = (() => {
   }
 
   // ---------- The tab bar: order and hidden tabs from Settings, drag to reorder ----------
-  const TABS = [['dashboard', 'Events'], ['countdown', 'Countdown'], ['supplies', 'Supplies'], ['comms', 'Comms'], ['requests', 'Requests'], ['challenges', 'Challenges'], ['mining', 'Mining'],
+  const TABS = [['dashboard', 'Events'], ['countdown', 'Countdown'], ['supplies', 'Supplies'], ['comms', 'Comms'], ['requests', 'Requests'], ['challenges', 'Challenges'], ['bugs', 'Bug Reports'], ['mining', 'Mining'],
     ['shipyard', 'Ships'], ['parts', 'Parts'], ['finder', 'Find It'], ['dps', 'DPS'], ['fleet', 'My Fleet'], ['trade', 'Trade'], ['hangar', 'Exec Hangar'], ['wikelo', 'Wikelo'], ['crafting', 'Crafting'], ['blueprints', 'Blueprints'], ['gamelog', 'Game Log'], ['settings', 'Settings']];
   // Game Log reads Star Citizen's log file: the desktop app only.
   const DESKTOP_ONLY = new Set(['gamelog']);
@@ -147,6 +160,7 @@ window.App = (() => {
     markNav();
     paintUnread();
     setRequestBadge(S.requestsNew || 0);
+    paintBugBadge(S.bugsWaiting);
     showActiveTab();
   }
 
@@ -293,6 +307,7 @@ window.App = (() => {
     ['comms', 'Comms', icons.comms],
     ['requests', 'Crew Requests', icons.requests],
     ['challenges', 'Challenges · ship battles & PvP', icons.duel],
+    ['bugs', 'Bug Reports · tell us what’s broken', icons.bug],
     ['mining', 'Mining Survey', icons.mining],
     ['shipyard', 'Ship Shops', icons.shipyard],
     ['parts', 'Component Finder', icons.tech],
@@ -312,7 +327,7 @@ window.App = (() => {
     ['settings', 'Command Console', icons.settings],
   ];
 
-  const SHORT = { '@search': 'Search', '@ai': 'AI', crew: 'Crew', setup: 'New', launch: 'Launch', challenges: 'Duels', gamelog: 'Log' };
+  const SHORT = { '@search': 'Search', '@ai': 'AI', crew: 'Crew', setup: 'New', launch: 'Launch', challenges: 'Duels', gamelog: 'Log', bugs: 'Bugs' };
   const shortName = (id) => SHORT[id] || (TABS.find(([t]) => t === id) || [0, id])[1];
   function paintRail() {
     $('#rail').innerHTML = RAIL.filter((r) => !r || shown(r[0])).map((r) =>
@@ -347,6 +362,18 @@ window.App = (() => {
     }
   }
 
+  // Generals and Administrators: bug reports nobody has set a status on yet.
+  function paintBugBadge(n) {
+    S.bugsWaiting = n || 0;
+    for (const b of $$('[data-go="bugs"]')) {
+      let badge = b.querySelector('.badge');
+      if (!S.bugsWaiting) { if (badge) badge.outerHTML = ''; continue; }
+      if (!badge) { badge = document.createElement('span'); badge.className = 'badge'; b.appendChild(badge); }
+      badge.textContent = S.bugsWaiting > 99 ? '99+' : S.bugsWaiting;
+    }
+  }
+  const refreshBugBadge = () => window.orbit.call('bugs.waiting').then(paintBugBadge).catch(() => {});
+
   // New open requests from others since this person last looked.
   function setRequestBadge(n) {
     S.requestsNew = S.view === 'requests' ? 0 : n;
@@ -379,6 +406,7 @@ window.App = (() => {
       leaving = false;
     }
     if (params.id && view !== 'setup') S.eventId = params.id;
+    if (S.view !== view) S.prevView = S.view; // Bug Reports guesses the screen from it
     S.view = view;
     S.params = params;
     markNav();
@@ -454,6 +482,11 @@ window.App = (() => {
       toast(`${m.from} · ${m.channelName}`, m.body, 'info', () => go('comms', { channel: m.channel }), 6000);
     });
     window.orbit.on('announce', (a) => queueAnnouncement(a));
+    window.orbit.on('bug', (b) => {
+      if (S.view === 'bugs' && Views.bugs && Views.bugs.refresh) Views.bugs.refresh();
+      refreshBugBadge();
+      toast(b.title, b.body, 'alert', () => go('bugs', { bug: b.id }), 8000);
+    });
     window.orbit.on('challenge', (c) => {
       if (S.view === 'challenges' && Views.challenges.refresh) Views.challenges.refresh();
       toast(c.title, c.body, 'alert', () => go('challenges'), 8000);
@@ -570,6 +603,6 @@ window.App = (() => {
 
   addEventListener('DOMContentLoaded', boot);
 
-  return { S, call, can, go, load, reload: scheduleReload, focusEvent, linkLeft, linkReminder, userName, applyPrefs, paintBadge, paintUnread, setRequestBadge,
+  return { S, call, can, go, load, reload: scheduleReload, focusEvent, linkLeft, linkReminder, userName, applyPrefs, paintBadge, paintUnread, setRequestBadge, refreshBugBadge, recentErrors: () => errors.slice(),
     TABS, tabOrder, paintTabs, isOnline, lastSeen, paintPresence };
 })();
