@@ -2,12 +2,13 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.14.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.15.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a phone app on iPhone and Android. Each copy keeps its data encrypted on its own computer. Crews share data over the local network or over the internet with an invite code.
 
 **Contents**
 
+- [What's new in 1.15](#whats-new-in-115): Locations tab with a Map and Globe planet view, local time anywhere
 - [What's new in 1.14](#whats-new-in-114): Bug Reports tab
 - [What's new in 1.13](#whats-new-in-113): updates itself, save a login within 24 hours, Crew Roster Sync, DPS Ordnance and Modules checked against erkul
 - [What's new in 1.12](#whats-new-in-112): Captains make missions, only the maker edits them
@@ -33,6 +34,16 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.15
+
+- **Locations tab (new).** Every planet, moon and place in Stanton, Pyro and Nyx (630+ places) with its **local time right now** and whether it's day or night (night, dawn, starrise, morning, noon, afternoon, evening, starset, dusk), the next starrise and starset in your own time, services (refuel, repair, shops, trade, clinic, habitation, food, refinery, armistice, landing pad, quantum marker), coordinates and the nearest places. Filter by kind, **Daytime now** or **Night now**, and search.
+- **Planet view** for each planet and moon: a flat **Map** or a **Globe** you drag to turn and scroll to zoom, with labelled place pins and the star overhead. **Shadow** shows the night side (off, soft or dark), layer buttons turn cities, stations, outposts, bunkers, other places and your spots on and off, and it goes full screen. **Day / night at** shows day and night for any date and time.
+- **Click anywhere on a planet** for that spot's local time, next starrise and starset, daylight, coordinates and nearest places, then **Save spot** or **Use as coordinates**.
+- **Coordinates**: type a latitude and longitude (or x, y, z) for the local time there. **Saved spots** (★) keeps places and your own spots. **Distance** between two places, with the quantum travel time for the drive you pick and where to refuel. On Windows the 📍 button jumps to where the Game Log last saw you.
+- Search (Ctrl+K) finds places, planets and moons, and the AI answers questions like "what time is it in Lorville", "is it night at Orison" or "how far is Area18 from New Babbage". **Update data** on the tab gets fresh place data after a patch.
+- Place and planet data: the Murphy Exploration Group (as published by VerseTime); services: UEX; lore: the Star Citizen Wiki. Nyx has no positions yet.
+- Dead Orbit 1.13 and 1.14 on Windows update themselves to 1.15. No server change is needed (no SQL to rerun).
 
 ## What's new in 1.14
 
@@ -193,6 +204,7 @@ The tab bar along the top holds the screens. Drag tabs to reorder them, and use 
 | **DPS** (DPS Calculator) | Fit any ship or ground vehicle and see its damage, shields and power, using the same maths as erkul.games. Every part erkul lists for each ship: guns, missile, bomb and torpedo racks, point defence turrets, shields, power plants, coolers, quantum and jump drives, radars, EMPs, quantum dampeners, flight blades (which change the ship's speeds), paints, mining lasers and modules, salvage heads and modules, tractor beams, ore and fuel pods, and module bays such as the Retaliator's Ordnance bays (torpedo racks or its 64×S3, 48×S3 and 8×S5 bomb racks); any gimbal can come off (erkul's **Fixed SN Mount**) for a gun the hardpoint's full size; an **Ordnance** section lists every missile, torpedo and bomb rack (including racks inside modules) and a **Modules** section every module bay; manage power pips; set crafted quality per part; compare fits; test against a target ship; a cart lists where to buy the parts you swapped in. Builds can be saved and shared with the crew. |
 | **Ships** (Ship Shops) | Where to buy or rent every ship and ground vehicle, cheapest first. |
 | **My Fleet** | The ships you own, each with a name, insurance, where it is, notes and its loadout. "Fit it in the DPS Calculator" opens its parts there. Totals for hold, seats, DPS and value. |
+| **Locations** | Every planet, moon and place in Stanton, Pyro and Nyx (630+ places): a map of the system, and a **planet view** for each planet or moon: a flat **Map** or a spinning **Globe** you drag to turn and scroll to zoom, with labelled place pins, the star overhead, a **Shadow** layer (off, soft or dark night side), layer toggles (cities, stations, outposts, bunkers, other, your spots), full screen and a **Day / night at** picker that shows day and night for any date and time. **Click anywhere on the planet** for that spot's local time, phase, next starrise and starset, coordinates and nearest places, then save it as a spot or use it as coordinates. Each body also shows its stats (type, habitable or not, orbit, radius, length of day, places, moons) and the lore. Each place shows its type, services (refuel, repair, shops, trade, clinic, habitation, food, refinery, cargo, armistice, landing pad, quantum marker), coordinates, its **local time right now** with the phase (night, dawn, starrise, morning, noon, afternoon, evening, starset, dusk, polar day or night) and the next starrise and starset in your own time, plus its nearest places. **Coordinates**: type a latitude and longitude (or x, y, z) on any planet or moon for its local time and the nearest places. **Saved spots** (★) keeps places and your own coordinates. **Distance** between two places, with the quantum travel time for a drive you pick and where to refuel. On the desktop the 📍 button jumps to where the Game Log last saw you. Positions and day lengths: the Murphy Exploration Group data (as used by VerseTime); services: UEX; lore: the Star Citizen Wiki. Nyx has no positions yet. |
 | **Exec Hangar** | The PYAM Executive Hangar timer: open, resetting or closed, the five lights, countdowns, every opening for the next two days in your local time and alerts before it opens. **Ships in the hangars**: all 8 reward ships with the terminal's 13 Military and Stealth builds and their drop chances. **How to get in**: the steps, the three contested zones, where each of the seven compboards is and which keycard it needs, where to print keycards, and tips. Timing comes from REDLINE; ships, chances and the guide from the Star Citizen Wiki, contestedzonetimers.com, the Citizen Starter Guide and The Orbital Ledger. |
 | **Game Log** (desktop only) | Star Citizen's own log, read live: `StarCitizen\LIVE\Game.log` (PTU and other channels too), the same lines as the in-game `~` console. **Events** lists what happened this session (sign-in, server, places and jurisdictions, quantum trips, contracts and objectives, being downed, party, boarding ships, ships destroyed, shop purchases, crimes) with filters, and **This session** sums it up. **Console** shows every line; the search box covers the whole file and highlights the matches (Ctrl+F). **Earlier sessions** opens old logs from `logbackups`, and **Set folder** points it at a game installed somewhere unusual. It only reads the text file the game writes, never the game itself, so Easy Anti-Cheat isn't involved. |
 | **Wikelo** | All Wikelo Emporium trades (ships, vehicles, armour, weapons, favors): the reward, what to bring and where to get it. Track trades, count what you have, and copy a shopping list of what is still needed. |
@@ -203,7 +215,7 @@ The tab bar along the top holds the screens. Drag tabs to reorder them, and use 
 
 ### Search (Ctrl+K)
 
-Ctrl+K, or the magnifier at the top of the rail, searches everything the app holds: pages, ships, components, blueprints, commodities, ores, mining spots, Wikelo trades and the crew's missions. Each result opens the right tab on the right item. It forgives typos and plurals.
+Ctrl+K, or the magnifier at the top of the rail, searches everything the app holds: pages, ships, components, blueprints, commodities, ores, mining spots, Wikelo trades, planets, moons and places, and the crew's missions. Each result opens the right tab on the right item. It forgives typos and plurals.
 
 ### Dead Orbit AI (Ctrl+J)
 
@@ -214,6 +226,7 @@ A chat panel that answers questions from the app's own data. Open it with Ctrl+J
 - "Cutlass Black vs Freelancer", "fastest fighter", "dps of a gladius"
 - "best ore to mine", "best refinery for quantainium"
 - "what does Wikelo want for the Meteor?"
+- "what time is it in Lorville?", "is it day at Area18?", "where is Port Tressler?", "what's on Daymar?"
 - "when does the exec hangar open next?", "what are the odds of the guardian in the exec hangar?", "where is compboard 5?", "where do I get a red keycard?"
 - "when is the next mission?", "what do we still need?", "what ships do I have?"
 
@@ -324,9 +337,9 @@ With the starship cursor on, the mouse is a small fighter. **Click** fires twin 
 
 ## Keeping the game data up to date
 
-The Star Citizen data (ships, parts, loadouts, mining, crafting, blueprints, Wikelo) is bundled with the app and works offline. After a game patch, the **Update data** button on the DPS, Mining, Ships, Parts, Find It, Crafting, Wikelo and Blueprints tabs downloads fresh data. The app checks that the new data loads and isn't much smaller than the current data, saves it in your profile and reloads. Trade prices and the Executive Hangar timer refresh by themselves.
+The Star Citizen data (ships, parts, loadouts, mining, crafting, blueprints, Wikelo) is bundled with the app and works offline. After a game patch, the **Update data** button on the DPS, Mining, Ships, Parts, Find It, Crafting, Wikelo, Blueprints and Locations tabs downloads fresh data. The app checks that the new data loads and isn't much smaller than the current data, saves it in your profile and reloads. Trade prices and the Executive Hangar timer refresh by themselves.
 
-Sources: UEX (uexcorp.space), erkul.games, scminer.rocks, sccrafter.com, starcitizen.tools, citadelsc.com, sc-toolbox.com, sc-craft.tools and REDLINE.
+Sources: UEX (uexcorp.space), erkul.games, scminer.rocks, sccrafter.com, starcitizen.tools, citadelsc.com, sc-toolbox.com, sc-craft.tools, REDLINE, and for Locations the Murphy Exploration Group's place and planet data as published by VerseTime (github.com/dydrmr/VerseTime). Dead Orbit uses only that data, with credit; its own day-and-night maths is written from scratch.
 
 ---
 
@@ -458,6 +471,7 @@ node scripts/update-items.js        # UEX items: every item, the shops that sell
 node scripts/update-loadouts.js     # erkul.games ship loadouts + item stats for the DPS Calculator
 node scripts/update-commodities.js  # UEX commodity prices snapshot for the Trade tab (it also fetches live)
 node scripts/update-wikelo.js       # citadelsc.com: Wikelo Emporium trades and the items they ask for
+node scripts/update-locations.js    # VerseTime (Murphy Exploration Group) places and planets + UEX services + Star Citizen Wiki lore
 node scripts/update-blueprints.js   # sc-toolbox.com + sc-craft.tools, cross-checked (report: scripts/blueprint-crosscheck.txt)
 ```
 
