@@ -50,9 +50,12 @@
       dec: Math.asin(v[2] / dist) * DEG,
       lon0: mod(Math.atan2(v[1], v[0]) * DEG - 90, 360),
       dist,
-      radius: s.r ? Math.asin(Math.min(1, s.r / dist)) * DEG : 0.5,
+      radius: POINT_STARS.has(s.n) ? 0 : s.r ? Math.asin(Math.min(1, s.r / dist)) * DEG : 0.5,
     };
   }
+  // VerseGuide times Pyro's starrise and starset from the middle of the star, not its edge
+  // (checked against its live readings for Monox and Bloom: within 0.2 min this way, 1.5-2 min off otherwise).
+  const POINT_STARS = new Set(['Pyro']);
 
   // How far the body has turned at time t (degrees).
   function turn(b, t) {

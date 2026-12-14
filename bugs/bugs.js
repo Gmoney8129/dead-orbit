@@ -31,6 +31,13 @@ Views.bugs = (() => {
     return t ? t[1] : '';
   }
   const screens = () => [...(App.TABS || []).map(([, l]) => l).filter((l) => l !== 'Bug Reports'), 'AI chat', 'Search (Ctrl+K)', 'In-game helper', 'Crew Roster', 'Mission Setup', 'Launch Mode', 'Discord bot', 'Updating', 'Phone app', 'Somewhere else'];
+  // A dropdown of every screen (a typed-in box only ever suggested the screen already filled in).
+  // A report made before this keeps its own text as an extra choice.
+  const screenOpts = (cur) => {
+    const list = screens();
+    if (cur && !list.includes(cur)) list.unshift(cur);
+    return `<option value=""${cur ? '' : ' selected'}>Pick a screen…</option>` + list.map((s) => `<option value="${esc(s)}"${s === cur ? ' selected' : ''}>${esc(s)}</option>`).join('');
+  };
 
   function ago(ms) {
     const s = Math.max(0, (Date.now() - ms) / 1000);
@@ -228,8 +235,7 @@ Views.bugs = (() => {
       <label>How bad is it?</label>
       <div class="bg-sev">${Object.entries(SEV).map(([k, [l, hint]]) => `<button class="bg-sevbtn ${form.severity === k ? 'on' : ''} sev-${k}" data-sev="${k}" title="${esc(hint)}"><b>${l}</b><span>${esc(hint)}</span></button>`).join('')}</div>
       <label>Which screen?</label>
-      <input class="holo" id="bg-screen" list="bg-screens" maxlength="40" value="${esc(form.screen)}" placeholder="e.g. DPS" />
-      <datalist id="bg-screens">${screens().map((s) => `<option value="${esc(s)}">`).join('')}</datalist>
+      <select class="holo" id="bg-screen">${screenOpts(form.screen)}</select>
       <label>What happened</label>
       <textarea class="holo" id="bg-what" rows="4" maxlength="2000" placeholder="What did you see? Any message on screen?">${esc(form.what)}</textarea>
       <label>Steps to make it happen again (optional)</label>

@@ -1,7 +1,7 @@
 // The planet view in the Locations tab: a flat map or a 3D globe of one planet or moon,
 // with day and night drawn on it, its places as labelled pins, drag to move or turn it,
 // zoom, and a click anywhere reports that spot (latitude/longitude) or the place clicked.
-// The surface is drawn here from the body's own colour (no outside pictures).
+// The surface comes from planet-tex.js, made from the body's own colour and description (no outside pictures).
 //   const pv = PlanetView.mount(el, { places, time, onPick, selected })
 //   pv.show(body)  pv.set({ mode, shadow, labels })  pv.draw()  pv.destroy()
 window.PlanetView = (() => {
@@ -9,66 +9,42 @@ window.PlanetView = (() => {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const wrap = (lon) => ((((lon + 180) % 360) + 360) % 360) - 180;
 
-  // ---- a surface for each body: seeded 3D noise sampled on the sphere (no seams, no pole pinch) ----
-  const TEX = new Map();
-  function seeded(name) {
-    let h = 2166136261;
-    for (const c of String(name)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-    return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296;
-  }
-  function noiseFor(name) {
-    const rnd = seeded(name), perm = new Uint8Array(512), val = new Float32Array(256);
-    const p = Array.from({ length: 256 }, (_, i) => i);
-    for (let i = 255; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
-    for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
-    for (let i = 0; i < 256; i++) val[i] = rnd();
-    const s = (t) => t * t * (3 - 2 * t);
-    const lerp = (a, b, t) => a + (b - a) * t;
-    const n3 = (x, y, z) => {
-      const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
-      const xf = x - xi, yf = y - yi, zf = z - zi, u = s(xf), v = s(yf), w = s(zf);
-      const X = xi & 255, Y = yi & 255, Z = zi & 255;
-      const h = (a, b, c) => val[perm[perm[perm[X + a] + Y + b] + Z + c]];
-      return lerp(lerp(lerp(h(0, 0, 0), h(1, 0, 0), u), lerp(h(0, 1, 0), h(1, 1, 0), u), v), lerp(lerp(h(0, 0, 1), h(1, 0, 1), u), lerp(h(0, 1, 1), h(1, 1, 1), u), v), w);
-    };
-    return (x, y, z, oct = 5) => { let a = 0.5, f = 1, t = 0, n = 0; for (let i = 0; i < oct; i++) { t += a * n3(x * f + 17.3 * i, y * f, z * f); n += a; a *= 0.5; f *= 2.03; } return t / n; };
-  }
-  function texture(b) {
-    if (TEX.has(b.n)) return TEX.get(b.n);
-    const W = 720, H = 360;
+  // ---- a surface for each body (planet-tex.js): a small one at once, then a sharp 2048 x 1024 one
+  // made by a background worker so the page never stalls; open views redraw when it arrives ----
+  const TEX = new Map(), SD = 384, HD = 2048, KEEP = 6, waiting = new Set(), redraws = new Set();
+  let worker = null, noWorker = false;
+  function toCanvas(px, W, H) {
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
-    const ctx = cv.getContext('2d'), img = ctx.createImageData(W, H), d = img.data;
-    const fbm = noiseFor(b.n);
-    const col = b.col || [150, 150, 160];
-    const gas = b.r > 5000;
-    const icy = col[2] > col[0] + 8;
-    for (let j = 0; j < H; j++) {
-      const lat = (90 - (j + 0.5) * 180 / H) * RAD, cz = Math.sin(lat), cr = Math.cos(lat);
-      for (let i = 0; i < W; i++) {
-        const lon = ((i + 0.5) * 360 / W - 180) * RAD;
-        const x = cr * Math.cos(lon), y = cr * Math.sin(lon), z = cz;
-        let k;
-        if (gas) { // banded clouds
-          const turb = fbm(x * 1.8, y * 1.8, z * 1.8, 3);
-          k = 0.52 + 0.2 * Math.sin(z * 17 + turb * 2.4) + 0.12 * Math.sin(z * 41 + turb * 1.5) + 0.16 * (fbm(x * 2.5, y * 2.5, z * 12, 3) - 0.5);
-        } else { // highlands, lowlands and a little grit
-          const h = fbm(x * 2.2 + 3, y * 2.2, z * 2.2, 5), m = fbm(x * 0.9 - 7, y * 0.9, z * 0.9, 3);
-          k = 0.25 + 1.1 * (h - 0.3) - (m > 0.56 ? (m - 0.56) * 1.6 : 0) + 0.12 * (fbm(x * 14, y * 14, z * 14, 2) - 0.5);
-        }
-        k = clamp(k, 0, 1);
-        // dark -> body colour -> light
-        let r, g, bl;
-        if (k < 0.55) { const t = k / 0.55; r = col[0] * (0.38 + 0.62 * t); g = col[1] * (0.38 + 0.62 * t); bl = col[2] * (0.4 + 0.6 * t); }
-        else { const t = (k - 0.55) / 0.45; r = col[0] + (235 - col[0]) * t * 0.55; g = col[1] + (230 - col[1]) * t * 0.55; bl = col[2] + (225 - col[2]) * t * 0.55; }
-        if (icy && Math.abs(cz) > 0.86) { const t = clamp((Math.abs(cz) - 0.86) / 0.1, 0, 1) * 0.7; r += (240 - r) * t; g += (246 - g) * t; bl += (250 - bl) * t; }
-        const o = (j * W + i) * 4;
-        d[o] = r; d[o + 1] = g; d[o + 2] = bl; d[o + 3] = 255;
-      }
+    cv.getContext('2d').putImageData(new ImageData(px, W, H), 0, 0);
+    return cv;
+  }
+  function getWorker() {
+    if (worker || noWorker) return worker;
+    try {
+      const src = `${PlanetTex.source}(self);self.onmessage=(e)=>{const{b,W,H}=e.data;const px=self.PlanetTex.build(b,W,H);self.postMessage({n:b.n,W,H,buf:px.buffer},[px.buffer]);};`;
+      // desktop (file://): an in-memory worker; phone/web: the worker file (its page rules allow only that)
+      worker = location.protocol === 'file:' ? new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))) : new Worker('locations/planet-tex-worker.js');
+      worker.onmessage = (e) => {
+        const { n, W, H, buf } = e.data, px = new Uint8ClampedArray(buf);
+        waiting.delete(n);
+        TEX.set(n, { cv: toCanvas(px, W, H), W, H, px, hd: true, used: Date.now() });
+        const hd = [...TEX.entries()].filter(([, t]) => t.hd).sort((a, b) => a[1].used - b[1].used);
+        while (hd.length > KEEP) TEX.delete(hd.shift()[0]); // the sharp ones are 8 MB each
+        for (const f of redraws) f(n);
+      };
+      worker.onerror = () => { noWorker = true; worker = null; waiting.clear(); };
+    } catch { noWorker = true; }
+    return worker;
+  }
+  function texture(b) {
+    let t = TEX.get(b.n);
+    if (!t) { const px = PlanetTex.build(b, SD, SD / 2); t = { cv: toCanvas(px, SD, SD / 2), W: SD, H: SD / 2, px, hd: false }; TEX.set(b.n, t); }
+    t.used = Date.now();
+    if (!t.hd && !waiting.has(b.n) && getWorker()) {
+      waiting.add(b.n);
+      worker.postMessage({ b: { n: b.n, r: b.r, col: b.col, hab: b.hab, lore: b.lore, t: b.t }, W: HD, H: HD / 2 });
     }
-    ctx.putImageData(img, 0, 0);
-    const t = { cv, W, H, px: d };
-    TEX.set(b.n, t);
     return t;
   }
 
@@ -101,13 +77,14 @@ window.PlanetView = (() => {
     // ---- flat map ----
     const kpd = () => (S.w / 360) * S.zoom; // pixels per degree
     function mapXY(lat, lon) { const k = kpd(); return [S.w / 2 + wrap(lon - S.cLon) * k, S.h / 2 - (lat - S.cLat) * k]; }
-    function mapLL(x, y) { const k = kpd(); const lat = S.cLat + (S.h / 2 - y) / k; return Math.abs(lat) > 90 ? null : { lat, lon: wrap(S.cLon + (x - S.w / 2) / k) }; }
+    function mapLL(x, y) { const k = kpd(); if (!(k > 0)) return null; const lat = S.cLat + (S.h / 2 - y) / k; return Math.abs(lat) > 90 ? null : { lat, lon: wrap(S.cLon + (x - S.w / 2) / k) }; }
     function fixMap() { const half = S.h / 2 / kpd(); S.cLat = half >= 90 ? 0 : clamp(S.cLat, -90 + half, 90 - half); S.cLon = wrap(S.cLon); }
     function drawMap(sub) {
       const tx = texture(S.b), k = kpd(), top = S.h / 2 - (90 - S.cLat) * k;
       for (const add of [-360, 0, 360]) {
         const x = S.w / 2 + (-180 - S.cLon + add) * k;
         if (x > S.w || x + 360 * k < 0) continue;
+        ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(tx.cv, x, top, 360 * k, 180 * k);
         if (sub && maxShade()) ctx.drawImage(shade, x, top, 360 * k, 180 * k);
       }
@@ -142,7 +119,7 @@ window.PlanetView = (() => {
     }
     function drawGlobe(sub, dpr) {
       const tx = texture(S.b), R = gR(), cx = S.w / 2, cy = S.h / 2;
-      const q = S.fast ? 0.5 : Math.min(dpr, 1.5), n = Math.max(2, Math.round(2 * R * q));
+      const q = S.fast ? 0.5 : Math.min(dpr, 2), n = Math.max(2, Math.round(2 * R * q));
       off.width = n; off.height = n;
       const oc = off.getContext('2d'), im = oc.createImageData(n, n), d = im.data, px = tx.px, TW = tx.W, TH = tx.H;
       const p0 = S.gLat * RAD, sp0 = Math.sin(p0), cp0 = Math.cos(p0), max = maxShade();
@@ -154,13 +131,23 @@ window.PlanetView = (() => {
           if (rr > 1) continue;
           const z = Math.sqrt(1 - rr), sp = z * sp0 + y * cp0, lat = Math.asin(sp);
           const lon = S.gLon * RAD + Math.atan2(x, z * cp0 - y * sp0);
-          let u = Math.floor((((lon * DEG + 180) % 360 + 360) % 360) / 360 * TW), v = Math.floor((90 - lat * DEG) / 180 * TH);
-          if (v >= TH) v = TH - 1;
-          const t = (v * TW + u) * 4;
+          // blend the four nearest surface pixels (smooth when zoomed in), or just the nearest while dragging
+          const fu = ((((lon * DEG + 180) % 360) + 360) % 360) / 360 * TW - 0.5, fv = clamp((90 - lat * DEG) / 180 * TH - 0.5, 0, TH - 1);
+          let u0 = Math.floor(fu), v0 = Math.floor(fv);
+          const du = fu - u0, dv = fv - v0, u1 = (u0 + 1) % TW, v1 = Math.min(TH - 1, v0 + 1);
+          u0 = (u0 + TW) % TW;
+          const t = (v0 * TW + u0) * 4, t2 = (v0 * TW + u1) * 4, t3 = (v1 * TW + u0) * 4, t4 = (v1 * TW + u1) * 4;
           let f = 0.5 + 0.5 * Math.pow(z, 0.6); // a little darker towards the edge
           if (sub && max) { const alt = Math.asin(clamp(sp * sd + Math.cos(lat) * cd * Math.cos(lon - sub.lon * RAD), -1, 1)) * DEG; f *= 1 - NIGHT(alt, max); }
           const o = (j * n + i) * 4;
-          d[o] = px[t] * f; d[o + 1] = px[t + 1] * f; d[o + 2] = px[t + 2] * f + (1 - f) * 10; d[o + 3] = 255;
+          if (S.fast) { d[o] = px[t] * f; d[o + 1] = px[t + 1] * f; d[o + 2] = px[t + 2] * f + (1 - f) * 10; }
+          else {
+            const a = (1 - du) * (1 - dv), bq = du * (1 - dv), c = (1 - du) * dv, e = du * dv;
+            d[o] = (px[t] * a + px[t2] * bq + px[t3] * c + px[t4] * e) * f;
+            d[o + 1] = (px[t + 1] * a + px[t2 + 1] * bq + px[t3 + 1] * c + px[t4 + 1] * e) * f;
+            d[o + 2] = (px[t + 2] * a + px[t2 + 2] * bq + px[t3 + 2] * c + px[t4 + 2] * e) * f + (1 - f) * 10;
+          }
+          d[o + 3] = 255;
         }
       }
       oc.putImageData(im, 0, 0);
@@ -233,6 +220,9 @@ window.PlanetView = (() => {
 
     function draw() {
       if (!S.b || !cv.isConnected) return;
+      // never get stuck on a broken view: a bad number puts that view back to its start
+      if (![S.cLon, S.cLat, S.zoom].every(Number.isFinite)) { S.cLon = 0; S.cLat = 0; S.zoom = 1; }
+      if (![S.gLon, S.gLat, S.gZoom].every(Number.isFinite)) { S.gLon = 0; S.gLat = 15; S.gZoom = 1; }
       const dpr = size();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, S.w, S.h);
@@ -244,6 +234,8 @@ window.PlanetView = (() => {
     }
     let raf = 0;
     const soon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
+    const onTex = (n) => { if (S.b && S.b.n === n) soon(); }; // the sharp surface arrived
+    redraws.add(onTex);
 
     // ---- mouse, touch and keys ----
     let drag = null;
@@ -287,7 +279,7 @@ window.PlanetView = (() => {
       if (S.mode === 'globe') { S.gZoom = clamp(S.gZoom * f, 0.6, 6); soon(); return; }
       const before = mapLL(x, y);
       S.zoom = clamp(S.zoom * f, 1, 12);
-      if (before) { const k = kpd(); S.cLon = before.lon - (x - S.w / 2) / k; S.cLat = before.lat + (y - S.h / 2) / k; }
+      if (before && kpd() > 0) { const k = kpd(); S.cLon = before.lon - (x - S.w / 2) / k; S.cLat = before.lat + (y - S.h / 2) / k; }
       soon();
     }
     function setFull(on) {
@@ -329,7 +321,7 @@ window.PlanetView = (() => {
       },
       get: () => ({ mode: S.mode, shadow: S.shadow, labels: S.labels, spot: S.spot }),
       draw: soon,
-      destroy() { ro.disconnect(); document.removeEventListener('keydown', onKey, true); document.body.classList.remove('pv-open'); },
+      destroy() { redraws.delete(onTex); ro.disconnect(); document.removeEventListener('keydown', onKey, true); document.body.classList.remove('pv-open'); },
     };
   }
 
