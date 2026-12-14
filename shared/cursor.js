@@ -22,7 +22,7 @@ window.ShipCursor = (() => {
   let lastMove = 0, raf = 0, last = 0, spin = 0, gun = 1;
   const lasers = [], parts = [], flashes = [];
 
-  const TEXT = 'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]):not([type=color]):not([type=file]), textarea, [contenteditable]:not([contenteditable=false])';
+  const TEXT = 'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]):not([type=color]):not([type=file]), textarea, [contenteditable]:not([contenteditable=false]), [data-noshoot]'; // [data-noshoot]: a surface you point at (the planet view), never shoot
   let HOT = 'button, a[href], select, label, summary, [role=button], [data-go]';
 
   // Everything the app's own CSS gives a hand cursor counts as clickable, so the

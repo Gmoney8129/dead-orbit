@@ -1,0 +1,523 @@
+// Locations: a travel guide to Stanton, Pyro and Nyx. Every planet, moon and place with
+// its lore, what it has (refuel, repair, shops...), the local time and whether it's day or
+// night there right now, a map of the system and of each body, your own coordinates,
+// saved spots, a distance helper and "you are here" from the Game Log (desktop).
+// Data: shared/location-data.js (SC_NAV). Maths: locations/nav-time.js (NavTime).
+Views.locations = (() => {
+  const { esc } = UI;
+  const N = window.NavTime;
+  const D = () => window.SC_NAV || { systems: [], bodies: [], places: [] };
+  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch { return d; } };
+  const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+  const st = { sys: 'Stanton', body: '', q: '', kind: 'all', light: 'all', tool: 'places', layers: { lagrange: false }, qd: '', pv: { mode: 'map', shadow: 1, labels: true }, hide: [], ...load('nav.opt', {}) };
+  const saveOpt = () => store('nav.opt', { sys: st.sys, body: st.body, kind: st.kind, light: st.light, tool: st.tool, layers: st.layers, qd: st.qd, pv: st.pv, hide: st.hide });
+  let when = null; // a chosen moment for day and night (null = now)
+  const T = () => when || Date.now();
+  let spots = load('nav.spots', []); // [{ id, name, body, p: [x,y,z], place? }]
+  const saveSpots = () => store('nav.spots', spots);
+  const coords = { body: '', mode: 'll', lat: '', lon: '', alt: '0', x: '', y: '', z: '', name: '' };
+  const route = { from: '', to: '' };
+  let open = ''; // the place shown in detail
+  let here = null; // { place, body, route } from the Game Log
+  let root = null, timer = null, more = 0;
+
+  // Place kinds, grouped for the filter chips (and their colours on the maps).
+  const KINDS = [
+    ['all', 'All'],
+    ['city', 'Cities', /^(City|Landing zone|Spaceport)$/],
+    ['station', 'Stations', /station|Asteroid base|Prison/i],
+    ['outpost', 'Outposts', /^(Outpost|Settlement|Depot|Distribution center|Scrapyard)$/],
+    ['bunker', 'Bunkers & bases', /bunker|Forward operating base|Emergency shelter|Planetary alignment|laser platform/i],
+    ['other', 'Other', null],
+  ];
+  const kindOf = (p) => { for (const [k, , re] of KINDS) if (re && re.test(p.t)) return k; return 'other'; };
+  const COLOR = { city: '#ffd166', station: '#5ad1ff', outpost: '#8cff9e', bunker: '#ff6b81', other: '#c39bff' };
+
+  const bodiesOf = (sys) => D().bodies.filter((b) => b.sys === sys);
+  const placesOf = (sys) => D().places.filter((p) => p.sys === sys);
+  const sysInfo = (sys) => D().systems.find((s) => s.n === sys) || { n: sys, lore: '' };
+  const bodyLine = (b) => { const x = N.body(b); if (!x) return ''; const par = x.t === 'Moon' ? N.body(x.parent) : null; return par ? `${esc(x.n)} · ${esc(par.n)}` : esc(x.n); };
+  const pid = (p) => encodeURIComponent(p.n);
+
+  // ---- time text ----
+  const pad = (n) => String(n).padStart(2, '0');
+  const span = (ms) => { const m = Math.max(0, Math.round(ms / 60e3)); return m >= 60 ? `${Math.floor(m / 60)}h ${pad(m % 60)}m` : `${m} min`; };
+  const PHASE_CLASS = (ph) => (/night/i.test(ph) ? 'night' : /Dawn|Dusk/.test(ph) ? 'twi' : /rise|set|Evening/.test(ph) ? 'low' : /space/i.test(ph) ? 'space' : 'day');
+  function timeCell(where, pos) {
+    const a = N.at(where, T(), pos);
+    if (!a || a.inSpace) { const pl = typeof where === 'string' ? N.place(where) : where, bb = pl && N.body(pl.b); return `<span class="nv-ph space">${a && a.noData && bb && /Planet|Moon/.test(bb.t) ? 'No day data' : 'In space'}</span>`; }
+    const next = a.riseAt && a.setAt ? (a.riseAt < a.setAt ? `starrise in ${span(a.riseAt - T())}` : `starset in ${span(a.setAt - T())}`) : '';
+    return `<b class="nv-clock">${N.clock(a.local)}</b><span class="nv-ph ${PHASE_CLASS(a.phase)}">${esc(a.phase)}</span>${next ? `<small>${next}</small>` : ''}`;
+  }
+
+  // ---- screen ----
+  function render(el, params = {}) {
+    root = el;
+    if (params.q != null) { const p = N.place(params.q); if (p) { st.sys = p.sys; st.body = p.b; open = p.n; st.tool = 'places'; st.q = ''; } else { const b = N.body(params.q); if (b) { st.sys = b.sys; st.body = b.n; st.q = ''; } else st.q = String(params.q); } }
+    if (params.place) { const p = N.place(params.place); if (p) { st.sys = p.sys; st.body = p.b; open = p.n; st.tool = 'places'; } }
+    if (!D().systems.some((s) => s.n === st.sys)) st.sys = 'Stanton';
+    more = 0;
+    root.innerHTML = `
+      <div class="nv">
+        <div class="view-head">
+          <div><h1>Locations</h1><div class="sub" id="nv-sub"></div></div>
+          <span class="grow"></span>
+          <div class="nv-here" id="nv-here"></div>
+          <div class="mn-chips nv-sys">${D().systems.map((s) => `<button class="mn-chip ${s.n === st.sys ? 'on' : ''}" data-sys="${esc(s.n)}">${esc(s.n)}</button>`).join('')}</div>
+          <input class="nv-q" id="nv-q" placeholder="Search places, planets, moons…" value="${esc(st.q)}" />
+          ${window.DataSync ? DataSync.button('locations') : ''}
+        </div>
+        <div class="nv-body">
+          <div class="nv-left scroll">
+            <section class="panel nv-map-p" style="--i:0"><div class="panel-title">System map <span class="grow"></span><button class="mn-chip nv-sm ${st.layers.lagrange ? 'on' : ''}" data-layer="lagrange">Lagrange points</button></div><div id="nv-sysmap"></div><p class="hint" id="nv-syslore"></p></section>
+            <section class="panel" style="--i:1" id="nv-bodyp"></section>
+          </div>
+          <div class="nv-right">
+            <div class="mn-chips nv-tools">${[['places', 'Places'], ['coords', 'Coordinates'], ['saved', `Saved spots`], ['route', 'Distance']].map(([k, l]) => `<button class="mn-chip ${st.tool === k ? 'on' : ''}" data-tool="${k}">${l}</button>`).join('')}</div>
+            <div class="nv-tool scroll" id="nv-tool"></div>
+          </div>
+        </div>
+        <p class="nv-credit">Positions, day lengths and places from the game files as collated by the Murphy Exploration Group (via VerseTime) · services from UEX · lore from the Star Citizen Wiki.</p>
+      </div>`;
+    root.addEventListener('click', onClick);
+    root.addEventListener('input', onInput);
+    root.addEventListener('change', onInput);
+    paintAll();
+    clearInterval(timer);
+    timer = setInterval(tick, 5000);
+    findHere();
+  }
+
+  function paintAll() { paintSub(); paintSysMap(); paintBody(); paintTool(); paintHere(); }
+
+  function paintSub() {
+    const s = root.querySelector('#nv-sub');
+    if (s) s.textContent = `${st.sys} · ${placesOf(st.sys).length} places on ${((n) => `${n} planet${n === 1 ? '' : 's'} and moon${n === 1 ? '' : 's'}`)(bodiesOf(st.sys).filter((b) => /Planet|Moon/.test(b.t)).length)} · ${when ? 'day and night shown for ' + new Date(when).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'local times update live'}`;
+    const l = root.querySelector('#nv-syslore');
+    if (l) { const i = sysInfo(st.sys); l.textContent = (i.aff ? i.aff + '. ' : '') + (i.lore || ''); }
+  }
+
+  // ---- system map: the star in the middle, planets and moons where they sit (seen from above) ----
+  function paintSysMap() {
+    const box = root.querySelector('#nv-sysmap');
+    if (!box) return;
+    const star = bodiesOf(st.sys).find((b) => b.t === 'Star' && b.p);
+    const all = bodiesOf(st.sys).filter((b) => b.p && b !== star && (st.layers.lagrange || !/Lagrange/.test(b.t)) && !/Jump/.test(b.t));
+    const W = 520, H = 420, C = [W / 2, H / 2];
+    if (!star || !all.length) {
+      const list = bodiesOf(st.sys).filter((b) => b.t !== 'Star');
+      box.innerHTML = `<p class="hint">No map data for ${esc(st.sys)} yet. Its planets, belts and places:</p><div class="mn-chips">${list.map((b) => `<button class="mn-chip ${st.body === b.n ? 'on' : ''}" data-body="${esc(b.n)}">${esc(b.n)}</button>`).join('')}</div>`;
+      return;
+    }
+    // Planets are far apart and moons close in: square-root distances so both show.
+    const planets = all.filter((b) => !/Moon/.test(b.t) && !(N.body(b.parent) && N.body(b.parent).t === 'Planet'));
+    const maxD = Math.max(...planets.map((b) => Math.hypot(b.p[0] - star.p[0], b.p[1] - star.p[1])), 1);
+    const R = Math.min(W, H) / 2 - 34;
+    const posOf = new Map();
+    const place = (b) => {
+      if (posOf.has(b.n)) return posOf.get(b.n);
+      const par = N.body(b.parent);
+      let xy;
+      if (b.t === 'Moon' && par && par.p) {
+        const pp = place(par);
+        const a = Math.atan2(b.p[1] - par.p[1], b.p[0] - par.p[0]);
+        const sibs = all.filter((m) => m.t === 'Moon' && m.parent === b.parent).sort((m1, m2) => Math.hypot(m1.p[0] - par.p[0], m1.p[1] - par.p[1]) - Math.hypot(m2.p[0] - par.p[0], m2.p[1] - par.p[1]));
+        const r = 16 + 9 * sibs.indexOf(b);
+        xy = [pp[0] + Math.cos(a) * r, pp[1] - Math.sin(a) * r];
+      } else {
+        const dx = b.p[0] - star.p[0], dy = b.p[1] - star.p[1];
+        const d = Math.sqrt(Math.hypot(dx, dy) / maxD) * R, a = Math.atan2(dy, dx);
+        xy = [C[0] + Math.cos(a) * d, C[1] - Math.sin(a) * d];
+      }
+      posOf.set(b.n, xy);
+      return xy;
+    };
+    const orbits = planets.filter((b) => b.t === 'Planet').map((b) => { const xy = place(b); return `<circle class="nv-orbit" cx="${C[0]}" cy="${C[1]}" r="${Math.hypot(xy[0] - C[0], xy[1] - C[1]).toFixed(1)}"/>`; }).join('');
+    const dots = all.map((b) => {
+      const [x, y] = place(b);
+      const big = b.t === 'Planet', moon = b.t === 'Moon', lag = /Lagrange/.test(b.t);
+      const col = b.col ? `rgb(${b.col.join(',')})` : big ? 'var(--accent)' : '#9fb3c8';
+      const r = big ? 7 : moon ? 3.6 : 2;
+      const n = placesOf(st.sys).filter((p) => p.b === b.n).length;
+      return `<g class="nv-dot ${st.body === b.n ? 'on' : ''}" data-body="${esc(b.n)}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${col}"/>${st.body === b.n ? `<circle class="nv-sel" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r + 5}"/>` : ''}${big || (st.body === b.n) || (moon && st.body && (b.parent === st.body || N.body(st.body) && N.body(st.body).parent === b.parent)) ? `<text x="${(x + r + 4).toFixed(1)}" y="${(y + 4).toFixed(1)}">${esc(b.n)}</text>` : ''}<title>${esc(b.n)} · ${esc(b.t)}${n ? ` · ${n} places` : ''}${lag ? '' : b.day ? ` · ${b.day} h day` : ''}</title></g>`;
+    }).join('');
+    box.innerHTML = `<svg class="nv-svg" viewBox="0 0 ${W} ${H}"><circle cx="${C[0]}" cy="${C[1]}" r="11" class="nv-starc"/><text class="nv-starname" x="${C[0]}" y="${C[1] + 26}" text-anchor="middle">${esc(star.n)}</text>${orbits}${dots}</svg>`;
+  }
+
+  // ---- the chosen planet or moon: a map or globe with day and night, its places, lore and stats ----
+  let pv = null, pick = null; // pick: what was clicked on the planet { place } or { lat, lon }
+  function bodyPlaces(b) {
+    const rank = Object.fromEntries(KINDS.map(([k], i) => [k, i]));
+    const out = [];
+    for (const p of placesOf(b.sys)) {
+      if (p.b !== b.n || !p.p) continue;
+      const ll = N.latLon(b, p.p), k = kindOf(p);
+      if (N.offGround(p, b, ll) || st.hide.includes(k)) continue;
+      out.push({ n: p.n, t: p.t, lat: ll.lat, lon: ll.lon, color: COLOR[k], rank: rank[k] });
+    }
+    if (!st.hide.includes('spots')) for (const s of spots) if (s.body === b.n && !s.place) { const ll = N.latLon(b, s.p); out.push({ n: s.name, t: 'Your spot', lat: ll.lat, lon: ll.lon, color: '#ffffff', rank: 9, spot: true }); }
+    return out;
+  }
+  function paintBody() {
+    const el = root.querySelector('#nv-bodyp');
+    if (!el) return;
+    const b = N.body(st.body);
+    el.classList.toggle('has', !!(b && b.sys === st.sys));
+    if (pv) { pv.destroy(); pv = null; }
+    if (!b || b.sys !== st.sys) { el.innerHTML = `<div class="panel-title">Planets and moons</div><p class="hint">Pick a planet or moon on the map to see it as a map or a globe with day and night, its places and lore. Click anywhere on it for that spot's local time.</p>`; return; }
+    const here = placesOf(st.sys).filter((p) => p.b === b.n);
+    const moons = bodiesOf(st.sys).filter((m) => m.t === 'Moon' && m.parent === b.n);
+    const par = N.body(b.parent);
+    const stats = [
+      [b.t === 'Moon' ? 'Planetary moon' : b.r > 5000 ? 'Gas giant' : 'Planet', b.des || ''],
+      b.hab != null ? [b.hab ? 'Habitable' : 'Uninhabitable', 'Star Citizen Wiki'] : null,
+      par && par.t !== 'Star' ? ['Orbits', par.n] : null,
+      b.r ? ['Radius', `${Math.round(b.r).toLocaleString()} km`] : null,
+      b.day ? ['Length of day', `${b.day} h real time`] : b.r ? ['Length of day', 'doesn\'t turn'] : null,
+      ['Places', here.length],
+      moons.length ? ['Moons', moons.map((m) => m.n).join(', ')] : null,
+    ].filter(Boolean);
+    const view = b.r && b.q;
+    el.innerHTML = `<div class="panel-title">${esc(b.n)}${b.des ? ` <small class="nv-des">${esc(b.des)}</small>` : ''} <span class="grow"></span>${moons.map((m) => `<button class="mn-chip nv-sm" data-body="${esc(m.n)}">${esc(m.n)}</button>`).join('')}${par && par.t === 'Planet' ? `<button class="mn-chip nv-sm" data-body="${esc(par.n)}">↑ ${esc(par.n)}</button>` : ''}</div>
+      ${view ? '<div id="nv-pv"></div>' : '<p class="hint">No surface data for this one, so there is no map.</p>'}
+      <div class="nv-stats">${stats.map(([k, v]) => `<div><b>${esc(String(k))}</b><small>${esc(String(v))}</small></div>`).join('')}</div>
+      ${b.lore ? `<p class="nv-lore">${esc(b.lore)}</p>` : ''}`;
+    if (!view) return;
+    pv = PlanetView.mount(el.querySelector('#nv-pv'), {
+      places: () => bodyPlaces(b),
+      time: T,
+      selected: () => open,
+      onPick: (x) => { pick = x.place ? { place: x.place } : { lat: x.lat, lon: x.lon }; if (x.place && N.place(x.place)) { open = x.place; if (st.tool !== 'places') st.tool = 'places'; paintTool(); const row = root.querySelector(`[data-row="${CSS.escape(open)}"]`); if (row) row.scrollIntoView({ block: 'nearest' }); } paintSpot(); },
+      onChange: (o) => { Object.assign(st.pv, o); saveOpt(); },
+    });
+    pv.set({ mode: st.pv.mode, shadow: st.pv.shadow, labels: st.pv.labels });
+    pv.show(b);
+    pv.top.innerHTML = pvBar();
+    pick = null;
+    const o = open && N.place(open);
+    if (o && o.b === b.n && o.p) { const ll = N.latLon(b, o.p); if (!N.offGround(o, b, ll)) { pv.focus(ll.lat, ll.lon, false); pick = { place: o.n }; } }
+    paintSpot();
+  }
+  const localInput = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  function pvBar() {
+    const chip = (attr, v, cur, label) => `<button class="mn-chip nv-sm ${cur === v ? 'on' : ''}" data-${attr}="${v}">${label}</button>`;
+    return `<div class="nv-pvbar">
+        <div class="nv-seg">${chip('pvmode', 'map', st.pv.mode, '▭ Map')}${chip('pvmode', 'globe', st.pv.mode, '◍ Globe')}</div>
+        <div class="nv-seg"><small>Shadow</small>${chip('pvshade', '0', String(st.pv.shadow), 'Off')}${chip('pvshade', '1', String(st.pv.shadow), 'Soft')}${chip('pvshade', '2', String(st.pv.shadow), 'Dark')}</div>
+        <label class="nv-when ${when ? 'set' : ''}"><small>Day / night at</small><input type="datetime-local" data-when value="${localInput(T())}"/>${when ? '<button class="mn-chip nv-sm on" data-now>Back to now</button>' : ''}</label>
+      </div>
+      <div class="nv-layers">${KINDS.slice(1).map(([k, l]) => `<button class="nv-lay ${st.hide.includes(k) ? '' : 'on'}" data-hide="${k}"><i style="background:${COLOR[k]}"></i>${l}</button>`).join('')}<button class="nv-lay ${st.hide.includes('spots') ? '' : 'on'}" data-hide="spots"><i style="background:#fff"></i>My spots</button><span class="nv-lay sun"><i></i>Star overhead</span><span class="grow"></span><small class="hint">Drag to ${st.pv.mode === 'globe' ? 'turn' : 'move'} · scroll to zoom · click anywhere for its local time</small></div>`;
+  }
+
+  // What's at the spot clicked on the planet (or the place picked): local time, day or night, nearest places.
+  function paintSpot() {
+    if (!pv) return;
+    const el = pv.bottom, b = N.body(st.body);
+    if (!pick || !b) { el.innerHTML = ''; return; }
+    const p = pick.place ? N.place(pick.place) : null;
+    const pos = p ? p.p : N.fromLatLon(b, pick.lat, pick.lon, 0);
+    const a = p ? N.at(p, T()) : N.at(b.n, T(), pos);
+    const ll = N.latLon(b, pos);
+    const near = N.nearest(b, pos, 5, (x) => !p || x.n !== p.n);
+    const rows = [];
+    if (a && a.riseAt) rows.push(['Next starrise', `${UI.fmt.time(a.riseAt)} your time · in ${span(a.riseAt - T())} · local ${N.clock(a.rise)}`], ['Next starset', `${UI.fmt.time(a.setAt)} your time · in ${span(a.setAt - T())} · local ${N.clock(a.set)}`], ['Daylight', `${Math.round(a.light * 60)} of every ${Math.round(b.day * 60)} min`]);
+    rows.push(['Latitude, longitude', `${ll.lat.toFixed(3)}°, ${ll.lon.toFixed(3)}°`], ['x, y, z', pos.map((v) => v.toFixed(2)).join(', ') + ' km']);
+    el.innerHTML = `<div class="nv-spot">
+      <div class="nv-spot-h"><div><b>${p ? esc(p.n) : 'Spot on ' + esc(b.n)}</b><small>${p ? esc(p.t) + ' · ' : ''}${esc(b.n)}${when ? ` · at ${esc(new Date(when).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))}` : ''}</small></div><button class="nv-x" data-spotclose title="Close">✕</button></div>
+      <div class="nv-spot-b"><div class="nv-time big" data-spottime>${a && !a.inSpace ? `<b class="nv-clock">${N.clock(a.local)}</b><span class="nv-ph ${PHASE_CLASS(a.phase)}">${esc(a.phase)}</span>` : '<span class="nv-ph space">In space</span>'}</div>
+      <div class="nv-kv">${rows.map(([k, v]) => `<small>${esc(k)}</small><span>${esc(v)}</span>`).join('')}</div></div>
+      ${near.length ? `<div class="nv-near"><small>Nearest places</small>${near.map((x) => `<button class="mn-chip nv-sm" data-open="${esc(x.p.n)}">${esc(x.p.n)} · ${x.km < 10 ? x.km.toFixed(1) : Math.round(x.km)} km</button>`).join('')}</div>` : ''}
+      <div class="nv-acts">${p ? '' : `<input data-spotname placeholder="Name this spot"/><button class="btn-secondary" data-savespot>Save spot</button>`}<button class="btn-secondary" data-spotcoords>Use as coordinates</button>${p ? `<button class="btn-secondary" data-from="${esc(p.n)}">Distance from here</button>` : ''}</div>
+    </div>`;
+  }
+  const paintFlat = () => { if (pv) pv.draw(); };
+
+  // ---- right side ----
+  function paintTool() {
+    const el = root.querySelector('#nv-tool');
+    if (!el) return;
+    root.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === st.tool));
+    if (st.tool === 'coords') el.innerHTML = coordsHtml();
+    else if (st.tool === 'saved') el.innerHTML = savedHtml();
+    else if (st.tool === 'route') el.innerHTML = routeHtml();
+    else el.innerHTML = placesHtml();
+    if (st.tool === 'route') paintRoute();
+    if (st.tool === 'coords') paintCoords();
+  }
+
+  function filtered() {
+    const q = N.norm(st.q);
+    let list = q ? D().places.filter((p) => N.norm(p.n).includes(q) || N.norm(p.b).includes(q) || N.norm(p.t).includes(q)) : placesOf(st.sys);
+    if (!q && st.body) list = list.filter((p) => p.b === st.body || (N.body(p.b) && N.body(p.b).parent === st.body));
+    if (st.kind !== 'all') list = list.filter((p) => kindOf(p) === st.kind);
+    if (st.light !== 'all') list = list.filter((p) => { const a = N.at(p, T()); if (!a || a.inSpace) return false; return st.light === 'day' ? N.isDay(a) : !N.isDay(a); });
+    // Cities first, then stations, outposts, bunkers; places without positions last.
+    const rank = Object.fromEntries(KINDS.map(([k], i) => [k, i]));
+    const key = (p) => [p.p ? 0 : 1, rank[kindOf(p)], p.b, p.n];
+    return list.slice().sort((a, b) => { const x = key(a), y = key(b); for (let i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1; return 0; });
+  }
+
+  function placesHtml() {
+    const list = filtered();
+    const shown = list.slice(0, 120 + more);
+    const b = N.body(st.body);
+    return `<div class="mn-chips">${KINDS.map(([k, l]) => `<button class="mn-chip nv-sm ${st.kind === k ? 'on' : ''}" data-kind="${k}">${l}</button>`).join('')}</div>
+      <div class="mn-chips">${[['all', 'Any time'], ['day', 'Daytime now'], ['night', 'Night now']].map(([k, l]) => `<button class="mn-chip nv-sm ${st.light === k ? 'on' : ''}" data-light="${k}">${l}</button>`).join('')}
+      ${st.body && !st.q ? `<span class="grow"></span><button class="mn-chip nv-sm on" data-body="">${esc(b ? b.n : st.body)} ✕</button>` : ''}</div>
+      <div class="nv-count">${list.length} place${list.length === 1 ? '' : 's'}${st.q ? ` matching “${esc(st.q)}”` : st.body ? ` on and around ${esc(st.body)}` : ` in ${esc(st.sys)}`}</div>
+      <div class="nv-list">${shown.map(rowHtml).join('') || '<p class="hint">Nothing matches.</p>'}</div>
+      ${list.length > shown.length ? `<button class="btn-secondary nv-more" data-more>Show ${Math.min(120, list.length - shown.length)} more</button>` : ''}`;
+  }
+
+  function rowHtml(p) {
+    const saved = spots.some((s) => s.place === p.n);
+    const svc = N.services(p);
+    return `<div class="nv-row ${open === p.n ? 'open' : ''}" data-row="${esc(p.n)}">
+      <div class="nv-main" data-open="${esc(p.n)}">
+        <i class="nv-k" style="background:${COLOR[kindOf(p)]}"></i>
+        <div class="nv-name"><b>${esc(p.n)}</b><small>${esc(p.t)} · ${bodyLine(p.b)}${p.sys !== st.sys ? ` · ${esc(p.sys)}` : ''}</small></div>
+        <div class="nv-time" data-time="${esc(p.n)}">${timeCell(p)}</div>
+        <button class="nv-star ${saved ? 'on' : ''}" data-save="${esc(p.n)}" title="${saved ? 'Saved: click to remove' : 'Save this spot'}">★</button>
+      </div>
+      ${svc.length ? `<div class="nv-svc">${svc.map((s) => `<span>${esc(s)}</span>`).join('')}</div>` : ''}
+      ${open === p.n ? detailHtml(p) : ''}
+    </div>`;
+  }
+
+  function detailHtml(p) {
+    const b = N.body(p.b);
+    const a = N.at(p, T());
+    const rows = [];
+    if (a && a.lat != null) rows.push(['Latitude / longitude', `${a.lat.toFixed(3)}°, ${a.lon.toFixed(3)}°`], ['Height', `${a.alt >= 0 ? '' : '−'}${Math.abs(a.alt).toFixed(2)} km ${a.alt >= 0 ? 'above' : 'below'} the surface`]);
+    if (p.p) rows.push(['Position on ' + (b ? b.n : p.b), `x ${p.p[0]}, y ${p.p[1]}, z ${p.p[2]} km`]);
+    if (a && a.riseAt) rows.push(['Next starrise', `${UI.fmt.time(a.riseAt)} your time (in ${span(a.riseAt - T())}) · local ${N.clock(a.rise)}`], ['Next starset', `${UI.fmt.time(a.setAt)} your time (in ${span(a.setAt - T())}) · local ${N.clock(a.set)}`], ['Daylight', `${(a.light * 60).toFixed(0)} min of each ${Math.round(b.day * 60)} min day`]);
+    if (p.in) rows.push(['Inside', p.in]);
+    rows.push(['Quantum marker', p.qt || /Q/.test(p.s || '') ? 'Yes' : 'Not listed']);
+    const near = p.p && b && b.r ? N.nearest(b, p.p, 6, (x) => x.n !== p.n) : [];
+    return `<div class="nv-detail">
+      <div class="nv-kv">${rows.map(([k, v]) => `<small>${esc(k)}</small><span>${esc(String(v))}</span>`).join('')}</div>
+      ${near.length ? `<div class="nv-near"><small>Nearest places</small>${near.map((x) => `<button class="mn-chip nv-sm" data-open="${esc(x.p.n)}">${esc(x.p.n)} · ${x.km < 10 ? x.km.toFixed(1) : Math.round(x.km)} km</button>`).join('')}</div>` : ''}
+      <div class="nv-acts">
+        <button class="btn-secondary" data-from="${esc(p.n)}">Distance from here</button>
+        <button class="btn-secondary" data-to="${esc(p.n)}">Distance to here</button>
+        ${p.p && b && b.r ? `<button class="btn-secondary" data-usecoords="${esc(p.n)}">Use as coordinates</button>` : ''}
+        <button class="btn-secondary" data-find="${esc(p.n)}">Shops here (Find It)</button>
+        ${p.wiki ? `<button class="btn-secondary" data-url="${esc(p.wiki)}">Wiki page</button>` : ''}
+      </div></div>`;
+  }
+
+  // ---- your own coordinates ----
+  function coordsHtml() {
+    const surf = D().bodies.filter((b) => b.r && b.q && b.sys === st.sys && /Planet|Moon/.test(b.t));
+    if (!coords.body || !surf.some((b) => b.n === coords.body)) coords.body = (surf.find((b) => b.n === st.body) || surf[0] || {}).n || '';
+    const f = (k, l, ph) => `<label><small>${l}</small><input data-c="${k}" value="${esc(coords[k])}" placeholder="${ph}" inputmode="decimal"/></label>`;
+    return `<p class="hint">Type a spot on a planet or moon (from the in-game <b>r_displayinfo</b> or a friend's coordinates) to see its local time, day and night, and the nearest places.</p>
+      <div class="nv-form">
+        <label><small>Planet or moon</small><select data-c="body">${surf.map((b) => `<option ${b.n === coords.body ? 'selected' : ''}>${esc(b.n)}</option>`).join('')}</select></label>
+        <div class="mn-chips">${[['ll', 'Latitude / longitude'], ['xyz', 'x, y, z (km)']].map(([k, l]) => `<button class="mn-chip nv-sm ${coords.mode === k ? 'on' : ''}" data-cmode="${k}">${l}</button>`).join('')}</div>
+        ${coords.mode === 'll' ? `<div class="nv-3">${f('lat', 'Latitude °', '-90 to 90')}${f('lon', 'Longitude °', '-180 to 180')}${f('alt', 'Height km', '0')}</div>` : `<div class="nv-3">${f('x', 'x km', '0.0')}${f('y', 'y km', '0.0')}${f('z', 'z km', '0.0')}</div>`}
+      </div>
+      <div id="nv-cres"></div>`;
+  }
+  function coordPos() {
+    const b = N.body(coords.body);
+    if (!b) return null;
+    if (coords.mode === 'll') {
+      const lat = parseFloat(coords.lat), lon = parseFloat(coords.lon), alt = parseFloat(coords.alt) || 0;
+      if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 360) return null;
+      return N.fromLatLon(b, lat, lon > 180 ? lon - 360 : lon, alt);
+    }
+    const v = [coords.x, coords.y, coords.z].map(parseFloat);
+    return v.every(isFinite) ? v : null;
+  }
+  function paintCoords() {
+    const el = root.querySelector('#nv-cres');
+    if (!el) return;
+    const pos = coordPos(), b = N.body(coords.body);
+    if (!pos || !b) { el.innerHTML = '<p class="hint">Enter the numbers above.</p>'; return; }
+    const ll = N.latLon(b, pos);
+    const near = N.nearest(b, pos, 6);
+    el.innerHTML = `<div class="nv-cbox"><div class="nv-time big" data-ctime>${timeCell(b.n, pos)}</div>
+      <div class="nv-kv"><small>Latitude / longitude</small><span>${ll.lat.toFixed(3)}°, ${ll.lon.toFixed(3)}°</span><small>x, y, z</small><span>${pos.map((v) => v.toFixed(3)).join(', ')} km</span><small>Height</small><span>${ll.alt.toFixed(2)} km</span></div>
+      ${near.length ? `<div class="nv-near"><small>Nearest places</small>${near.map((x) => `<button class="mn-chip nv-sm" data-open="${esc(x.p.n)}">${esc(x.p.n)} · ${x.km < 10 ? x.km.toFixed(1) : Math.round(x.km)} km</button>`).join('')}</div>` : ''}
+      <div class="nv-acts"><input data-c="name" placeholder="Name this spot" value="${esc(coords.name)}"/><button class="btn-secondary" data-savecoords>Save spot</button></div></div>`;
+  }
+
+  // ---- saved spots ----
+  function savedHtml() {
+    if (!spots.length) return '<p class="hint">Star a place (★) or save your own coordinates to keep them here, with their local time and day or night.</p>';
+    return `<div class="nv-list">${spots.map((s) => {
+      const p = s.place ? N.place(s.place) : null;
+      return `<div class="nv-row"><div class="nv-main" ${p ? `data-open="${esc(p.n)}"` : ''}>
+        <i class="nv-k" style="background:${p ? COLOR[kindOf(p)] : '#fff'}"></i>
+        <div class="nv-name"><b>${esc(s.name)}</b><small>${p ? esc(p.t) + ' · ' : 'Your spot · '}${bodyLine(s.body)}</small></div>
+        <div class="nv-time" data-stime="${esc(s.id)}">${p ? timeCell(p) : timeCell(s.body, s.p)}</div>
+        <button class="nv-star on" data-unsave="${esc(s.id)}" title="Remove">✕</button></div></div>`;
+    }).join('')}</div>`;
+  }
+
+  // ---- distance between two places ----
+  function qdList() {
+    const L = window.SC_LOADOUT;
+    if (!L) return [];
+    return L.items.filter((i) => i.k === 'qd' && i.x && i.x.v).map((i) => ({ n: i.n, v: i.x.v, s: i.s })).sort((a, b) => a.s - b.s || a.n.localeCompare(b.n));
+  }
+  function routeHtml() {
+    const names = D().places.map((p) => p.n);
+    const qds = qdList();
+    return `<p class="hint">How far apart two places are: around the surface when they're on the same planet or moon, otherwise between the two bodies (they don't move in the game).</p>
+      <datalist id="nv-names">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
+      <div class="nv-form">
+        <label><small>From</small><input list="nv-names" data-r="from" value="${esc(route.from)}" placeholder="e.g. Lorville"/></label>
+        <label><small>To</small><input list="nv-names" data-r="to" value="${esc(route.to)}" placeholder="e.g. Port Tressler"/></label>
+        ${qds.length ? `<label><small>Quantum drive (for the travel time)</small><select data-r="qd"><option value="">Choose…</option>${qds.map((q) => `<option ${q.n === st.qd ? 'selected' : ''}>${esc(q.n)}</option>`).join('')}</select></label>` : ''}
+      </div><div id="nv-rres"></div>`;
+  }
+  const km = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(2)} Gm` : v >= 1e3 ? `${Math.round(v).toLocaleString()} km` : `${v.toFixed(1)} km`);
+  function paintRoute() {
+    const el = root.querySelector('#nv-rres');
+    if (!el) return;
+    const a = N.place(route.from), b = N.place(route.to);
+    if (!a || !b) { el.innerHTML = route.from || route.to ? '<p class="hint">Pick both places from the list.</p>' : ''; return; }
+    const d = N.between(a, b);
+    if (!d || d.km == null) { el.innerHTML = `<p class="hint">${d && d.otherSystem ? `They're in different systems (${esc(a.sys)} and ${esc(b.sys)}): go through the jump point.` : 'No position data for one of them.'}</p>`; return; }
+    const qd = qdList().find((q) => q.n === st.qd);
+    const tt = qd && !d.surface ? d.km / (qd.v * 1000) + (qd.sp || 0) : null; // v is in thousands of km/s; sp = spool seconds
+    const ends = new Set([a.b, b.b]);
+    const near = (p) => { const x = N.body(p.b); return ends.has(p.b) || (x && ends.has(x.parent)); }; // on either body, or its moons and Lagrange points
+    const fuelStops = D().places.filter((p) => p.sys === a.sys && /F/.test(p.s || '') && near(p)).slice(0, 8);
+    el.innerHTML = `<div class="nv-cbox"><div class="nv-dist">${km(d.km)}</div><p class="hint">${d.surface ? `Around the surface of ${esc(a.b)}.` : `Between ${esc(a.b)} and ${esc(b.b)}, centre to centre.`}${tt ? ` About <b>${tt < 60 ? Math.round(tt) + ' s' : span(tt * 1000)}</b> at full speed with the ${esc(qd.n)} (speeding up and slowing down add a little).` : ''}</p>
+      <div class="nv-kv"><small>${esc(a.n)}</small><span data-time="${esc(a.n)}">${timeCell(a)}</span><small>${esc(b.n)}</small><span data-time="${esc(b.n)}">${timeCell(b)}</span></div>
+      ${fuelStops.length ? `<div class="nv-near"><small>Refuel on the way</small>${fuelStops.map((p) => `<button class="mn-chip nv-sm" data-open="${esc(p.n)}">${esc(p.n)}</button>`).join('')}</div>` : ''}</div>`;
+  }
+
+  // ---- you are here (desktop: the Game Log's last jurisdiction and quantum route) ----
+  const JUR = { 'hurston dynamics': 'Hurston', 'crusader industries': 'Crusader', arccorp: 'ArcCorp', microtech: 'microTech', 'microtech corporation': 'microTech' };
+  function findHere() {
+    if (!App.S.boot || App.S.boot.platform === 'web') return;
+    App.call('gamelog.status').then((s) => {
+      const sum = (s && s.summary) || {};
+      const jur = String(sum.place || '').trim();
+      const body = JUR[jur.toLowerCase()] || (N.body(jur) ? N.body(jur).n : '');
+      here = jur || body ? { jur, body } : null;
+      paintHere();
+    }).catch(() => {});
+  }
+  function paintHere() {
+    const el = root && root.querySelector('#nv-here');
+    if (!el) return;
+    el.innerHTML = here ? `<button class="mn-chip nv-sm" data-here title="From the Star Citizen Game Log">📍 ${esc(here.body || here.jur)}${here.body && here.jur && here.body !== here.jur ? ` <small>(${esc(here.jur)})</small>` : ''}</button>` : '';
+  }
+
+  // ---- live times ----
+  let ticks = 0;
+  function tick() {
+    if (!root || !root.isConnected) { clearInterval(timer); return; }
+    root.querySelectorAll('[data-time]').forEach((el) => { el.innerHTML = timeCell(el.dataset.time); });
+    root.querySelectorAll('[data-stime]').forEach((el) => { const s = spots.find((x) => x.id === el.dataset.stime); if (s) el.innerHTML = s.place ? timeCell(s.place) : timeCell(s.body, s.p); });
+    const c = root.querySelector('[data-ctime]');
+    if (c) { const pos = coordPos(); if (pos) c.innerHTML = timeCell(coords.body, pos); }
+    if (!when) { if (++ticks % 3 === 0) paintFlat(); const sp = root.querySelector('[data-spottime]'); if (sp) paintSpot(); } // the night line moves slowly: redraw every 15 s
+  }
+
+  // ---- events ----
+  function onClick(e) {
+    const t = e.target.closest('[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords]');
+    if (!t) return;
+    const d = t.dataset;
+    if (d.save != null) {
+      e.stopPropagation();
+      const p = N.place(d.save);
+      const i = spots.findIndex((s) => s.place === d.save);
+      if (i >= 0) spots.splice(i, 1);
+      else if (p) spots.push({ id: 'p' + Date.now().toString(36), name: p.n, body: p.b, p: p.p, place: p.n });
+      saveSpots(); paintTool(); paintFlat();
+      return;
+    }
+    // the planet view's own controls
+    if (d.pvmode || d.pvshade != null || d.hide || d.now != null) {
+      if (d.pvmode) st.pv.mode = d.pvmode;
+      if (d.pvshade != null) st.pv.shadow = +d.pvshade;
+      if (d.hide) st.hide = st.hide.includes(d.hide) ? st.hide.filter((k) => k !== d.hide) : [...st.hide, d.hide];
+      if (d.now != null) { when = null; paintSub(); paintTool(); }
+      if (pv) { pv.set({ mode: st.pv.mode, shadow: st.pv.shadow }); pv.top.innerHTML = pvBar(); paintSpot(); }
+      saveOpt();
+      return;
+    }
+    if (d.spotclose != null) { pick = null; if (pv) pv.set({ spot: null }); paintSpot(); return; }
+    if (d.savespot != null || d.spotcoords != null) {
+      const b = N.body(st.body), p = pick && pick.place ? N.place(pick.place) : null;
+      if (!b || !pick) return;
+      const pos = p ? p.p : N.fromLatLon(b, pick.lat, pick.lon, 0), ll = N.latLon(b, pos);
+      if (d.savespot != null) {
+        const nm = (root.querySelector('[data-spotname]') || {}).value || '';
+        spots.push({ id: 'c' + Date.now().toString(36), name: nm.trim() || `Spot on ${b.n} (${ll.lat.toFixed(1)}°, ${ll.lon.toFixed(1)}°)`, body: b.n, p: pos.map((v) => Math.round(v * 1000) / 1000) });
+        saveSpots(); UI.toast('Spot saved', `${spots[spots.length - 1].name} is in Saved spots.`); if (pv) pv.set({ spot: null }); pick = null; paintSpot(); paintFlat(); if (st.tool === 'saved') paintTool();
+      } else { Object.assign(coords, { body: b.n, mode: 'll', lat: ll.lat.toFixed(4), lon: ll.lon.toFixed(4), alt: Math.max(0, ll.alt).toFixed(3), name: p ? p.n + ' (copy)' : '' }); st.tool = 'coords'; paintTool(); }
+      return;
+    }
+    if (d.sys != null) { st.sys = d.sys; st.body = ''; st.q = ''; open = ''; more = 0; const q = root.querySelector('#nv-q'); if (q) q.value = ''; root.querySelectorAll('[data-sys]').forEach((b) => b.classList.toggle('on', b.dataset.sys === st.sys)); paintAll(); }
+    else if (d.body != null) { st.body = st.body === d.body && t.closest('.nv-svg') ? '' : d.body; st.q = ''; more = 0; const q = root.querySelector('#nv-q'); if (q) q.value = ''; paintSysMap(); paintBody(); if (st.tool === 'places') paintTool(); }
+    else if (d.layer) { st.layers[d.layer] = !st.layers[d.layer]; t.classList.toggle('on', st.layers[d.layer]); paintSysMap(); }
+    else if (d.tool) { st.tool = d.tool; paintTool(); }
+    else if (d.kind) { st.kind = d.kind; more = 0; paintTool(); paintFlat(); }
+    else if (d.light) { st.light = d.light; more = 0; paintTool(); }
+    else if (d.more != null) { more += 120; paintTool(); }
+    else if (d.open != null) {
+      const p = N.place(d.open);
+      if (!p) return;
+      open = open === p.n && t.classList.contains('nv-main') ? '' : p.n;
+      if (p.sys !== st.sys || p.b !== st.body) { st.sys = p.sys; st.body = p.b; root.querySelectorAll('[data-sys]').forEach((b) => b.classList.toggle('on', b.dataset.sys === st.sys)); paintSub(); paintSysMap(); paintBody(); }
+      if (st.tool !== 'places') { st.tool = 'places'; st.q = ''; const q = root.querySelector('#nv-q'); if (q) q.value = ''; }
+      paintTool();
+      // show it on the planet too
+      const pb = N.body(p.b);
+      if (pv && open === p.n && pb && p.p) { const ll = N.latLon(pb, p.p); if (!N.offGround(p, pb, ll)) { pick = { place: p.n }; pv.focus(ll.lat, ll.lon, false); paintSpot(); } }
+      paintFlat();
+      const row = root.querySelector(`[data-row="${CSS.escape(p.n)}"]`);
+      if (row) row.scrollIntoView({ block: 'nearest' });
+    }
+    else if (d.from) { route.from = d.from; st.tool = 'route'; paintTool(); }
+    else if (d.to) { route.to = d.to; st.tool = 'route'; paintTool(); }
+    else if (d.usecoords) { const p = N.place(d.usecoords); const b = N.body(p.b); const ll = N.latLon(b, p.p); Object.assign(coords, { body: b.n, mode: 'll', lat: ll.lat.toFixed(4), lon: ll.lon.toFixed(4), alt: ll.alt.toFixed(3), name: p.n + ' (copy)' }); st.tool = 'coords'; paintTool(); }
+    else if (d.cmode) { coords.mode = d.cmode; paintTool(); }
+    else if (d.savecoords != null) {
+      const pos = coordPos();
+      if (!pos) return;
+      spots.push({ id: 'c' + Date.now().toString(36), name: coords.name.trim() || `Spot on ${coords.body}`, body: coords.body, p: pos.map((v) => Math.round(v * 1000) / 1000) });
+      saveSpots(); UI.toast('Spot saved', `${spots[spots.length - 1].name} is in Saved spots.`); paintFlat();
+    }
+    else if (d.url) App.call('app.openUrl', d.url).catch(() => {});
+    else if (d.find) App.go('finder', { q: d.find });
+    else if (d.here != null && here && here.body) { const b = N.body(here.body); if (b) { st.sys = b.sys; st.body = b.n; root.querySelectorAll('[data-sys]').forEach((x) => x.classList.toggle('on', x.dataset.sys === st.sys)); paintAll(); } }
+    if (d.unsave) { spots = spots.filter((s) => s.id !== d.unsave); saveSpots(); paintTool(); paintFlat(); }
+    saveOpt();
+  }
+
+  let qTimer = null;
+  function onInput(e) {
+    const t = e.target;
+    if (t.id === 'nv-q') { clearTimeout(qTimer); qTimer = setTimeout(() => { st.q = t.value.trim(); more = 0; if (st.tool !== 'places') st.tool = 'places'; paintTool(); }, 150); return; }
+    if (t.dataset.when != null) {
+      if (e.type !== 'change') return;
+      const ms = new Date(t.value).getTime();
+      when = isFinite(ms) ? ms : null;
+      if (pv) { pv.top.innerHTML = pvBar(); pv.draw(); paintSpot(); }
+      paintSub(); paintTool();
+      return;
+    }
+    if (t.dataset.c) {
+      coords[t.dataset.c] = t.value;
+      if (t.dataset.c === 'body' && e.type === 'change') { paintTool(); return; }
+      if (t.dataset.c !== 'name') paintCoords();
+      return;
+    }
+    if (t.dataset.r) {
+      if (t.dataset.r === 'qd') { st.qd = t.value; saveOpt(); } else route[t.dataset.r] = t.value;
+      paintRoute();
+    }
+  }
+
+  return { render, kindOf, KINDS };
+})();

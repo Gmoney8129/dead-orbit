@@ -143,7 +143,7 @@ window.App = (() => {
 
   // ---------- The tab bar: order and hidden tabs from Settings, drag to reorder ----------
   const TABS = [['dashboard', 'Events'], ['countdown', 'Countdown'], ['supplies', 'Supplies'], ['comms', 'Comms'], ['requests', 'Requests'], ['challenges', 'Challenges'], ['bugs', 'Bug Reports'], ['mining', 'Mining'],
-    ['shipyard', 'Ships'], ['parts', 'Parts'], ['finder', 'Find It'], ['dps', 'DPS'], ['fleet', 'My Fleet'], ['trade', 'Trade'], ['hangar', 'Exec Hangar'], ['wikelo', 'Wikelo'], ['crafting', 'Crafting'], ['blueprints', 'Blueprints'], ['gamelog', 'Game Log'], ['settings', 'Settings']];
+    ['shipyard', 'Ships'], ['parts', 'Parts'], ['finder', 'Find It'], ['dps', 'DPS'], ['fleet', 'My Fleet'], ['trade', 'Trade'], ['locations', 'Locations'], ['hangar', 'Exec Hangar'], ['wikelo', 'Wikelo'], ['crafting', 'Crafting'], ['blueprints', 'Blueprints'], ['gamelog', 'Game Log'], ['settings', 'Settings']];
   // Game Log reads Star Citizen's log file: the desktop app only.
   const DESKTOP_ONLY = new Set(['gamelog']);
   const shown = (id) => !(DESKTOP_ONLY.has(id) && S.boot && S.boot.platform === 'web');
@@ -315,6 +315,7 @@ window.App = (() => {
     ['dps', 'DPS Calculator', icons.target],
     ['fleet', 'My Fleet', icons.fleet],
     ['trade', 'Trade Routes', icons.trade],
+    ['locations', 'Locations · places, day and night', icons.planet],
     ['hangar', 'Executive Hangar', icons.hangar],
     ['wikelo', 'Wikelo Emporium', icons.wikelo],
     ['crafting', 'Crafting', icons.crafting],

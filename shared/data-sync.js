@@ -13,6 +13,7 @@ window.DataSync = (() => {
     wikelo: () => window.SC_WIKELO && SC_WIKELO.at,
     blueprints: () => window.SC_BP && SC_BP.at,
     finder: () => window.SC_ITEMS && SC_ITEMS.at,
+    locations: () => window.SC_NAV && SC_NAV.at,
   };
   let status = {};
   const busy = new Set();

@@ -24,7 +24,7 @@ window.Search = (() => {
     const PAGES = [['dashboard', 'Mission Control', 'events missions home'], ['countdown', 'Navigation Display', 'countdown timer'], ['supplies', 'Cargo Manifest', 'supplies loadout'],
       ['comms', 'Comms', 'chat messages'], ['requests', 'Crew Requests', 'requests'], ['challenges', 'Challenges', 'challenge duel pvp ship battle fight dogfight fps'], ['bugs', 'Bug Reports', 'bug report broken crash freeze glitch problem issue feedback'], ['mining', 'Mining Survey', 'mining ores rocks'], ['shipyard', 'Ship Shops', 'buy rent ships'],
       ['parts', 'Component Finder', 'parts components'], ['finder', 'Find It', 'find item finder where to buy shops loot armor clothing weapons gear shopping list'], ['dps', 'DPS Calculator', 'loadout damage erkul'], ['trade', 'Trade Routes', 'commodities cargo uex'],
-      ['hangar', 'Executive Hangar', 'pyam exec timer'], ['wikelo', 'Wikelo Emporium', 'wikelo favors'], ['crafting', 'Crafting', 'blueprints fabricator'], ['blueprints', 'Blueprints', 'blueprints reputation rep rank contractor missions'], ['fleet', 'My Fleet', 'my ships hangar owned loadouts fits garage'],
+      ['hangar', 'Executive Hangar', 'pyam exec timer'], ['locations', 'Locations', 'locations places planets moons stations cities outposts map day night time verseguide versetime navigation coordinates'], ['wikelo', 'Wikelo Emporium', 'wikelo favors'], ['crafting', 'Crafting', 'blueprints fabricator'], ['blueprints', 'Blueprints', 'blueprints reputation rep rank contractor missions'], ['fleet', 'My Fleet', 'my ships hangar owned loadouts fits garage'],
       ...(window.App && App.S.boot && App.S.boot.platform === 'web' ? [] : [['gamelog', 'Game Log', 'star citizen game log console logs game.log']]),
       ['setup', 'Mission Setup', 'new event create'], ['crew', 'Crew Roster', 'members ranks'], ['settings', 'Settings', 'command console preferences']];
     for (const [v, name, kw] of PAGES) add('Page', name, 'Open the tab', ['go', v, {}], kw);
@@ -117,6 +117,12 @@ window.Search = (() => {
         if (!asks.length) continue;
         add('Wikelo item', it.name, `${[...it.how, ...it.where].slice(0, 3).join(' · ')}${asks.length ? ' · asked by ' + asks.length + ' trade' + (asks.length > 1 ? 's' : '') : ''}`, ['go', 'wikelo', { q: it.name }], `wikelo ${it.how.join(' ')} ${it.where.join(' ')}`);
       }
+    }
+    // Locations: every planet, moon and place (local time and day or night are shown live in the tab)
+    const NV = window.SC_NAV;
+    if (NV) {
+      for (const b of NV.bodies) if (/Planet|Moon/.test(b.t)) add(b.t, b.n, `${b.sys}${b.parent && b.parent !== b.sys ? ' · orbits ' + b.parent : ''} · ${NV.places.filter((p) => p.b === b.n).length} places`, ['go', 'locations', { q: b.n }], `location planet moon ${b.des || ''}`);
+      for (const p of NV.places) add('Location', p.n, `${p.t} · ${p.b}${p.b === p.sys ? '' : ' · ' + p.sys}`, ['go', 'locations', { place: p.n }], `location place ${p.t} ${p.b} ${p.sys}`);
     }
     return out;
   }

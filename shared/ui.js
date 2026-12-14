@@ -81,6 +81,7 @@ window.UI = (() => {
     fleet: P('<path d="M12 3l2.6 6.2 5.4 2.3-5.4 2.3L12 20l-2.6-6.2L4 11.5l5.4-2.3z"/><path d="M19 3v4M17 5h4"/>'),
     blueprints: P('<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4"/><path d="M8 11h8M8 14h8M8 17h5"/><circle cx="16" cy="17.5" r="1.3"/>'),
     wikelo: P('<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/><circle cx="12" cy="11.5" r="1.6"/>'),
+    planet: P('<circle cx="12" cy="12" r="5.5"/><path d="M3.5 15.5c-1.6 2 .4 3 4.2 2.1 2.8-.6 6.2-2.1 9-4.1 3.3-2.3 5-4.6 3.8-5.6-.6-.5-1.8-.5-3.3-.1"/><circle cx="19" cy="4.5" r="1"/>'),
     hangar: P('<path d="M3 20V9l9-5 9 5v11"/><path d="M7 20v-7h10v7"/><circle cx="8" cy="10" r=".6" fill="currentColor"/><circle cx="12" cy="10" r=".6" fill="currentColor"/><circle cx="16" cy="10" r=".6" fill="currentColor"/>'),
     trade: P('<path d="M3 7h13l-3-3M21 17H8l3 3"/><rect x="4" y="10" width="6" height="4" rx="1"/><rect x="14" y="10" width="6" height="4" rx="1"/>'),
     target: P('<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="3"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/>'),

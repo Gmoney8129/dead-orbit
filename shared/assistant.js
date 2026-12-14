@@ -1151,6 +1151,7 @@ window.Assistant = (() => {
     finder: ['Find It', 'every item UEX lists (armor, clothing, personal weapons and attachments, gadgets, medical, food, decorations, ship parts…): every shop that sells or buys it with the price, <b>Sold here</b> for everything else a shop has, a <b>Shopping list</b> that plans the fewest stops (or the cheapest buys), and <b>Loot &amp; drop spots</b>, which opens the Citizen Starter Guide item finder for it', /\b(find it|item finder|shopping list|loot spots?|drop spots?|where (it|items?) drops?)\b/],
     dps: ['DPS Calculator', 'pick a ship, swap its guns, missiles, shields, power plant, coolers, quantum drive and radar, and see alpha, sustained and burst DPS, missile damage, shield HP, what the changes cost and where to buy them (erkul.games maths)', /\b(dps|damage|loadouts?|fit(ting)?s?)\b/],
     trade: ['Trade Routes', 'commodity prices: where to buy and sell each one (<b>Commodities</b>) and the most profitable runs for your ship, cargo space and budget (<b>Route planner</b>)', /\b(trade|trading|commodit\w*|cargo runs?|routes?|haul\w*)\b/],
+    locations: ['Locations', 'every planet, moon and place in Stanton, Pyro and Nyx: a map of the system and of each planet or moon with day and night drawn on it, the lore, every place with its type, services (refuel, repair, shops, trade, clinic…), coordinates and its <b>local time</b> right now (night, starrise, morning, noon, evening, starset), plus <b>Coordinates</b> (type a lat/long or x, y, z for its local time and the nearest places), <b>Saved spots</b> (★) and <b>Distance</b> between two places with the quantum travel time; on the desktop it shows where the Game Log last saw you', /\b(locations?|places?|planets?|moons?|day ?time|night ?time|local time|day or night|verse ?guide|verse ?time|coordinates?|lat(itude)?|long(itude)?)\b/],
     hangar: ['Executive Hangar', 'the PYAM Executive Hangar timer: its five lights, whether it is open, the next open and close, the openings for the next two days, alerts before it opens and the ships it holds', /\b(exec(utive)? hangar|pyam|hangar timer)\b/],
     wikelo: ['Wikelo Emporium', 'every Wikelo trade (the reward, favors and what it needs) and where to get each item, plus your own tracker: star the trades you want and count what you have in <b>My inventory</b>', /\b(wikelo|favors?)\b/],
     crafting: ['Crafting', 'every crafting blueprint: the materials it takes, the fabricator time, how material quality changes the result and which missions give it', /\b(craft\w*|recipes?|fabricator|materials?)\b/],
@@ -1160,9 +1161,9 @@ window.Assistant = (() => {
     crew: ['Crew Roster', 'everyone in the crew as ID cards with their rank; Generals and Administrators change ranks and permissions there, make invite codes (<b>Generate invite code</b>) and add people (<b>Enlist</b>)', /\b(crew roster|members?|roster|ranks? and permissions|invite)\b/],
     settings: ['Command Console', 'the settings: themes, accent colour and background, display and controls, the tab bar, the in-game helper, notifications, LAN sync, the Internet Crew Link, ranks and the data vault', /\b(settings|options|preferences|config\w*)\b/],
   };
-  const TAB_NAME = /\b(find it|item finder|game log|bug reports|challenges|mission control|navigation display|cargo manifest|comms|crew requests|mining survey|ship shops|shipyard|component finder|parts finder|dps calculator|trade routes|executive hangar|wikelo emporium|crafting|blueprints|my fleet|mission setup|crew roster|command console|settings|dashboard|countdown|supplies|requests|mining|trade|hangar|wikelo|parts|dps)\b/;
-  const TAB_OF = { 'bug reports': 'bugs', 'mission control': 'dashboard', dashboard: 'dashboard', 'navigation display': 'countdown', countdown: 'countdown', 'cargo manifest': 'supplies', supplies: 'supplies', comms: 'comms', 'crew requests': 'requests', requests: 'requests', challenges: 'challenges', challenge: 'challenges', duels: 'challenges', pvp: 'challenges', 'game log': 'gamelog', 'console log': 'gamelog', 'mining survey': 'mining', mining: 'mining', 'ship shops': 'shipyard', shipyard: 'shipyard', 'component finder': 'parts', 'parts finder': 'parts', 'find it': 'finder', 'item finder': 'finder', parts: 'parts', 'dps calculator': 'dps', dps: 'dps', 'trade routes': 'trade', trade: 'trade', 'executive hangar': 'hangar', hangar: 'hangar', 'wikelo emporium': 'wikelo', wikelo: 'wikelo', crafting: 'crafting', blueprints: 'blueprints', 'my fleet': 'fleet', 'mission setup': 'setup', 'crew roster': 'crew', 'command console': 'settings', settings: 'settings' };
-  const APP_TAB = /\b(find it|item finder|game log|bug reports|challenges|mission control|navigation display|cargo manifest|comms|crew requests|mining survey|ship shops|shipyard|component finder|dps calculator|trade routes|wikelo emporium|mission setup|crew roster|command console|my fleet|settings)\b/;
+  const TAB_NAME = /\b(locations tab|find it|item finder|game log|bug reports|challenges|mission control|navigation display|cargo manifest|comms|crew requests|mining survey|ship shops|shipyard|component finder|parts finder|dps calculator|trade routes|executive hangar|wikelo emporium|crafting|blueprints|my fleet|mission setup|crew roster|command console|settings|dashboard|countdown|supplies|requests|mining|trade|hangar|wikelo|parts|dps)\b/;
+  const TAB_OF = { 'locations tab': 'locations', locations: 'locations', 'bug reports': 'bugs', 'mission control': 'dashboard', dashboard: 'dashboard', 'navigation display': 'countdown', countdown: 'countdown', 'cargo manifest': 'supplies', supplies: 'supplies', comms: 'comms', 'crew requests': 'requests', requests: 'requests', challenges: 'challenges', challenge: 'challenges', duels: 'challenges', pvp: 'challenges', 'game log': 'gamelog', 'console log': 'gamelog', 'mining survey': 'mining', mining: 'mining', 'ship shops': 'shipyard', shipyard: 'shipyard', 'component finder': 'parts', 'parts finder': 'parts', 'find it': 'finder', 'item finder': 'finder', parts: 'parts', 'dps calculator': 'dps', dps: 'dps', 'trade routes': 'trade', trade: 'trade', 'executive hangar': 'hangar', hangar: 'hangar', 'wikelo emporium': 'wikelo', wikelo: 'wikelo', crafting: 'crafting', blueprints: 'blueprints', 'my fleet': 'fleet', 'mission setup': 'setup', 'crew roster': 'crew', 'command console': 'settings', settings: 'settings' };
+  const APP_TAB = /\b(locations tab|find it|item finder|game log|bug reports|challenges|mission control|navigation display|cargo manifest|comms|crew requests|mining survey|ship shops|shipyard|component finder|dps calculator|trade routes|wikelo emporium|mission setup|crew roster|command console|my fleet|settings)\b/;
   const HOW = /\b(how (do|can|would|should) (i|we|you)|how to|where (do|can) (i|we)|where('s| is| are)|can (i|we)|is there (a|an)? ?(way|option|setting)|is it possible|i want to|i'?d like to|let me|help me)\b/;
   // "medical supplies", "agricultural supplies": commodities, not a mission's supply list
   const comSupplies = (q) => { const p = ' ' + plain(q) + ' '; return Object.values(tradeData().c).some((c) => /suppl/i.test(c[0]) && p.includes(' ' + plain(c[0].replace(/\s*\([^)]*\)/g, '')) + ' ')); };
@@ -1980,6 +1981,86 @@ window.Assistant = (() => {
       [`${terms.length} terminal${terms.length === 1 ? '' : 's'} match “${esc(m[2].trim())}”: ${terms.slice(0, 4).map(([, x]) => esc(x[0])).join(', ')}.`], { kind: 'Page', name: 'Trade', go: ['go', 'trade', {}], alt: [] }, buyHere ? 'buy' : 'sell');
   }
 
+  // ---- Locations: "what time is it in Lorville", "is it day at Area18", "where is Port Tressler", "what's on Daymar" ----
+  // Local time and day or night come from the Locations tab's maths (locations/nav-time.js).
+  let navIdx = null;
+  function navNames() {
+    if (navIdx) return navIdx;
+    const D = window.SC_NAV, out = [];
+    for (const b of D.bodies) if (/Planet|Moon/.test(b.t)) { out.push({ k: 'b', n: b.n, x: b }); if (b.des && /\d|\b[IVX]+\b/.test(b.des)) out.push({ k: 'b', n: b.des, x: b }); } // "Pyro II" is Monox
+    for (const p of D.places) out.push({ k: 'p', n: p.n, x: p });
+    for (const o of out) { o.w = plain(o.n); o.c = o.w.replace(/ /g, ''); }
+    out.sort((a, b) => b.c.length - a.c.length);
+    return (navIdx = out);
+  }
+  function navIn(t) { // the longest place or body named in the question
+    const words = ' ' + t + ' ', tight = t.replace(/ /g, '');
+    return navNames().find((o) => o.c.length >= 3 && (words.includes(' ' + o.w + ' ') || (o.c.length >= 6 && tight.includes(o.c)))) || null;
+  }
+  const NAV_TIME = /\b(what time|time is it|local time|the time|times? (in|at|on)|day or night|daytime|day time|night ?time|is it (day|daytime|night|nighttime|dark|light|bright|sunny|morning|evening|afternoon|noon|dawn|dusk)|(sun|star) ?(rise|set|up|down)|dawn|dusk|daylight|how long (is|are) (a |the )?days?|day length|length of (a |the )?day|when (does|will) (it|the (sun|star)) (get dark|get light|rise|set|come up|go down)|how long (until|till|before) (it'?s |it gets )?(dark|night|day|light|morning|sunrise|sunset|starrise|starset))\b/;
+  function navQ(q) {
+    if (!window.SC_NAV || !window.NavTime) return null;
+    const t = plain(q), N = window.NavTime;
+    // "how far is Area18 from New Babbage", "distance between Lorville and Orison"
+    const dm = t.match(/^(?:how far (?:away )?(?:is |are )?(?:it )?|(?:what s |whats |what is )?(?:the )?distance (?:is )?|how many (?:km|kilometers|kilometres) (?:is it )?)(?:from |between )?(.+?) (?:from|to|and) (.+?)(?: in km| away)?$/);
+    if (dm) {
+      const A = navIn(dm[1]), B = navIn(dm[2]);
+      if (A && B && A.x !== B.x) {
+        const as = (h) => (h.k === 'p' ? h.x : { n: h.x.n, b: h.x.n }), d = N.between(as(A), as(B));
+        const nm = (h) => `<b>${esc(h.x.n)}</b>`, km = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(2)} million km` : `${Math.round(v).toLocaleString('en-US')} km`);
+        const go = { kind: 'Page', name: 'Locations', go: ['go', 'locations', A.k === 'p' ? { place: A.x.n } : { q: A.x.n }], alt: [] };
+        if (d && d.otherSystem) return done(`${nm(A)} and ${nm(B)} are in different systems, so you need a jump point between them.`, [], go, 'about');
+        if (d && d.km != null) {
+          const html = d.surface ? `${nm(A)} and ${nm(B)} are <b>${km(d.km)}</b> apart over the surface of ${esc(as(A).b)}.`
+            : d.km < 1 ? `${nm(A)} and ${nm(B)} are both at ${esc(as(A).b)}.`
+            : `${nm(A)} and ${nm(B)} are about <b>${km(d.km)}</b> apart (measured between ${esc(as(A).b)} and ${esc(as(B).b)}).`;
+          return done(html + ' The Distance tool on the Locations tab gives the quantum travel time for your drive and where to refuel.', ['Worked out from the Murphy Exploration Group positions (as used by VerseTime).'], go, 'about');
+        }
+      }
+    }
+    const hit = navIn(t);
+    if (!hit) return null;
+    const p = hit.k === 'p' ? hit.x : null, b = hit.k === 'b' ? hit.x : N.body(p.b);
+    const page = { kind: 'Page', name: 'Locations', go: ['go', 'locations', p ? { place: p.n } : { q: b.n }], alt: [] };
+    const where = p ? `${esc(p.n)} (${esc(p.t.toLowerCase())} on ${esc(p.b)}${p.b === p.sys ? '' : ', ' + esc(p.sys)})` : esc(b.n);
+    const yours = (ms) => (window.UI && UI.fmt ? UI.fmt.time(ms) : new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+    const inTime = (ms) => { const m = Math.max(0, Math.round((ms - Date.now()) / 60e3)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
+    if (NAV_TIME.test(t)) {
+      if (!b || !b.r || !b.q) return done(`I don’t have day and night data for ${where}${b && b.sys === 'Nyx' ? ': Nyx isn’t mapped yet' : ''}.`, [], page, 'about');
+      const a = p ? N.at(p) : N.at(b.n, Date.now(), N.fromLatLon(b, 0, 0, 0));
+      if (!a || a.inSpace) return done(`${where} is in space, so it has no day or night. ${p && p.b && N.body(p.b) && N.body(p.b).r ? `It orbits ${esc(p.b)}.` : ''}`.trim(), [], page, 'about');
+      const day = N.isDay(a);
+      const askNight = /\b(night|nighttime|dark|dusk|evening)\b/.test(t), yes = /\bis it (still )?(day|daytime|night|nighttime|dark|light|bright|sunny|morning|evening|afternoon|noon|dawn|dusk)\b/.test(t) ? ((askNight ? !day : day) ? 'Yes. ' : 'No. ') : '';
+      let html = `${yes}${p ? 'In ' : 'At the equator, longitude 0 on '}${where} it’s <b>${N.clock(a.local)}</b> local time: <b>${esc(a.phase.toLowerCase())}</b>.`;
+      if (a.riseAt && a.setAt) html += ` ${a.riseAt < a.setAt ? `Starrise in <b>${inTime(a.riseAt)}</b> (${yours(a.riseAt)} your time), then starset at ${yours(a.setAt)}.` : `Starset in <b>${inTime(a.setAt)}</b> (${yours(a.setAt)} your time), then starrise at ${yours(a.riseAt)}.`}`;
+      else if (/Polar|Permanent/.test(a.phase)) html += ' The star doesn’t rise or set there at this time of year.';
+      if (b.day && /\b(how long|day length|length of)\b/.test(t)) html = `A day on <b>${esc(b.n)}</b> lasts <b>${b.day} hours</b> of real time (${Math.round(b.day * 60)} minutes). ` + html;
+      else if (b.day) html += ` A full day on ${esc(b.n)} lasts ${b.day} hours of real time.`;
+      return done(html, ['Worked out from the body’s spin and position (Murphy Exploration Group data, as used by VerseTime).'], page, 'about');
+    }
+    const rest = (re) => { const m = t.match(re); return m && plain(m[m.length - 1]).replace(/ /g, '') === hit.c; };
+    // "what's on Daymar", "places on Daymar", "tell me about Daymar", "what is Daymar"
+    if (!p && (rest(/^(?:what s|whats|what is|what are|what can i find|what places are|which places are|list|show me|show)\s+(?:on|at|around)\s+(?:the )?(.+)$/) || rest(/^(?:places|locations|outposts|stations|cities|landing zones) (?:on|at|around)\s+(?:the )?(.+)$/) || rest(/^(?:tell me about|what is|whats|what s|info on|info about|describe)\s+(?:the (?:planet|moon) )?(.+)$/))) {
+      const D = window.SC_NAV, here = D.places.filter((x) => x.b === b.n), moons = D.bodies.filter((m) => m.t === 'Moon' && m.parent === b.n);
+      const by = {}; for (const x of here) (by[x.t] = by[x.t] || []).push(x.n);
+      const parts = Object.entries(by).sort((x, y) => y[1].length - x[1].length).slice(0, 6).map(([k, v]) => `${v.length} ${esc(k.toLowerCase())}${v.length > 1 && !/s$/.test(k) ? 's' : ''} (${v.slice(0, 4).map(esc).join(', ')}${v.length > 4 ? '…' : ''})`);
+      const html = `<b>${esc(b.n)}</b>${b.des ? ` (${esc(b.des)})` : ''} is a ${esc(b.t.toLowerCase())} in ${esc(b.sys)}${b.parent && b.parent !== b.sys ? `, orbiting ${esc(b.parent)}` : ''}${b.day ? `, with a ${b.day}-hour day` : ''}.${b.lore ? ' ' + esc(b.lore.split(/(?<=\.)\s/).slice(0, 2).join(' ')) : ''}${here.length ? `<br>${here.length} places: ${parts.join('; ')}.` : ''}${moons.length ? `<br>Moons: ${moons.map((m) => esc(m.n)).join(', ')}.` : ''}`;
+      return done(html, ['From the Locations tab (Star Citizen Wiki, UEX and Murphy Exploration Group data).'], page, 'about');
+    }
+    // "where is Port Tressler", "where's Area18", "how do i get to Lorville"
+    if (rest(/^(?:where s|wheres|where is|where are|where can i find|how do i get to|how to get to|find|locate|take me to|what planet is|what moon is|which planet is|which moon is)\s+(?:the )?(.+?)(?: on| at| located| in| near)?$/) || (p && rest(/^(?:tell me about|what is|whats|what s|info on|info about)\s+(?:the )?(.+)$/))) {
+      if (!p) return done(`<b>${esc(b.n)}</b> is a ${esc(b.t.toLowerCase())} in ${esc(b.sys)}${b.parent && b.parent !== b.sys ? `, orbiting ${esc(b.parent)}` : ''}.`, [], page, 'about');
+      const a = N.at(p), svc = N.services(p);
+      let html = `<b>${esc(p.n)}</b> is ${/^[aeiou]/i.test(p.t) ? 'an' : 'a'} ${esc(p.t.toLowerCase())} ${b && b.r && a && !a.inSpace ? 'on' : 'at'} <b>${esc(p.b)}</b> in ${esc(p.sys)}${b && b.parent && b.parent !== b.sys && b.t === 'Moon' ? ` (a moon of ${esc(b.parent)})` : ''}${p.in ? `, inside ${esc(p.in)}` : ''}.`;
+      if (a && a.lat != null && !a.inSpace) html += ` Latitude ${a.lat.toFixed(2)}°, longitude ${a.lon.toFixed(2)}°.`;
+      if (svc.length) html += ` It has: ${esc(svc.join(', '))}.`;
+      if (b && b.r && p.p && !(p.qt || /Q/.test(p.s || ''))) { const qm = N.nearest(b, p.p, 1, (x) => x.n !== p.n && (x.qt || /Q/.test(x.s || ''))); if (qm[0]) html += ` Nearest quantum marker: ${esc(qm[0].p.n)} (${Math.round(qm[0].km)} km).`; }
+      else if (p.qt || /Q/.test(p.s || '')) html += ' You can quantum straight to it.';
+      return done(html, ['From the Locations tab.'], page, 'about');
+    }
+    return null;
+  }
+
   // ---- Wikelo: which trades give ships, vehicles, armor or weapons ----
   function wikeloShips(q) {
     const t = ' ' + q.toLowerCase() + ' ';
@@ -2151,7 +2232,7 @@ window.Assistant = (() => {
     }
     for (const [re, html] of SMALL) if (re.test(q.trim()) && q.trim().split(/\s+/).length <= 6) return { html, intent: 'chat', by: 'words' };
     // Questions that need working out come first; each returns null when it isn't one.
-    for (const f of [arithmetic, aboutApp, appGuide, execHangar, crewData, craftQ, blueprintRep, myFleet, shipDps, partQuery, gearQuery, fuelQ, oreQ, shipsAt, placeTrade, wikeloTrade, wikeloAbout, wikeloShips, trips, cargoWhere, tradeRuns, tradeMath, shopMath, compare, shipFact, shipQuery]) {
+    for (const f of [arithmetic, aboutApp, appGuide, execHangar, navQ, crewData, craftQ, blueprintRep, myFleet, shipDps, partQuery, gearQuery, fuelQ, oreQ, shipsAt, placeTrade, wikeloTrade, wikeloAbout, wikeloShips, trips, cargoWhere, tradeRuns, tradeMath, shopMath, compare, shipFact, shipQuery]) {
       if (ctx.public && (f === crewData || f === myFleet)) continue; // Discord: game data only, never the crew's own
       const r = await f(q, ctx);
       if (r) return r;
