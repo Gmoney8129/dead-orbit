@@ -269,6 +269,13 @@ window.App = (() => {
     } catch {}
   }
 
+  // The Dead Orbit Discord server: the top bar button and the Settings panel open this invite.
+  const DISCORD_URL = 'https://discord.gg/6VyW3Nh3C';
+  function openDiscord() {
+    if (S.boot && S.boot.platform === 'web') window.open(DISCORD_URL, '_blank', 'noopener');
+    else call('app.openUrl', DISCORD_URL).catch(() => {});
+  }
+
   function paintBadge() {
     const me = S.me;
     const syncing = (S.lan && S.lan.running) || (S.cloud && S.cloud.enabled && S.cloud.signedIn);
@@ -545,6 +552,8 @@ window.App = (() => {
     $('#crew-badge').addEventListener('click', () => go('crew'));
     $('#console-back').addEventListener('click', switchBack);
     $('#presence-btn').addEventListener('click', togglePresence);
+    $('#discord-btn').innerHTML = UI.icons.discord;
+    $('#discord-btn').addEventListener('click', openDiscord);
     wireTabDrag();
     wireTabScroll();
     // Someone's heartbeat arrived (or ours changed): refresh the dots, not the whole screen.
@@ -605,5 +614,5 @@ window.App = (() => {
   addEventListener('DOMContentLoaded', boot);
 
   return { S, call, can, go, load, reload: scheduleReload, focusEvent, linkLeft, linkReminder, userName, applyPrefs, paintBadge, paintUnread, setRequestBadge, refreshBugBadge, recentErrors: () => errors.slice(),
-    TABS, tabOrder, paintTabs, isOnline, lastSeen, paintPresence };
+    TABS, tabOrder, paintTabs, isOnline, lastSeen, paintPresence, DISCORD_URL, openDiscord };
 })();

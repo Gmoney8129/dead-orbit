@@ -155,6 +155,12 @@ Views.settings = (() => {
           </section>
 
           <section class="panel" style="--i:5">
+            <div class="panel-title">Dead Orbit Discord</div>
+            <p class="hint">Join the Dead Orbit server: <b>${esc(App.DISCORD_URL.replace('https://', ''))}</b></p>
+            <div class="console-actions"><button class="btn-secondary" id="discord-join">Join the Discord</button></div>
+          </section>
+
+          <section class="panel" style="--i:5">
             <div class="panel-title">Data Vault</div>
             <div class="vault">
               <div><span class="label">Storage</span><div>SQLite, ${App.S.boot.storage.encrypted === 'web' ? 'AES-256 encrypted, kept in this app on this device' : App.S.boot.storage.encrypted === true ? 'AES-256 encrypted with a key held by the system keystore' : 'encrypted (no system keystore available: key stored beside the data)'}</div></div>
@@ -254,6 +260,7 @@ Views.settings = (() => {
       savePrefs({ notifications: { milestones: ms } });
     }));
     root.querySelector('#n-test').addEventListener('click', () => App.call('app.testAlert').catch(() => {}));
+    root.querySelector('#discord-join').addEventListener('click', App.openDiscord);
     if (!web) root.querySelector('#open-data').addEventListener('click', () => App.call('app.openDataFolder').catch(() => {}));
     if (!web) {
       App.call('update.status').then(paintUpdate).catch(() => {});
