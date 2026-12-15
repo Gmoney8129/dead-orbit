@@ -2,12 +2,15 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.18.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.19.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+
+Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/6VyW3Nh3C).
 
 It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a phone app on iPhone and Android. Each copy keeps its data encrypted on its own computer. Crews share data over the local network or over the internet with an invite code.
 
 **Contents**
 
+- [What's new in 1.19](#whats-new-in-119): Dead Orbit Discord button, the AI is much better at typos
 - [What's new in 1.18](#whats-new-in-118): the AI understands spelling mistakes and vague questions
 - [What's new in 1.17](#whats-new-in-117): AI price answers fixed ("in game", "blk")
 - [What's new in 1.16](#whats-new-in-116): sharper planets, starrise checked against VerseGuide, Bug Reports screen dropdown
@@ -37,6 +40,16 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.19
+
+- **Join the Dead Orbit Discord.** A new button in the top bar opens the server invite (https://discord.gg/6VyW3Nh3C). It is in Settings too, on the desktop and the phone, and the AI gives the link when you ask for it.
+- **The AI is much better at typos.** "how do i plam an op", "mustang delya price" and "who singed up for jumptown" now get the right answer. It prefers words people ask with, looks at the words around a typo, and no longer turns a typo into a crew member's name when that makes no sense.
+- **"is thier a way to..." and "by a cutlass"** are read as "is there a way to..." and "buy a cutlass".
+- **"How do I start a Wikelo trade"** explains how his trades work. Before, it showed a ship's price.
+- **Checked on 1.2 million questions**, now with common misspellings like "waht" and "hwo" among them: 99.92% right (the last version got 99.54% on an easier set).
+- The Discord bot's `/ask` gets the same improvements.
+- Dead Orbit 1.13 and later on Windows update themselves to 1.19. No server change is needed (no SQL to rerun).
 
 ## What's new in 1.18
 
@@ -549,7 +562,7 @@ node --test tests/
 AI exams (not part of `npm test`; each prints a score per tab and the questions it missed):
 
 - `node scripts/exam-10000.js [Tab_Name ...] [--seed N] [-v]`: 10,000 different questions for every tab (every ship, part, item, ore, commodity, blueprint, Wikelo trade, the Executive Hangar, and a made-up crew), typed the ways people type. The data tabs are slow, so run them in a few processes at once.
-- `node scripts/exam-50000.js [Tab_Name ...] [--n 50000] [--jobs 6] [--fails file]`: 50,000 different questions for each of the 24 tabs (1.2 million in all, none asked twice anywhere in the exam), about a third with a slight spelling mistake and many less specific ones ("cutlass price", "missions?", "crew"). `--jobs` splits the tabs over that many low-priority processes (about 40 minutes for the whole exam with 6). Last full run: 99.54%.
+- `node scripts/exam-50000.js [Tab_Name ...] [--n 50000] [--jobs 6] [--fails file]`: 50,000 different questions for each of the 24 tabs (1.2 million in all, none asked twice anywhere in the exam), about a third with a slight spelling mistake and many less specific ones ("cutlass price", "missions?", "crew"). `--jobs` splits the tabs over that many low-priority processes (about 40 minutes for the whole exam with 6). Last full run: 99.92%. `--save exam-questions` writes the questions to one text file per tab instead of asking them (about 2 minutes).
 - `node scripts/exam-tabs.js <seed>` (100 how-to questions over every tab) and `node scripts/exam-items.js <seed>` (100 Find It item questions).
 
 `scripts/capture.js` seeds a throwaway profile, renders every screen off screen and saves screenshots:
