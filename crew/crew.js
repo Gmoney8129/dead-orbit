@@ -321,7 +321,7 @@ Views.crew = (() => {
       return `<div class="empty"><span class="orb">Internet link offline</span>Set up internet sync and create your crew first. It takes a free Supabase project.</div>
         <div style="text-align:center">${primary(`${icons.link} Open Command Console`, 'data-go="settings"')}</div>`;
     }
-    return `<p class="side-note">Send this code to the person you're inviting, along with <b>DeadOrbit.exe</b>. They open <b>Crew → Join</b>, paste it and type their name. No email needed. They start as a <b>Recruit</b>.</p>
+    return `<p class="side-note">Send this code to the person you're inviting, along with <b>DeadOrbit.exe</b>. Dead Orbit asks them for the code, an email and password of their choice, and their name. They start as a <b>Recruit</b>.</p>
       ${inviteCode
         ? `<div class="field"><label>Invite code · ${esc(c.crewName || 'Dead Orbit crew')}</label><textarea class="holo invite-code" id="inv-code" readonly rows="5">${esc(inviteCode)}</textarea></div>
            ${primary(`${icons.copy} Copy code`, 'id="inv-copy"')}`
@@ -344,17 +344,13 @@ Views.crew = (() => {
   // --- Join: paste an invite code from another crew.
   function joinHtml() {
     const c = App.S.cloud || {};
-    return `<p class="side-note">Got an invite code? Paste it here and pick the name your crew will see. That's all: no email or password needed.</p>
+    return `<p class="side-note">Got an invite code? Paste it here with your login. New to that crew: pick an email and a password and the name they will see. Joined before: use the login you saved and leave the name empty.</p>
       ${c.member ? `<p class="side-warn">This console is already linked to ${esc(c.crewName || 'a crew')}. Joining another crew switches it over.</p>` : ''}
       <div class="field"><label>Invite code</label><textarea class="holo invite-code" id="j-code" rows="3" placeholder="DORB-…"></textarea></div>
       <div class="field"><label>Your name</label><input class="holo" id="j-name" maxlength="60" placeholder="What your crew sees" value="${esc(App.S.me && App.S.me.name !== 'Administrator' ? App.S.me.name : '')}"></div>
       <div class="field"><label>Callsign</label><input class="holo" id="j-call" maxlength="16" placeholder="Optional"></div>
-      <details class="j-saved">
-        <summary>Joined before and saved a login?</summary>
-        <p class="side-note">Enter it to get your own profile and rank back instead of starting a new one. You can leave the name empty.</p>
-        <div class="field"><label>Email</label><input class="holo" id="j-email" type="email" autocomplete="username"></div>
-        <div class="field"><label>Password</label><input class="holo" id="j-pw" type="password" autocomplete="current-password"></div>
-      </details>
+      <div class="field"><label>Email</label><input class="holo" id="j-email" type="email" autocomplete="username"></div>
+      <div class="field"><label>Password</label><input class="holo" id="j-pw" type="password" autocomplete="current-password" placeholder="At least 6 characters"></div>
       ${primary(`${icons.link} Join crew`, 'id="j-go"')}`;
   }
   function wireJoin(side) {
@@ -362,7 +358,7 @@ Views.crew = (() => {
     go.addEventListener('click', async () => {
       const v = (id) => side.querySelector(id).value.trim();
       const email = v('#j-email'), password = side.querySelector('#j-pw').value;
-      for (const id of email || password ? ['#j-code'] : ['#j-code', '#j-name']) {
+      for (const id of ['#j-code', '#j-email', '#j-pw']) {
         const f = side.querySelector(id);
         if (!f.value.trim()) { f.classList.add('error'); UI.shake(f); f.focus(); return; }
       }

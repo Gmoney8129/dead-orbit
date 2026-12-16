@@ -272,10 +272,14 @@ window.App = (() => {
 
   // The Dead Orbit Discord server: the top bar button and the Settings panel open this invite.
   const DISCORD_URL = 'https://discord.gg/6VyW3Nh3C';
-  function openDiscord() {
-    if (S.boot && S.boot.platform === 'web') window.open(DISCORD_URL, '_blank', 'noopener');
-    else call('app.openUrl', DISCORD_URL).catch(() => {});
+  const DONATE_URL = 'https://www.paypal.com/pool/9vioxWbB61';
+  // In the person's own browser (main.js lists which addresses may open).
+  function openLink(url) {
+    if (S.boot && S.boot.platform === 'web') window.open(url, '_blank', 'noopener');
+    else call('app.openUrl', url).catch(() => {});
   }
+  const openDiscord = () => openLink(DISCORD_URL);
+  const openDonate = () => openLink(DONATE_URL);
 
   function paintBadge() {
     const me = S.me;
@@ -574,9 +578,9 @@ window.App = (() => {
     $('#brand-logo').innerHTML = UI.logo(0.72, 'brand');
     paintRail();
     $('#view').innerHTML = '<div class="loader"><div class="planet"></div><div class="ring"></div></div>';
-    // Blocked by the crew: the locked screen is all there is (lock.js).
+    // Nobody signed in, blocked, or too old for the crew: the locked screen is all there is (lock.js).
     const lock = await window.orbit.call('app.lock').catch(() => null);
-    window.orbit.on('cloud-status', (c) => LockScreen.follow(c.blocked));
+    window.orbit.on('cloud-status', (c) => LockScreen.follow(c.gate));
     if (lock) { S.prefs = lock.prefs || {}; applyPrefs(); LockScreen.show(lock); return; }
     wire();
     await load();
@@ -619,5 +623,5 @@ window.App = (() => {
   addEventListener('DOMContentLoaded', boot);
 
   return { S, call, can, go, load, reload: scheduleReload, focusEvent, linkLeft, linkReminder, userName, applyPrefs, paintBadge, paintUnread, setRequestBadge, refreshBugBadge, recentErrors: () => errors.slice(),
-    TABS, tabOrder, paintTabs, isOnline, lastSeen, paintPresence, DISCORD_URL, openDiscord };
+    TABS, tabOrder, paintTabs, isOnline, lastSeen, paintPresence, DISCORD_URL, openDiscord, DONATE_URL, openDonate };
 })();

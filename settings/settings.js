@@ -161,6 +161,12 @@ Views.settings = (() => {
           </section>
 
           <section class="panel" style="--i:5">
+            <div class="panel-title">Support Dead Orbit</div>
+            <p class="hint">Dead Orbit is free. If you want to chip in, donations go through PayPal, in your browser: <b>${esc(App.DONATE_URL.replace('https://www.', ''))}</b></p>
+            <div class="console-actions"><button class="btn-secondary" id="donate">Donate with PayPal</button></div>
+          </section>
+
+          <section class="panel" style="--i:5">
             <div class="panel-title">Data Vault</div>
             <div class="vault">
               <div><span class="label">Storage</span><div>SQLite, ${App.S.boot.storage.encrypted === 'web' ? 'AES-256 encrypted, kept in this app on this device' : App.S.boot.storage.encrypted === true ? 'AES-256 encrypted with a key held by the system keystore' : 'encrypted (no system keystore available: key stored beside the data)'}</div></div>
@@ -262,6 +268,7 @@ Views.settings = (() => {
     }));
     root.querySelector('#n-test').addEventListener('click', () => App.call('app.testAlert').catch(() => {}));
     root.querySelector('#discord-join').addEventListener('click', App.openDiscord);
+    root.querySelector('#donate').addEventListener('click', App.openDonate);
     if (!web) root.querySelector('#open-data').addEventListener('click', () => App.call('app.openDataFolder').catch(() => {}));
     if (!web) {
       App.call('update.status').then(paintUpdate).catch(() => {});
@@ -605,6 +612,7 @@ Views.settings = (() => {
         } catch {} finally { btn.disabled = false; }
       });
     }
+    if (admin && App.can('ranks') && c.canSetMin) paintMinVersion(body, c);
     body.querySelector('#cl-sync').addEventListener('click', async () => {
       const s = await App.call('cloud.syncNow').catch(() => null);
       if (!s) return;
@@ -623,13 +631,62 @@ Views.settings = (() => {
     });
   }
 
+  // Generals and Administrators: the oldest version of Dead Orbit the crew accepts.
+  const FIRST_MIN = 23; // 1.23 is the first version that says which one it is
+  function paintMinVersion(body, c) {
+    const [major, minor] = String(App.S.boot.version).split('.').map(Number);
+    const choices = [];
+    for (let m = minor; major === 1 && m >= FIRST_MIN; m--) choices.push(`1.${m}`);
+    if (c.minVersion && !choices.includes(c.minVersion)) choices.push(c.minVersion);
+    const box = document.createElement('div');
+    box.className = 'cl-save';
+    box.innerHTML = `<span class="label">Oldest version allowed</span>
+      <p class="hint">Anyone on an older version of Dead Orbit can't read or change anything on the crew until they update. Your own version is the newest you can pick.</p>
+      <div class="cl-min"><select class="holo" id="cl-min" aria-label="Oldest version allowed"><option value="">Any version</option>${choices.map((v) => `<option value="${esc(v)}">${esc(v)} or newer</option>`).join('')}</select>
+        <button class="btn-secondary" id="cl-min-set" disabled>Apply</button></div>
+      <div class="hint" id="cl-min-who"></div>`;
+    body.appendChild(box);
+    const sel = box.querySelector('#cl-min'), set = box.querySelector('#cl-min-set');
+    sel.value = c.minVersion || '';
+    sel.addEventListener('change', () => { set.disabled = sel.value === (App.S.cloud.minVersion || ''); });
+    const older = (a, v) => { const x = String(a || '0').split('.').map(Number), y = v.split('.').map(Number); return (x[0] - y[0] || (x[1] || 0) - (y[1] || 0)) < 0; };
+    const names = (l) => l.map((p) => p.name).join(', ');
+    let crew = null;
+    const load = async () => {
+      crew = await App.call('crew.versions').catch(() => null);
+      const el = box.querySelector('#cl-min-who');
+      if (!crew || !el) return;
+      const mine = App.S.boot.version, old = crew.filter((p) => older(p.app, mine)), noLogin = crew.filter((p) => !p.email);
+      el.innerHTML = (old.length ? `Not on ${esc(mine)} yet: ${old.map((p) => `<b>${esc(p.name)}</b> (${p.app ? esc(p.app) : p.app === '' ? '1.22 or older' : 'not seen yet'})`).join(', ')}.` : `Everyone is on ${esc(mine)}.`)
+        + (noLogin.length ? ` No email login saved: <b>${esc(names(noLogin))}</b>.` : '');
+    };
+    load();
+    set.addEventListener('click', async () => {
+      const v = sel.value;
+      await load();
+      const out = v && crew ? crew.filter((p) => older(p.app, v)) : [];
+      const ok = await UI.confirm(v ? {
+        title: `Allow only ${v} or newer`,
+        text: `Everyone on an older version is shut out of the crew until they update.${out.length ? ` That is ${names(out)} right now.` : crew ? ' Nobody on the roster is on an older version right now.' : ''} You can change it back here at any time.`,
+        ok: 'Shut out older versions', danger: true,
+      } : { title: 'Allow any version', text: 'Every version of Dead Orbit can use the crew again, also the ones from before sign-in was required.', ok: 'Allow any version' });
+      if (!ok) return;
+      set.disabled = true;
+      try {
+        App.S.cloud = await App.call('crew.setMinVersion', v);
+        UI.toast(v ? `Only ${v} or newer` : 'Any version allowed', v ? 'Older versions are shut out of the crew.' : 'Older versions work again.');
+        paintCloud();
+      } catch { set.disabled = false; }
+    });
+  }
+
   function paintLinked() {
     const c = App.S.cloud;
     const el = root.querySelector('#cl-status');
     if (!el) return;
     // Whether the crew server itself checks ranks (setup SQL from 1.03 or later).
     const ranks = c.ranksChecked
-      ? `<div class="cl-ranks ok">✓ Ranks are checked by the crew server: a modified app can't get around them.</div>${App.can('ranks') && !c.canBlock ? '<div class="cl-ranks warn">To be able to block people from the crew, press <b>Copy setup SQL</b>, paste it into the Supabase SQL Editor and click Run again. Nothing on the crew is lost.</div>' : ''}`
+      ? `<div class="cl-ranks ok">✓ Ranks are checked by the crew server: a modified app can't get around them.</div>${App.can('ranks') && !c.canSetMin ? '<div class="cl-ranks warn">To be able to block people and to shut out old versions of Dead Orbit, press <b>Copy setup SQL</b>, paste it into the Supabase SQL Editor and click Run again. Nothing on the crew is lost.</div>' : ''}`
       : App.can('ranks') ? '<div class="cl-ranks warn">The crew server does not check ranks yet. Press <b>Copy setup SQL</b>, paste it into the Supabase SQL Editor and click Run. Update everyone\'s Dead Orbit to 1.03 or later first: older versions can\'t send changes once it is on.</div>' : '';
     el.innerHTML = `<span class="sync-dot on"></span>${c.anonymous ? `Linked as <b>${esc(App.S.me ? App.S.me.name : '')}</b> · login kept on this device` : `Signed in as <b>${esc(c.email || '')}</b>`}${c.lastSync ? ` · synced ${fmt.time(c.lastSync)}` : ''}${ranks}${c.linkProblem ? `<div class="err">${esc(c.linkProblem)}</div>` : ''}${c.error ? `<div class="err">${esc(c.error)}</div>` : ''}`;
   }

@@ -4,7 +4,8 @@
 .hint { color: var(--muted); font-size: 13px; line-height: 1.55; margin: 0 0 14px; }
 .hint .orb { font-size: 10.5px; color: var(--accent); letter-spacing: 0.06em; }
 .tog-list { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; font-size: 14px; }
-.console-actions { display: flex; gap: 10px; align-items: center; margin-top: 4px; }
+.console-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 4px; }
+.console-actions button { white-space: nowrap; }
 .ms-row { display: flex; flex-wrap: wrap; gap: 12px 18px; margin: 6px 0 14px; }
 
 .theme-list { display: flex; flex-direction: column; gap: 12px; }
@@ -34,6 +35,8 @@
 .cl-status { font-size: 13px; margin: 6px 0 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cl-status .err { flex-basis: 100%; color: #ff6b84; font-size: 12px; }
 .cl-ranks { flex-basis: 100%; font-size: 12px; line-height: 1.45; padding: 7px 10px; border-radius: 8px; }
+.cl-min { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.cl-min select { width: auto; min-width: 180px; }
 .cl-ranks.ok { color: #5ef2b0; background: rgba(94, 242, 176, .07); border: 1px solid rgba(94, 242, 176, .25); }
 .cl-ranks.warn { color: #ffcf6b; background: rgba(255, 207, 107, .07); border: 1px solid rgba(255, 207, 107, .3); }
 

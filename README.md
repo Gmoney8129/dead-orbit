@@ -2,14 +2,15 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.22.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.23.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
-Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/6VyW3Nh3C).
+Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/6VyW3Nh3C). Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
 It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a phone app on iPhone and Android. Each copy keeps its data encrypted on its own computer. Crews share data over the local network or over the internet with an invite code.
 
 **Contents**
 
+- [What's new in 1.23](#whats-new-in-123): sign-in required, shut out old versions
 - [What's new in 1.22](#whats-new-in-122): block people who misuse the app, better trade runs
 - [What's new in 1.21](#whats-new-in-121): a picture of every ship on the Ships and DPS tabs
 - [What's new in 1.20](#whats-new-in-120): the AI reads typos by what you're asking about, aluminum mining spots
@@ -43,6 +44,17 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.23
+
+- **Sign-in required.** Dead Orbit opens only for people signed in to a crew with an email and a password, on the computer and on the phone. If you are signed in already, nothing changes.
+- **Joined with just an invite code?** Dead Orbit asks you once to pick an email and a password. Your profile and rank stay as they are.
+- **New members** enter the invite code, an email, a password and their name on the first screen.
+- **Works offline for a week.** Without a connection, Dead Orbit keeps opening for 7 days after it last reached your crew.
+- **Shut out old versions.** In **Settings → Internet Crew Link → Oldest version allowed**, a General or Administrator picks the oldest version the crew accepts. Older apps can't read or change anything on the crew. From 1.23 on they show an "Update to continue" screen; 1.22 and older show the reason as a sync error. The setting lists who hasn't updated yet.
+- **Crew server: one step to turn that on.** A General or Administrator copies the setup SQL again (**Settings → Internet Crew Link → Copy setup SQL**) and runs it in the Supabase SQL Editor. Running it again is safe, and no version is shut out until someone picks one.
+- **Support Dead Orbit.** Settings has a **Donate with PayPal** button that opens the [donation page](https://www.paypal.com/pool/9vioxWbB61) in your browser. Dead Orbit stays free.
+- Fixed: the **Join crew** button on the locked screen showed only part of its icon.
 
 ## What's new in 1.22
 
@@ -240,11 +252,11 @@ Open <https://gmoney8129.github.io/dead-orbit/> and add it to your home screen: 
 
 ### Joining someone else's crew
 
-Get an invite code (`DORB-…`) from your crew's leader, open **Crew → Join**, paste it, type your name and click **Join crew**. You start as a Recruit.
+Get an invite code (`DORB-…`) from your crew's leader. Dead Orbit starts with a sign-in screen: paste the code, pick an email and a password, type your name and click **Join crew**. You start as a Recruit.
 
-**Save a login within 24 hours of joining**, or the crew server removes you from the crew automatically. After 5 minutes in the app, Dead Orbit reminds you, and Settings shows how long you have left.
+You stay signed in. Without a connection Dead Orbit keeps opening for 7 days after it last reached the crew. If you sign out, you sign back in with your email and password.
 
-Your profile is kept on that device. To keep it on other devices too, save a login: **Settings → Internet Crew Link → Save your login** (an email and password). On another phone, browser or computer, or after the browser's data is cleared, open **Crew → Join**, paste an invite code, open **Joined before and saved a login?** and enter that login. You come back as the same person with the same rank instead of a new Recruit.
+On another phone, browser or computer, or after the browser's data is cleared, paste an invite code, enter the same email and password and leave the name empty. You come back as the same person with the same rank instead of a new Recruit.
 
 ---
 
@@ -380,22 +392,22 @@ The button in the top bar. Anyone seen in the last 2.5 minutes shows as online i
 
 ## Setting up an internet crew (Supabase)
 
-Each crew runs its **own** free Supabase project. Nothing about any crew's project is built into the app: the leader types the project's address and key into Settings. So handing someone the exe never gives them access to your crew. Another crew follows the same steps with its own project.
+Each crew runs its **own** free Supabase project. Nothing about any crew's project is built into the app: the leader types the project's address and key in once. So handing someone the exe never gives them access to your crew. Another crew follows the same steps with its own project.
 
 ### The crew leader, once (about 10 minutes)
 
 1. Sign up at [supabase.com](https://supabase.com) and create a **New project**. The free plan is enough.
-2. In Dead Orbit, open **Settings → Internet Crew Link** and click **Copy setup SQL**. In Supabase, open **SQL Editor → New query**, paste it and click **Run**. Leave the role next to Run on **postgres**. If Supabase asks, pick **Run with RLS** (the SQL turns Row Level Security on itself, so either works), and if it warns about a "destructive operation", click **Run this query**: it only replaces the rules, not your crew's data. It should say "Success", or show one row reading **linked** (the last line linking your login).
-3. In Supabase, open **Authentication → Sign In / Providers**. Turn **Allow anonymous sign-ins** on and **Confirm email** off. This lets members join with just an invite code.
+2. On Dead Orbit's first screen, open **Start a new crew** and click **Copy setup SQL**. In Supabase, open **SQL Editor → New query**, paste it and click **Run**. Leave the role next to Run on **postgres**. If Supabase asks, pick **Run with RLS** (the SQL turns Row Level Security on itself, so either works), and if it warns about a "destructive operation", click **Run this query**: it only replaces the rules, not your crew's data. It should say "Success", or show one row reading **linked** (the last line linking your login).
+3. In Supabase, open **Authentication → Sign In / Providers**. Turn **Confirm email** off, so members can join right away without opening an email first.
 4. Open **Project Settings → API** and copy the **Project URL** and the **anon public** key. (Never use the `service_role` key.)
-5. Back in **Settings → Internet Crew Link**, paste the URL and key, type a crew name and a login email and password, and click **Create crew**. The status turns to "linked".
+5. Back in **Start a new crew**, paste the URL and key, type a crew name and pick your login email and password, and click **Create crew**. Dead Orbit opens.
 
 ### Inviting people
 
 1. **Crew → Invite → Generate invite code → Copy code.** Commanders and above can do this.
 2. Send the code and `DeadOrbit.exe`.
-3. They open **Crew → Join**, paste the code, type their name and click **Join crew**. No email or password is needed.
-4. To use the same profile on other devices, they save a login in **Settings → Internet Crew Link → Save your login**, then join elsewhere with an invite code and that login.
+3. They paste the code on the first screen, pick an email and a password, type their name and click **Join crew**.
+4. To use the same profile on another device, they enter an invite code and the same login there, with the name left empty.
 
 ### Good to know
 
@@ -404,6 +416,7 @@ Each crew runs its **own** free Supabase project. Nothing about any crew's proje
 - **After an update that adds crew features or changes rank rules** (like 1.12), a General or Administrator copies the setup SQL again and runs it the same way. It only adds what is missing and replaces the rules; crew data is kept. Until then the server keeps the old rules.
 - **Everyone needs a login linked within 24 hours** (setup SQL from 1.13 on). Someone who joined with just an invite code and saved no email login is taken off the crew 24 hours after joining, and a profile no login is linked to (for example one added with **Enlist**) is removed 24 hours after it was made. Email logins are never removed, and a profile a General or Administrator pressed **Reset login** on waits for its relink. People already on the crew when the SQL is first run get 24 hours from then.
 - **Crew Roster → Sync** fetches the newest roster right away (it also syncs on its own every 15 seconds).
+- **Oldest version allowed** (setup SQL from 1.23 on): Settings → Internet Crew Link. You can't pick a version newer than your own. To undo it from Supabase: `update crew_meta set min_version = '';`
 - **Blocking needs the setup SQL from 1.22 on.** Copy it again from Settings and run it once. Until then the Block button tells you to.
 - **Ranks are enforced by the crew server** (setup SQL from 1.03 on). Each login is linked to one crew profile, and every change is checked against that profile's rank. A modified app can't get around it. Settings → Internet Crew Link shows whether your server checks ranks.
 
