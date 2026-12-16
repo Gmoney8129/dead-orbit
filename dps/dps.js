@@ -455,9 +455,10 @@ Views.dps = (() => {
           </section>
           <section class="panel mn-detail" id="dp-detail" style="--i:1"></section>
         </div>
-        <div class="mn-credit">Ship loadouts and item stats: <b>erkul.games</b> (shop prices from UEX), dated ${esc(String(D.updated || '').slice(0, 10))}. Numbers use erkul's own maths: overheating, capacitor recharge, the ship's weapon power pips and ship buffs.</div>
+        <div class="mn-credit">Ship loadouts and item stats: <b>erkul.games</b> (shop prices from UEX), dated ${esc(String(D.updated || '').slice(0, 10))}. Numbers use erkul's own maths: overheating, capacitor recharge, the ship's weapon power pips and ship buffs. Ship pictures: <b>Star Citizen Wiki</b>, credited under each one.</div>
       </div>`;
     root.querySelector('[data-cart]').addEventListener('click', openCart);
+    ShipPic.keep();
     if (st.saved === null) {
       Promise.all([App.call('dps.fits').catch(() => ({})), App.call('loadouts.list').catch(() => []), App.call('hangar.get').catch(() => null)]).then(([f, b, h]) => {
         st.saved = f || {};
@@ -628,6 +629,7 @@ Views.dps = (() => {
     root.querySelector('#dp-list').innerHTML = list.length ? list.map((s) => {
       const t = totals(fitOf(s), s);
       return `<button class="mn-row ${s.id === st.ship ? 'on' : ''}" data-ship="${s.id}">
+        ${ShipPic.thumb(s.n, s.gv ? UI.icons.supplies : UI.icons.launch)}
         <span class="mn-row-main"><b>${esc(s.n.replace(new RegExp('^' + (s.m || '').split(' ')[0] + '\\s+'), ''))}</b><small>${esc([s.m, s.r].filter(Boolean).join(' · '))}${owns(s) ? ' · <em class="dp-owned">owned</em>' : ''}${nBuilds.has(s.n) ? ` · <em class="dp-nb">${nBuilds.get(s.n)} build${nBuilds.get(s.n) === 1 ? '' : 's'}</em>` : ''}</small></span>
         <span class="mn-row-num"><b>${n0(t.b)}</b><small>burst dps</small></span>
       </button>`;
@@ -1119,7 +1121,8 @@ Views.dps = (() => {
     });
     const pdcSec = pdcRows.length ? `<div class="mn-sec"><div class="mn-sec-h">Point defence <span class="count">fires on its own · ${n0(t.by[3].b)} burst / ${n0(t.by[3].s)} sustained</span></div>${pdcRows.map(([n, i, many]) => slotHtml(n, String(i), 0, many)).join('')}</div>` : '';
     box.innerHTML = `
-      <div class="mn-ore-head">
+      <div class="mn-ore-head spic-head">
+        ${ShipPic.banner(ship.n, ship.gv ? UI.icons.supplies : UI.icons.launch)}
         <div class="grow"><h2>${esc(ship.n)}</h2><div class="mn-tags">
           ${ship.m ? `<span class="mn-tag">${esc(ship.m)}</span>` : ''}${ship.r ? `<span class="mn-tag">${esc(ship.r)}</span>` : ''}${ship.c ? `<span class="mn-tag">${esc(ship.c)}</span>` : ''}<span class="mn-tag plain">${ship.cr} crew</span>${ship.z ? `<span class="mn-tag plain">Size ${ship.z}</span>` : ''}${ship.hp ? `<span class="mn-tag plain" title="Hull: ${n0(ship.hv || ship.hp)} vital HP (what has to go before the ship blows) of ${n0(ship.hp)} in all">Hull ${n0(ship.hv || ship.hp)}</span>` : ''}${fl ? `<span class="mn-tag plain" title="SCM ${fl[0]} m/s · boost ${fl[1]} m/s · top speed ${fl[2]} m/s">${fl[0]} m/s SCM</span>` : ''}
           <button class="mn-tag dp-own ${owns(ship) ? 'on' : ''}" data-own title="${owns(ship) ? 'This ship is in My Fleet (click to open it there)' : 'Add this ship, with these parts, to My Fleet'}">${owns(ship) ? '✓ In My Fleet' : '+ My Fleet'}</button>

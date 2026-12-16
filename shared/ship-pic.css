@@ -1,0 +1,19 @@
+/* Ship pictures (shared/ship-pic.js): small in the lists, big beside the ship's name. */
+.spic-thumb { position: relative; width: 64px; height: 38px; flex: none; border-radius: 7px; overflow: hidden; display: grid; place-items: center; color: var(--accent); background: rgba(var(--accent-rgb), 0.08); border: 1px solid rgba(var(--accent-rgb), 0.22); }
+.spic-thumb svg { width: 16px; height: 16px; }
+.spic-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.mn-row.on .spic-thumb { border-color: var(--accent); }
+.spic-head { align-items: stretch; flex-wrap: wrap; }
+.spic-head > .grow, .spic-head > .mn-price, .spic-head > .dp-reset { align-self: center; }
+.spic-banner { margin: 0; flex: 1 1 250px; max-width: 320px; }
+.spic-head > .grow { flex: 4 1 170px; } /* too narrow for both: the name goes under the picture */
+.spic-frame { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 2 / 1; border-radius: 12px; overflow: hidden; color: var(--accent); background: rgba(var(--accent-rgb), 0.08); border: 1px solid rgba(var(--accent-rgb), 0.3); }
+.spic-frame svg { width: 34px; height: 34px; }
+.spic-banner figcaption { margin-top: 4px; font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spic-banner figcaption a { color: inherit; }
+.spic-none { width: 46px; height: 46px; flex: none; align-self: center; border-radius: 12px; display: grid; place-items: center; color: var(--accent); background: rgba(var(--accent-rgb), 0.08); border: 1px solid rgba(var(--accent-rgb), 0.22); }
+.spic-none svg { width: 24px; height: 24px; }
+@media (max-width: 760px) {
+  .spic-banner { flex: 1 1 100%; max-width: none; }
+  .spic-frame { aspect-ratio: 16 / 9; }
+}

@@ -32,7 +32,7 @@ Views.shipyard = (() => {
           </section>
           <section class="panel mn-detail" id="sy-detail" style="--i:1"></section>
         </div>
-        <div class="mn-credit">Ship list and shop prices: <b>erkul.games</b> (prices from UEX), dated ${esc(String(D.updated || '').slice(0, 10))}. Shops restock and prices change in game.</div>
+        <div class="mn-credit">Ship list and shop prices: <b>erkul.games</b> (prices from UEX), dated ${esc(String(D.updated || '').slice(0, 10))}. Shops restock and prices change in game. Ship pictures: <b>Star Citizen Wiki</b>, credited under each one.</div>
       </div>`;
     const s = root.querySelector('.mn-search');
     s.addEventListener('input', () => { st.q = s.value; paintList(); });
@@ -42,6 +42,7 @@ Views.shipyard = (() => {
       st[b.dataset.k] = b.dataset.v;
       paintList();
     });
+    ShipPic.keep();
     root.querySelector('#sy-list').addEventListener('click', (e) => {
       const b = e.target.closest('[data-ship]');
       if (!b) return;
@@ -87,7 +88,7 @@ Views.shipyard = (() => {
       const p = price(s);
       const where = p ? shop(p[0]) : null;
       return `<button class="mn-row ${s.name === st.ship ? 'on' : ''}" data-ship="${esc(s.name)}">
-        <span class="sy-ico">${s.type === 'ground' ? icons.supplies : icons.launch}</span>
+        ${ShipPic.thumb(s.name, s.type === 'ground' ? icons.supplies : icons.launch)}
         <span class="mn-row-main"><b>${esc(s.name)}</b><small>${esc(s.maker)}${s.role ? ' · ' + esc(s.role) : ''}</small></span>
         <span class="mn-row-num">${p ? `<b>${n0(p[1])}</b><small>${esc(where[1] || where[0])}</small>` : `<small>${st.mode === 'buy' ? 'not in shops' : 'no rentals'}</small>`}</span>
       </button>`;
@@ -109,7 +110,7 @@ Views.shipyard = (() => {
     const s = SHIPS.find((x) => x.name === st.ship);
     if (!s) { box.innerHTML = '<div class="empty">Pick a ship.</div>'; return; }
     box.innerHTML = `
-      <div class="mn-ore-head"><span class="sy-ico big">${s.type === 'ground' ? icons.supplies : icons.launch}</span>
+      <div class="mn-ore-head spic-head">${ShipPic.banner(s.name, s.type === 'ground' ? icons.supplies : icons.launch)}
         <div class="grow"><h2>${esc(s.name)}</h2><div class="mn-tags"><span class="mn-tag">${esc(s.maker)}</span>${s.career ? `<span class="mn-tag">${esc(s.career)}</span>` : ''}${s.type === 'ground' ? '<span class="mn-tag">Ground vehicle</span>' : ''}</div></div>
         <div class="mn-price">${s.buy.length ? `<b>${n0(s.buy[0][1])}</b><small>aUEC to buy</small>` : '<small>Not sold for aUEC</small>'}</div>
       </div>

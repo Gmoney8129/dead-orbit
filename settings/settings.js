@@ -167,6 +167,7 @@ Views.settings = (() => {
               <div><span class="label">Location</span><div class="mono">${esc(App.S.boot.storage.dir)}</div></div>
               <div><span class="label">Version</span><div>Dead Orbit ${esc(App.S.boot.version)}</div></div>
             </div>
+            <p class="hint">Dead Orbit is an unofficial Star Citizen fan app, not affiliated with the Cloud Imperium group of companies. Star Citizen ship art belongs to Cloud Imperium; pictures made by fans are credited under each one.</p>
             ${web ? '' : '<button class="btn-secondary" id="open-data">Open data folder</button>'}
             ${web ? '' : `<div class="upd-box">
               <span class="label">Updates</span>
