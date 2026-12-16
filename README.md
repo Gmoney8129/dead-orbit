@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.20.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.21.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/6VyW3Nh3C).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 
 **Contents**
 
+- [What's new in 1.21](#whats-new-in-121): a picture of every ship on the Ships and DPS tabs
 - [What's new in 1.20](#whats-new-in-120): the AI reads typos by what you're asking about, aluminum mining spots
 - [What's new in 1.19](#whats-new-in-119): Dead Orbit Discord button, the AI is much better at typos
 - [What's new in 1.18](#whats-new-in-118): the AI understands spelling mistakes and vague questions
@@ -41,6 +42,15 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.21
+
+- **A picture of every ship.** All 225 ships and ground vehicles now have one on the **Ships** (Ship Shops) and **DPS** tabs: a big one beside the ship's name, and a small one on every row of the list.
+- The pictures are built in, so they work without a connection. The phone app downloads them once (about 10 MB), the first time you open either tab, and not again with each update.
+- They come from the Star Citizen Wiki. Who owns or made each one is written under it, with a link to its page.
+- Settings now says that Dead Orbit is an unofficial Star Citizen fan app.
+- The Windows and Linux apps are about 11 MB bigger.
+- Dead Orbit 1.13 and later on Windows update themselves to 1.21. No server change is needed (no SQL to rerun).
 
 ## What's new in 1.20
 
@@ -256,8 +266,8 @@ The tab bar along the top holds the screens. Drag tabs to reorder them, and use 
 | **Blueprints** | Which missions pay out each blueprint, who gives them, and the rank and reputation needed. A second view picks a contractor and lists what each rank opens up. |
 | **Parts** (Component Finder) | Every ship component (weapons, shields, coolers, power plants, quantum drives, missiles, paints…) with key stats and every shop that sells it, with prices. Filter by category, size, grade and system. |
 | **Find It** | Where to buy any item: armor, clothing, personal weapons and attachments, gadgets, medical, food, decorations and ship parts (7,600+ items from UEX). Every shop that sells or buys it with the price, nearest system first, **Sold here** for everything else a shop has, and a **Shopping list** that plans the fewest stops (or the cheapest buys) and copies as text. **Loot & drop spots** opens the Citizen Starter Guide item finder for that item. |
-| **DPS** (DPS Calculator) | Fit any ship or ground vehicle and see its damage, shields and power, using the same maths as erkul.games. Every part erkul lists for each ship: guns, missile, bomb and torpedo racks, point defence turrets, shields, power plants, coolers, quantum and jump drives, radars, EMPs, quantum dampeners, flight blades (which change the ship's speeds), paints, mining lasers and modules, salvage heads and modules, tractor beams, ore and fuel pods, and module bays such as the Retaliator's Ordnance bays (torpedo racks or its 64×S3, 48×S3 and 8×S5 bomb racks); any gimbal can come off (erkul's **Fixed SN Mount**) for a gun the hardpoint's full size; an **Ordnance** section lists every missile, torpedo and bomb rack (including racks inside modules) and a **Modules** section every module bay; manage power pips; set crafted quality per part; compare fits; test against a target ship; a cart lists where to buy the parts you swapped in. Builds can be saved and shared with the crew. |
-| **Ships** (Ship Shops) | Where to buy or rent every ship and ground vehicle, cheapest first. |
+| **DPS** (DPS Calculator) | Fit any ship or ground vehicle and see its damage, shields and power, using the same maths as erkul.games, with a picture of each one. Every part erkul lists for each ship: guns, missile, bomb and torpedo racks, point defence turrets, shields, power plants, coolers, quantum and jump drives, radars, EMPs, quantum dampeners, flight blades (which change the ship's speeds), paints, mining lasers and modules, salvage heads and modules, tractor beams, ore and fuel pods, and module bays such as the Retaliator's Ordnance bays (torpedo racks or its 64×S3, 48×S3 and 8×S5 bomb racks); any gimbal can come off (erkul's **Fixed SN Mount**) for a gun the hardpoint's full size; an **Ordnance** section lists every missile, torpedo and bomb rack (including racks inside modules) and a **Modules** section every module bay; manage power pips; set crafted quality per part; compare fits; test against a target ship; a cart lists where to buy the parts you swapped in. Builds can be saved and shared with the crew. |
+| **Ships** (Ship Shops) | Where to buy or rent every ship and ground vehicle, cheapest first, with a picture of each one. |
 | **My Fleet** | The ships you own, each with a name, insurance, where it is, notes and its loadout. "Fit it in the DPS Calculator" opens its parts there. Totals for hold, seats, DPS and value. |
 | **Locations** | Every planet, moon and place in Stanton, Pyro and Nyx (630+ places): a map of the system, and a **planet view** for each planet or moon: a flat **Map** or a spinning **Globe** you drag to turn and scroll to zoom (sharp 2048 x 1024 surfaces with lit mountains, craters, canyons, ice caps, seas, cloud bands or city blocks, drawn by the app to match each world's description), with labelled place pins, the star overhead, a **Shadow** layer (off, soft or dark night side), layer toggles (cities, stations, outposts, bunkers, other, your spots), full screen and a **Day / night at** picker that shows day and night for any date and time. **Click anywhere on the planet** for that spot's local time, phase, next starrise and starset, coordinates and nearest places, then save it as a spot or use it as coordinates. Each body also shows its stats (type, habitable or not, orbit, radius, length of day, places, moons) and the lore. Each place shows its type, services (refuel, repair, shops, trade, clinic, habitation, food, refinery, cargo, armistice, landing pad, quantum marker), coordinates, its **local time right now** with the phase (night, dawn, starrise, morning, noon, afternoon, evening, starset, dusk, polar day or night) and the next starrise and starset in your own time, plus its nearest places. **Coordinates**: type a latitude and longitude (or x, y, z) on any planet or moon for its local time and the nearest places. **Saved spots** (★) keeps places and your own coordinates. **Distance** between two places, with the quantum travel time for a drive you pick and where to refuel. On the desktop the 📍 button jumps to where the Game Log last saw you. Starrise and starset times were checked against VerseGuide on 11 places across Stanton and Pyro and agree to the minute. Positions and day lengths: the Murphy Exploration Group data (as used by VerseTime); services: UEX; lore: the Star Citizen Wiki. Nyx has no positions yet. |
 | **Exec Hangar** | The PYAM Executive Hangar timer: open, resetting or closed, the five lights, countdowns, every opening for the next two days in your local time and alerts before it opens. **Ships in the hangars**: all 8 reward ships with the terminal's 13 Military and Stealth builds and their drop chances. **How to get in**: the steps, the three contested zones, where each of the seven compboards is and which keycard it needs, where to print keycards, and tips. Timing comes from REDLINE; ships, chances and the guide from the Star Citizen Wiki, contestedzonetimers.com, the Citizen Starter Guide and The Orbital Ledger. |
@@ -382,7 +392,7 @@ The full guide is in [docs/Internet_Setup.md](docs/Internet_Setup.md).
 - **Notifications:** default alerts for new missions at T-minus milestones, in the app and on the desktop.
 - **Tab Bar:** hide tabs and pick the start tab.
 - **In-game Helper**, **LAN Sync** and **Internet Crew Link** (see above).
-- **Data Vault:** where the data is kept, with a button to open the folder.
+- **Data Vault:** where the data is kept, with a button to open the folder, the app's version and updates.
 
 ### The starship cursor and enemy ships
 
@@ -392,9 +402,13 @@ With the starship cursor on, the mouse is a small fighter. **Click** fires twin 
 
 ## Keeping the game data up to date
 
-The Star Citizen data (ships, parts, loadouts, mining, crafting, blueprints, Wikelo) is bundled with the app and works offline. After a game patch, the **Update data** button on the DPS, Mining, Ships, Parts, Find It, Crafting, Wikelo, Blueprints and Locations tabs downloads fresh data. The app checks that the new data loads and isn't much smaller than the current data, saves it in your profile and reloads. Trade prices and the Executive Hangar timer refresh by themselves.
+The Star Citizen data (ships, parts, loadouts, mining, crafting, blueprints, Wikelo) is bundled with the app and works offline. After a game patch, the **Update data** button on the DPS, Mining, Ships, Parts, Find It, Crafting, Wikelo, Blueprints and Locations tabs downloads fresh data. The app checks that the new data loads and isn't much smaller than the current data, saves it in your profile and reloads. Trade prices and the Executive Hangar timer refresh by themselves. Ship pictures come with the app, not with **Update data**: a brand-new ship shows a plain icon until an app update adds its picture.
 
 Sources: UEX (uexcorp.space), erkul.games, scminer.rocks, sccrafter.com, starcitizen.tools, citadelsc.com, sc-toolbox.com, sc-craft.tools, REDLINE, and for Locations the Murphy Exploration Group's place and planet data as published by VerseTime (github.com/dydrmr/VerseTime). Dead Orbit uses only that data, with credit; its own day-and-night maths is written from scratch.
+
+Ship pictures: the [Star Citizen Wiki](https://starcitizen.tools). Most are Cloud Imperium's own art; the rest were made by players and shared under Creative Commons licences. The app names the owner or maker under each picture, with a link to its wiki page.
+
+Dead Orbit is an unofficial Star Citizen fan app, not affiliated with the Cloud Imperium group of companies.
 
 ---
 
@@ -475,6 +489,7 @@ node scripts/pack-linux.js dist-linux\linux-unpacked dist-linux\DeadOrbit-linux-
 | `src/ui/<screen>/` | One folder per screen |
 | `src/ui/helper/` | The in-game helper page |
 | `src/ui/shared/` | App shell, shared controls (`ui.js`), effects and sounds (`fx.js`), starship cursor and missiles (`cursor.js`), themes, search, assistant, AI chat, and the bundled data files (`*-data.js`) |
+| `src/ui/shared/ship-pics/` | A picture of every ship; who made each one and its licence are in `ship-pics.js` beside it, and `ship-pic.js` shows them |
 | `src/assets/logo/` | The emblem: `icon.ico` (exe and window), `icon.png`, `emblem-128.png` (top bar) |
 | `native/keywatch.cs` | The helper's key watcher (built to `keywatch.exe`) |
 | `scripts/` | Builds, data updaters, the capture tool |
@@ -518,6 +533,7 @@ The **Update data** buttons run these same scripts. `main.js` serves the downloa
 
 ```powershell
 node scripts/update-mining.js       # scminer.rocks: ores, locations, refineries, lasers, modules, gadgets
+node scripts/update-ship-pictures.js # Star Citizen Wiki: a picture for every new ship, with who made it and its licence (--all: every ship again)
 node scripts/update-ship-shops.js   # erkul.games: ships and the shops that sell or rent them (prices from UEX)
 node scripts/update-ships.js        # starcitizen.tools: the mission fleet ship list
 node scripts/update-crafting.js     # sccrafter.com: crafting blueprints, materials and reward missions
