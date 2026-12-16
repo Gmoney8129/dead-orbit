@@ -33,7 +33,8 @@ window.App = (() => {
       return await window.orbit.call(method, ...args);
     } catch (e) {
       noteError(`${method}: ${e.message}`);
-      toast('Command refused', e.message, 'error');
+      // Blocked: the locked screen already says so (lock.js).
+      if (!e.message.includes('Dead Orbit is locked:')) toast('Command refused', e.message, 'error');
       throw e;
     }
   };
@@ -573,6 +574,10 @@ window.App = (() => {
     $('#brand-logo').innerHTML = UI.logo(0.72, 'brand');
     paintRail();
     $('#view').innerHTML = '<div class="loader"><div class="planet"></div><div class="ring"></div></div>';
+    // Blocked by the crew: the locked screen is all there is (lock.js).
+    const lock = await window.orbit.call('app.lock').catch(() => null);
+    window.orbit.on('cloud-status', (c) => LockScreen.follow(c.blocked));
+    if (lock) { S.prefs = lock.prefs || {}; applyPrefs(); LockScreen.show(lock); return; }
     wire();
     await load();
     const start = S.prefs.startTab;

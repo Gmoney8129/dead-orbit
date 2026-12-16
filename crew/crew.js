@@ -8,6 +8,7 @@ Views.crew = (() => {
   let follow = false; // after a rank change the open card moves: keep it in view
   let linked = null; // profiles with a login linked on the crew server (Generals/Administrators; null = unknown)
   let linkedAt = 0;
+  let blocked = null; // who is blocked from the crew (null: not loaded)
 
   // Ask the crew server (when it checks ranks) which profiles have a login, at most every 30 s.
   async function loadLinked(force) {
@@ -22,6 +23,8 @@ Views.crew = (() => {
 
   const tick = '<span class="box"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span>';
   const boot = () => App.S.boot;
+  // Blocking goes through a crew server that checks ranks; Generals and Administrators only.
+  const canBlock = () => { const c = App.S.cloud || {}; return App.can('ranks') && !!c.ranksChecked && !!c.member; };
 
   function render(el, params = {}) {
     root = el;
@@ -33,16 +36,14 @@ Views.crew = (() => {
         <div class="crew-main">
           <div class="crew-grid scroll" id="cr-grid"></div>
           <aside class="panel crew-side" style="--i:1">
-            <div class="side-tabs" id="cr-tabs">
-              ${[['enlist', 'Enlist'], ['invite', 'Invite'], ['join', 'Join'], ['ranks', 'Ranks']].map(([k, l]) => `<button data-tab="${k}">${l}</button>`).join('')}
-            </div>
+            <div class="side-tabs" id="cr-tabs"></div>
             <div id="cr-side" class="crew-side-body scroll"></div>
           </aside>
         </div>
       </div>`;
     root.querySelector('#cr-tabs').addEventListener('click', (e) => {
       const b = e.target.closest('[data-tab]');
-      if (b) { tab = b.dataset.tab; paintSide(); }
+      if (b) { tab = b.dataset.tab; if (tab === 'blocked') blocked = null; paintSide(); }
     });
     root.querySelector('#cr-sync').addEventListener('click', syncNow);
     const grid = root.querySelector('#cr-grid');
@@ -101,9 +102,10 @@ Views.crew = (() => {
         UI.toast('Permissions reset', `${r.name} has the standard ${r.role} permissions`);
       }
       if (act === 'remove') {
-        const ok = await UI.confirm({ title: 'Remove crew member', text: `Remove ${u.name} from the roster? Their supply assignments and RSVPs are cleared.`, ok: 'Remove', danger: true });
+        const ok = await UI.confirm({ title: 'Remove crew member', text: `Remove ${u.name} from the roster? Their supply assignments and RSVPs are cleared.${canBlock() && linked && linked.has(u.id) ? ' To also keep them out of the app, use Block instead.' : ''}`, ok: 'Remove', danger: true });
         if (ok) { await App.call('users.remove', id); UI.toast('Crew member removed', u.name); if (openId === id) openId = null; }
       }
+      if (act === 'block') { await blockDialog(u); return; }
       if (act === 'use') {
         const me = App.S.me;
         const owner = (boot().consoleOwner || me || {}).name || 'yourself';
@@ -149,9 +151,87 @@ Views.crew = (() => {
         ${custom.length && !top ? '<button class="btn-ghost" data-act="reset">Reset to rank defaults</button>' : ''}
         ${linked && me && me.id !== u.id ? `<button class="btn-ghost" data-act="unlink" title="Free this profile on the crew server so the right person's app can link it again">Reset login</button>` : ''}
         ${me && me.id !== u.id ? `<button class="btn-ghost" data-act="use" title="Make this computer act as ${esc(u.name)} (asks first)">Use console</button>` : ''}
+        ${canBlock() && me && me.id !== u.id ? blockButton(u, me) : ''}
         <button class="btn-ghost danger" data-act="remove" ${me && me.id === u.id ? 'disabled title="You are on this console"' : ''}>${icons.trash} Remove</button>
       </div>
     </div>`;
+  }
+
+  function blockButton(u, me) {
+    const why = boot().topRanks.includes(u.role) && me.role !== 'Administrator' ? 'Only an Administrator can block a General or an Administrator'
+      : linked && !linked.has(u.id) ? 'No login is linked to this profile, so there is nothing to block. Use Remove instead.' : '';
+    return `<button class="btn-ghost danger" data-act="block" ${why ? `disabled title="${why}"` : `title="Lock ${esc(u.name)} out of the crew, the app and the phone app"`}>${icons.lock || ''} Block</button>`;
+  }
+
+  const NEEDS_SQL = 'The crew server needs the newest setup SQL first. Open Settings → Internet Crew Link, press Copy setup SQL, paste it into the Supabase SQL Editor and click Run. Nothing on the crew is lost.';
+
+  // Block someone: a reason they will see, and whether the invite code changes too.
+  async function blockDialog(u) {
+    if (!App.S.cloud.canBlock) {
+      if (await UI.confirm({ title: 'One step first', text: NEEDS_SQL, ok: 'Open Settings' })) App.go('settings');
+      return;
+    }
+    const pick = await new Promise((resolve) => {
+      const back = document.createElement('div');
+      back.className = 'modal-back';
+      back.innerHTML = `<div class="panel modal bk-modal" role="dialog" aria-label="Block ${esc(u.name)}"><div class="panel-title">Block ${esc(u.name)}</div>
+        <p>${esc(u.name)} is taken off the crew and Dead Orbit locks on their computer and phone, usually within 15 seconds. Signing in or joining again from the same device is refused. What they already posted stays, and you can unblock them later.</p>
+        <div class="field"><label>Reason (they will see this)</label><input class="holo" id="bk-why" maxlength="200" placeholder="Optional"></div>
+        <label class="chk"><input type="checkbox" id="bk-code" checked>${tick}<span>Also change the invite code</span></label>
+        <div class="hint">Invite codes you sent before stop working, so ${esc(u.name)} can't use an old one. Everyone already on the crew stays on it.</div>
+        <div class="actions"><button class="btn-secondary" data-no>Cancel</button><button class="btn-danger" data-yes>Block</button></div></div>`;
+      const done = (v) => { back.remove(); removeEventListener('keydown', onKey); resolve(v); };
+      const onKey = (e) => { if (e.key === 'Escape') done(null); };
+      back.addEventListener('click', (e) => {
+        if (e.target === back || e.target.closest('[data-no]')) done(null);
+        else if (e.target.closest('[data-yes]')) done({ reason: back.querySelector('#bk-why').value, newCode: back.querySelector('#bk-code').checked });
+      });
+      addEventListener('keydown', onKey);
+      document.body.appendChild(back);
+      back.querySelector('#bk-why').focus();
+    });
+    if (!pick) return;
+    await App.call('crew.block', { id: u.id, ...pick });
+    if (pick.newCode) inviteCode = '';
+    openId = null;
+    tab = 'blocked';
+    await App.load();
+    refresh();
+    await loadBlocked();
+    UI.toast('Blocked', `${u.name} is locked out of the crew${pick.newCode ? '. Old invite codes no longer work' : ''}`);
+  }
+
+  // --- Blocked: who is locked out, and the way back in.
+  function blockedHtml() {
+    if (!App.S.cloud.canBlock) return `<div class="empty"><span class="orb">One step first</span>${NEEDS_SQL}</div><div style="text-align:center">${primary('Open Settings', 'data-go="settings"')}</div>`;
+    if (!blocked) return '<div class="empty">Asking the crew server…</div>';
+    if (!blocked.length) return '<div class="empty"><span class="orb">Nobody is blocked</span>To block someone, open Rank & permissions on their card and press Block.</div>';
+    return '<p class="side-note">Unblocking brings back the same profile and rank, and their app opens again by itself.</p>' + blocked.map((b) => `
+      <div class="bk-row" data-block="${esc(b.id)}">
+        <div class="bk-top"><b>${esc(b.name)}</b>${UI.rankBadge(b.role)}</div>
+        <p>${b.reason ? esc(b.reason) : 'No reason given'}</p>
+        <small>Blocked by ${esc(b.by || 'someone who left')} · ${UI.fmt.full(b.at)}</small>
+        <button class="btn-secondary" data-unblock>Unblock</button>
+      </div>`).join('');
+  }
+  function wireBlocked(side) {
+    if (App.S.cloud.canBlock && !blocked) loadBlocked();
+    UI.$$('[data-unblock]', side).forEach((btn) => btn.addEventListener('click', async () => {
+      const b = blocked.find((x) => x.id === btn.closest('[data-block]').dataset.block);
+      if (!(await UI.confirm({ title: `Unblock ${b.name}?`, text: `${b.name} comes back to the crew as ${b.role}, with the same profile.`, ok: 'Unblock' }))) return;
+      btn.disabled = true;
+      try {
+        await App.call('crew.unblock', b.id);
+        await App.load();
+        refresh();
+        UI.toast('Unblocked', `${b.name} is back on the crew`);
+      } catch {}
+      await loadBlocked();
+    }));
+  }
+  async function loadBlocked() {
+    blocked = (await App.call('crew.blocked').catch(() => null)) || blocked || [];
+    if (root && root.isConnected && tab === 'blocked') paintSide();
   }
 
   function paintGrid() {
@@ -190,11 +270,19 @@ Views.crew = (() => {
     if (sub) sub.textContent = ' · ' + App.S.users.filter((u) => App.isOnline(u.id)).length + ' online';
   }
 
+  function paintTabs() {
+    const tabs = [['enlist', 'Enlist'], ['invite', 'Invite'], ['join', 'Join'], ['ranks', 'Ranks'], ...(canBlock() ? [['blocked', 'Blocked']] : [])];
+    if (!tabs.some(([k]) => k === tab)) tab = 'ranks';
+    const box = root.querySelector('#cr-tabs');
+    box.classList.toggle('five', tabs.length > 4);
+    box.innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('');
+  }
+
   function paintSide() {
-    UI.$$('#cr-tabs [data-tab]', root).forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+    paintTabs();
     const side = root.querySelector('#cr-side');
-    side.innerHTML = { enlist: enlistHtml, invite: inviteHtml, join: joinHtml, ranks: ranksHtml }[tab]();
-    ({ enlist: wireEnlist, invite: wireInvite, join: wireJoin, ranks: () => {} })[tab](side);
+    side.innerHTML = { enlist: enlistHtml, invite: inviteHtml, join: joinHtml, ranks: ranksHtml, blocked: blockedHtml }[tab]();
+    ({ enlist: wireEnlist, invite: wireInvite, join: wireJoin, ranks: () => {}, blocked: wireBlocked })[tab](side);
   }
 
   // --- Enlist: a profile on this console, for someone who won't run the app.
@@ -336,7 +424,7 @@ Views.crew = (() => {
     loadLinked();
     // Keep half-typed forms; only repaint panels that hold no input.
     if (!root.querySelector('#cr-side').children.length || tab === 'ranks' || tab === 'invite') paintSide();
-    else UI.$$('#cr-tabs [data-tab]', root).forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+    else paintTabs();
   }
 
   return { render, refresh, onPresence: paintPresence };

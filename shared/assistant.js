@@ -97,6 +97,7 @@ window.Assistant = (function AssistantModule() {
     try { const s = JSON.parse(localStorage.getItem('trade.data') || 'null'); if (s && s.at > d.at && Array.isArray(s.p)) d = s; } catch {}
     return d;
   }
+  const isEmpty = (r) => r[13] === 1 && !(r[4] > 0); // the shop was out of stock when last reported: never the first pick
   function comPrices(id) {
     const d = tradeData(), buys = [], sells = [];
     for (const r of d.p) {
@@ -104,10 +105,10 @@ window.Assistant = (function AssistantModule() {
       const t = d.t[r[1]];
       if (!t) continue;
       const where = t[0].includes(`(${t[2]})`) ? t[0] : `${t[0]} (${t[2]})`;
-      if (r[2] > 0) buys.push({ where, price: r[2], scu: r[4] });
+      if (r[2] > 0) buys.push({ where, price: r[2], scu: r[4], empty: isEmpty(r) });
       if (r[6] > 0) sells.push({ where, price: r[6], scu: r[8] });
     }
-    buys.sort((a, b) => a.price - b.price); sells.sort((a, b) => b.price - a.price);
+    buys.sort((a, b) => a.empty - b.empty || a.price - b.price); sells.sort((a, b) => b.price - a.price);
     return { buys, sells };
   }
   const shopName = (T, id) => { const s = T[id]; return s ? `${s[0]}, ${s[1]}` : 'a shop'; };
@@ -940,7 +941,7 @@ window.Assistant = (function AssistantModule() {
         if (legalOnly && info[3] & 1) continue;
         if (maxAge && now - upd > maxAge) continue;
         if (sysWord && term[2] !== sysWord) continue;
-        if (buy > 0 && (!from || from.ok(term, ti))) (buys[c] = buys[c] || []).push({ ti, term, price: buy, scu: stock > 0 ? stock : stockAvg > 0 ? stockAvg : null });
+        if (buy > 0 && (!from || from.ok(term, ti))) (buys[c] = buys[c] || []).push({ ti, term, price: buy, empty: isEmpty(r), scu: stock > 0 ? stock : stockAvg > 0 ? stockAvg : null });
         if (sell > 0 && (!to || to.ok(term, ti))) (sells[c] = sells[c] || []).push({ ti, term, price: sell, scu: demand > 0 ? demand : demandAvg > 0 ? demandAvg : null });
       }
       const out = [];
@@ -955,7 +956,7 @@ window.Assistant = (function AssistantModule() {
         if (units <= 0) continue;
         out.push({ c: +c, name: d.c[c][0], illegal: !!(d.c[c][3] & 1), a, b, margin, units, by, profit: units * margin, invest: units * a.price, unknown: a.scu == null || b.scu == null });
       }
-      out.sort((x, y) => y.profit - x.profit);
+      out.sort((x, y) => x.a.empty - y.a.empty || y.profit - x.profit);
       return { out, pairs };
     };
     let { out, pairs } = run(14 * 86400);
@@ -987,7 +988,8 @@ window.Assistant = (function AssistantModule() {
     const line = (r) => `buy <b>${esc(r.name)}</b>${r.illegal ? ' (illegal)' : ''} at ${where(r.a)} for ${n0(r.a.price)}, sell at ${where(r.b)} for ${n0(r.b.price)}`;
     let html = `Best run${com ? '' : ` for ${n0(cargo)} SCU`}: ${line(best)}: <b>+${n0(best.profit)} aUEC</b> for ${n0(best.units)} SCU (${n0(best.invest)} up front)`;
     html += best.by !== 'your hold' ? `; ${best.by} limits the load to ${n0(best.units)} SCU.` : '.';
-    if (best.unknown) html += ' Stock or demand there hasn’t been reported, so check the terminal in game.';
+    if (best.a.empty) html += ' The shop was out of stock when last reported, so check it has some before you fly.';
+    else if (best.unknown) html += ' Stock or demand there hasn’t been reported, so check the terminal in game.';
     steps.push(`Best: ${n0(best.units)} SCU × ${n0(best.margin)} = ${n0(best.profit)} aUEC.`);
     const next = top.slice(1, 4);
     if (next.length) html += ` Next best: ${list(next.map((r) => `<b>${esc(r.name)}</b>${r.illegal ? ' (illegal)' : ''} +${n0(r.profit)} (${esc(r.a.term[0])} → ${esc(r.b.term[0])})`))}.`;
@@ -1288,8 +1290,8 @@ window.Assistant = (function AssistantModule() {
       return say('comms', 'The <b>All crew</b> channel on the <b>Comms</b> tab is the chat everyone in the crew sees; each mission also has its own channel for the people on it.');
     if (/\b(chat|message|messages|comms|talk to|send a message|dm|channels?)\b/.test(t) && (how || /\b(send|post|talk|write|rename)\b/.test(t)))
       return say('comms', `Open the <b>Comms</b> tab: the <b>All crew</b> channel goes to everyone and each mission has its own channel. Type and press send; the list on the side shows who is online.`);
-    if (!/\bwho (is|are) (a|an|the|our)\b/.test(t) && /\b(invite|join|enlist|recruit|add (a )?(new )?(member|person|player|friend|crew\w*)|invite code|promote|demote|permissions?|kick)\b|\b(remove|delete)\b.{0,20}\b(member|person|player|someone|somebody|from (the|our|my) crew)\b/.test(t) || /\b(change|give|assign|set)\b.{0,20}\branks?\b(?!.{0,20}\b(with|for)\b)/.test(t))
-      return say('crew', `On the <b>Crew Roster</b>, Generals and Administrators press <b>Generate invite code</b> and send the code (the new member uses <b>Join crew</b>), or <b>Enlist</b> someone directly. Open a card’s <b>Rank &amp; permissions</b> to change their rank and permissions, or <b>Remove</b> them.`);
+    if (!/\bwho (is|are) (a|an|the|our)\b/.test(t) && /\b(invite|join|enlist|recruit|add (a )?(new )?(member|person|player|friend|crew\w*)|invite code|promote|demote|permissions?|kick)\b|\b(remove|delete|block|unblock|ban|unban)\b.{0,20}\b(member|person|people|player|someone|somebody|from (the|our|my) crew)\b/.test(t) || /\b(change|give|assign|set)\b.{0,20}\branks?\b(?!.{0,20}\b(with|for)\b)/.test(t))
+      return say('crew', `On the <b>Crew Roster</b>, Generals and Administrators press <b>Generate invite code</b> and send the code (the new member uses <b>Join crew</b>), or <b>Enlist</b> someone directly. Open a card’s <b>Rank &amp; permissions</b> to change their rank and permissions, <b>Remove</b> them from the roster, or <b>Block</b> someone who misuses the app: it locks on their computer and phone until you press <b>Unblock</b> in the <b>Blocked</b> tab.`);
     if (how && /\b(save|store|keep|put)\b.{0,40}\b(to|on|onto|in) my (ship|fleet)\b|\bbuild to my\b/.test(t) && !/\b(put|add|save|register) (a|my|the|another) ships? (in|into|to) my fleet\b/.test(t))
       return say('fleet', 'In the <b>DPS Calculator</b> fit the ship, then save it to your ship in <b>My Fleet</b>: from My Fleet, <b>Fit it in the DPS Calculator</b> opens it there and saves the parts back to that ship.');
     if (how && /\b(back to stock|to stock|stock loadout|undo .{0,20}(loadout|changes)|reset .{0,15}(ship|loadout))\b/.test(t))
@@ -1905,7 +1907,8 @@ window.Assistant = (function AssistantModule() {
   // ---- Mining: the best ore, where an ore is richest, the best refinery ----
   function oreQ(q) {
     const M = window.SC_MINING;
-    const t = ' ' + q.toLowerCase() + ' ';
+    // "quantanium" is how most people write it, and two item names do too, so the typo reader leaves it alone
+    const low = ' ' + q.toLowerCase() + ' ', t = /\b(canisters?|bottles?)\b/.test(low) ? low : low.replace(/\b(quant|quantanium|quantinium)\b/g, 'quantainium');
     const oreWord = M && M.ores.some((o) => t.includes(' ' + o.name.toLowerCase() + ' '));
     const named = itemNamed(q);
     if (oreWord && !(named && M.ores.some((o) => (' ' + named.name + ' ').includes(' ' + plain(o.name) + ' '))) && /\b(worth|value|sells? for|go for|price)\b/.test(t) && !/\b(where|mine|mining|refin\w*|most|best|which|richest|runs?|routes?)\b/.test(t)) {
@@ -1918,8 +1921,7 @@ window.Assistant = (function AssistantModule() {
     if (!M || (!/\b(ores?|mine|mining|mined|rocks?|deposits?|refin\w*|found|spawns?|richest|gems?)\b/.test(t) && !(oreWord && /\b(spots?|places?|locations?|where is (the )?most|comes? with|found with|else is in|together with)\b/.test(t)))) return null;
     // "where can i sell saldynium (ore)" is a trade question
     if (/\b(sell|sells|buy|buys|price|cost|costs|worth|profit\w*)\b/.test(t) && !/\b(mine|mining|mined|found|spawns?|richest|refin\w*|rocks?|deposits?)\b/.test(t) && !/\b(ores?|gems?|minerals?)\b.{0,20}\b(worth the most|worth most|most valuable|most money)\b|\b(most valuable|best paying) (ores?|gems?|minerals?)\b/.test(t)) return null;
-    const plainT = t.replace(/\bquant\b/g, 'quantainium');
-    const ore = [...M.ores].sort((a, b) => b.name.length - a.name.length).find((o) => plainT.includes(' ' + o.name.toLowerCase() + ' ') || plainT.includes(' ' + o.name.toLowerCase() + 's '));
+    const ore = [...M.ores].sort((a, b) => b.name.length - a.name.length).find((o) => t.includes(' ' + o.name.toLowerCase() + ' ') || t.includes(' ' + o.name.toLowerCase() + 's '));
     const hit = (o) => ({ kind: 'Ore', name: o.name, go: ['go', 'mining', { ore: o.name }], alt: [] });
     const per = (o) => `${n0(o.price)} aUEC/${o.unit === 'SCU' ? 'SCU' : 'unit'}`;
     if (!ore) {

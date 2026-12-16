@@ -88,6 +88,7 @@ Views.trade = (() => {
 
   // ---- maths ----
   const known = (r) => (r.scu > 0 ? r.scu : r.scuAvg > 0 ? r.scuAvg : null); // stock / demand, if anyone reported it
+  const isEmpty = (r) => r.side === 'buy' && r.lvl === 1 && !(r.scu > 0); // out of stock when last reported
   // UEX inventory levels: how full the terminal's own store is.
   const LEVEL = ['', 'Out of stock', 'Very low', 'Low', 'Medium', 'High', 'Very high', 'Full'];
   const PCT = ['', '0–14%', '15–28%', '29–43%', '44–57%', '58–71%', '72–85%', '86–100%'];
@@ -129,7 +130,8 @@ Views.trade = (() => {
       }
     }
     const key = { profit: (r) => r.profit, margin: (r) => r.margin, roi: (r) => r.roi }[st.sort] || ((r) => r.profit);
-    out.sort((x, y) => key(y) - key(x) || y.profit - x.profit);
+    // A shop that was out of stock can't be the best run: those come last.
+    out.sort((x, y) => isEmpty(x.a) - isEmpty(y.a) || key(y) - key(x) || y.profit - x.profit);
     if (st.uniq && coms.length > 1) { // best run per commodity only
       const seen = new Set();
       return out.filter((r) => !seen.has(r.c.id) && seen.add(r.c.id)).slice(0, limit);
@@ -306,7 +308,7 @@ Views.trade = (() => {
       ${routes.map((r, i) => `<tr class="mn-tr" data-com="${r.c.id}">
         <td class="tr-rank">${i + 1}</td>
         ${showCom ? `<th><b>${esc(r.c.name)}</b>${r.c.illegal ? ' <span class="tr-ill">Illegal</span>' : ''}<small class="b tr-code">${esc(r.c.code)}</small></th>` : ''}
-        <td class="l">${termCell(r.a.t, r.a.price, r.a.upd)}<small class="b">${known(r.a) != null ? `${n0(known(r.a))} SCU in stock${maxNote(r.a)}` : 'stock unknown'}${r.a.lvl ? ` · ${LEVEL[r.a.lvl].toLowerCase()}` : ''}</small></td>
+        <td class="l">${termCell(r.a.t, r.a.price, r.a.upd)}<small class="b">${isEmpty(r.a) ? 'last reported' : known(r.a) != null ? `${n0(known(r.a))} SCU in stock${maxNote(r.a)}` : 'stock unknown'}${r.a.lvl ? ` · ${LEVEL[r.a.lvl].toLowerCase()}` : ''}</small></td>
         <td class="l">${termCell(r.b.t, r.b.price, r.b.upd)}<small class="b">${known(r.b) != null ? `buys ${n0(known(r.b))} SCU${maxNote(r.b)}` : 'demand unknown'}</small></td>
         <td><b>${n0(r.units)}</b> SCU<small class="b tr-lim">${LIM[r.by]}</small></td>
         <td>${kfmt(r.invest)}</td>

@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.21.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.22.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/6VyW3Nh3C).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 
 **Contents**
 
+- [What's new in 1.22](#whats-new-in-122): block people who misuse the app, better trade runs
 - [What's new in 1.21](#whats-new-in-121): a picture of every ship on the Ships and DPS tabs
 - [What's new in 1.20](#whats-new-in-120): the AI reads typos by what you're asking about, aluminum mining spots
 - [What's new in 1.19](#whats-new-in-119): Dead Orbit Discord button, the AI is much better at typos
@@ -42,6 +43,16 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.22
+
+- **Block people who misuse the app.** On the **Crew Roster**, a General or Administrator opens **Rank & permissions** on someone's card and presses **Block**. Their computer and phone apps lock within about 15 seconds and show the reason, and the crew server refuses their login, its email and the devices they used, even from a modified app.
+- **Unblock** them in the new **Blocked** tab on the Crew Roster: they come back with the same profile and rank.
+- Blocking can change the invite code at the same time, so old codes stop working. Everyone already on the crew stays on it.
+- **Crew server: one step to turn blocking on.** A General or Administrator copies the setup SQL again (**Settings → Internet Crew Link → Copy setup SQL**) and runs it in the Supabase SQL Editor. Running it again is safe. Everything else works without it.
+- **Trade:** a shop that was out of stock when last reported is never the best run, and impossible stock and demand reports are ignored.
+- **AI:** "quantanium" is understood as the ore in mining questions, and it can tell you how to block and unblock someone.
+- Dead Orbit 1.13 and later on Windows update themselves to 1.22.
 
 ## What's new in 1.21
 
@@ -337,6 +348,23 @@ Then in Discord type **/ask** and your question, mention the bot (`@Dead Orbit w
 
 A mission can only be edited or scrubbed by the person who made it, or by a General or Administrator. A supply item added by a higher rank can only be changed by that rank or higher. Anyone can still commit to supplies.
 
+### Blocking someone
+
+A General or Administrator can lock someone out of Dead Orbit for misusing it. This needs an internet crew whose server has the setup SQL from 1.22 or later (see "Good to know" below).
+
+1. On the **Crew Roster**, open **Rank & permissions** on their card and click **Block**.
+2. Type a reason if you like (they will see it). Leave **Also change the invite code** ticked so old codes stop working.
+
+Within about 15 seconds their computer and phone apps show only a locked screen with the reason, and the crew server refuses everything from their login. Signing in again, the same email, and joining again from the same device are refused too. What they posted stays, and their claimed requests and cargo jobs are freed. To let them back, open the **Blocked** tab on the Crew Roster and click **Unblock**: they return with the same profile and rank.
+
+Only an Administrator can block a General or an Administrator, and nobody can block themselves. If someone blocks the crew's owner, the owner can undo every block in the Supabase SQL Editor with `select dorb_unblock(id) from crew_blocks;`.
+
+Limits to know:
+
+- It covers people who joined your crew. Their app locks from Dead Orbit 1.22 on; an older app doesn't show the locked screen, but the server still shuts it out of the crew.
+- Someone who erases the app's data can open Dead Orbit again for the public game tools (ships, DPS, trade), without the crew.
+- Someone with a new device, a new login and a current invite code can join again, so be careful who gets new codes.
+
 ### Two ways to share data
 
 - **LAN (same network).** In **Settings → LAN Sync**, turn it on with a crew passcode. Copies on the same network with the same passcode find each other and sync. Everything sent is encrypted with the passcode. Windows asks to allow it through the firewall the first time.
@@ -376,6 +404,7 @@ Each crew runs its **own** free Supabase project. Nothing about any crew's proje
 - **After an update that adds crew features or changes rank rules** (like 1.12), a General or Administrator copies the setup SQL again and runs it the same way. It only adds what is missing and replaces the rules; crew data is kept. Until then the server keeps the old rules.
 - **Everyone needs a login linked within 24 hours** (setup SQL from 1.13 on). Someone who joined with just an invite code and saved no email login is taken off the crew 24 hours after joining, and a profile no login is linked to (for example one added with **Enlist**) is removed 24 hours after it was made. Email logins are never removed, and a profile a General or Administrator pressed **Reset login** on waits for its relink. People already on the crew when the SQL is first run get 24 hours from then.
 - **Crew Roster → Sync** fetches the newest roster right away (it also syncs on its own every 15 seconds).
+- **Blocking needs the setup SQL from 1.22 on.** Copy it again from Settings and run it once. Until then the Block button tells you to.
 - **Ranks are enforced by the crew server** (setup SQL from 1.03 on). Each login is linked to one crew profile, and every change is checked against that profile's rank. A modified app can't get around it. Settings → Internet Crew Link shows whether your server checks ranks.
 
 The full guide is in [docs/Internet_Setup.md](docs/Internet_Setup.md).

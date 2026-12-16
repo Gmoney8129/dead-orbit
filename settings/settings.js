@@ -629,7 +629,7 @@ Views.settings = (() => {
     if (!el) return;
     // Whether the crew server itself checks ranks (setup SQL from 1.03 or later).
     const ranks = c.ranksChecked
-      ? `<div class="cl-ranks ok">✓ Ranks are checked by the crew server: a modified app can't get around them.</div>`
+      ? `<div class="cl-ranks ok">✓ Ranks are checked by the crew server: a modified app can't get around them.</div>${App.can('ranks') && !c.canBlock ? '<div class="cl-ranks warn">To be able to block people from the crew, press <b>Copy setup SQL</b>, paste it into the Supabase SQL Editor and click Run again. Nothing on the crew is lost.</div>' : ''}`
       : App.can('ranks') ? '<div class="cl-ranks warn">The crew server does not check ranks yet. Press <b>Copy setup SQL</b>, paste it into the Supabase SQL Editor and click Run. Update everyone\'s Dead Orbit to 1.03 or later first: older versions can\'t send changes once it is on.</div>' : '';
     el.innerHTML = `<span class="sync-dot on"></span>${c.anonymous ? `Linked as <b>${esc(App.S.me ? App.S.me.name : '')}</b> · login kept on this device` : `Signed in as <b>${esc(c.email || '')}</b>`}${c.lastSync ? ` · synced ${fmt.time(c.lastSync)}` : ''}${ranks}${c.linkProblem ? `<div class="err">${esc(c.linkProblem)}</div>` : ''}${c.error ? `<div class="err">${esc(c.error)}</div>` : ''}`;
   }

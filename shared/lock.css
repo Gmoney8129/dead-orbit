@@ -1,0 +1,12 @@
+/* The locked screen (lock.js): nothing else of the app is on the page while it shows. */
+body.locked > *:not(#lock):not(#toasts):not(#starfield):not(#scene-bg):not(#fx-layer) { display: none !important; }
+body.locked #toasts { z-index: 95; }
+#lock { position: fixed; inset: 0; z-index: 80; overflow-y: auto; display: grid; place-items: center; padding: 56px 14px 28px; }
+.lock-drag { position: fixed; inset: 0 0 auto 0; height: 44px; -webkit-app-region: drag; }
+.lock-box { width: min(520px, 100%); padding: 28px; text-align: center; }
+.lock-box h1 { margin: 10px 0 12px; font-family: 'Orbitron'; font-size: 22px; letter-spacing: 0.06em; color: var(--bad); }
+.lock-box p { line-height: 1.55; overflow-wrap: anywhere; }
+.lock-why { margin: 14px 0; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(255, 0, 51, 0.3); background: rgba(255, 0, 51, 0.06); text-align: left; }
+.lock-why q { display: block; margin-top: 4px; line-height: 1.5; overflow-wrap: anywhere; }
+.lock-go { margin: 18px 0; }
+.lock-box .j-saved { text-align: left; margin-bottom: 0; }
