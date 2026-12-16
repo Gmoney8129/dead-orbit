@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.23.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.24.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/6VyW3Nh3C). Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 
 **Contents**
 
+- [What's new in 1.24](#whats-new-in-124): Remove also ends the person's login
 - [What's new in 1.23](#whats-new-in-123): sign-in required, shut out old versions
 - [What's new in 1.22](#whats-new-in-122): block people who misuse the app, better trade runs
 - [What's new in 1.21](#whats-new-in-121): a picture of every ship on the Ships and DPS tabs
@@ -44,6 +45,13 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.24
+
+- **Remove takes someone off the crew for real.** **Crew Roster → Remove** now also ends the person's login: they can't read or change anything on the crew any more, and their app goes back to the sign-in screen. Before, only their name left the roster.
+- **The invite code changes** when you remove someone with a login, so the code they have stops working. Everyone else's app fetches the new one by itself. Make a new invite code for anyone you invited who hasn't joined yet.
+- They can come back with a new invite code, as a Recruit. To keep someone out for good, use **Block**.
+- **Crew server: one step to turn this on.** A General or Administrator copies the setup SQL again (**Settings → Internet Crew Link → Copy setup SQL**) and runs it in the Supabase SQL Editor. It then works for removals from older versions of the app too.
 
 ## What's new in 1.23
 
@@ -417,6 +425,7 @@ Each crew runs its **own** free Supabase project. Nothing about any crew's proje
 - **Everyone needs a login linked within 24 hours** (setup SQL from 1.13 on). Someone who joined with just an invite code and saved no email login is taken off the crew 24 hours after joining, and a profile no login is linked to (for example one added with **Enlist**) is removed 24 hours after it was made. Email logins are never removed, and a profile a General or Administrator pressed **Reset login** on waits for its relink. People already on the crew when the SQL is first run get 24 hours from then.
 - **Crew Roster → Sync** fetches the newest roster right away (it also syncs on its own every 15 seconds).
 - **Oldest version allowed** (setup SQL from 1.23 on): Settings → Internet Crew Link. You can't pick a version newer than your own. To undo it from Supabase: `update crew_meta set min_version = '';`
+- **Remove ends the login** with the setup SQL from 1.24 on, and changes the invite code. With an older server only the name leaves the roster.
 - **Blocking needs the setup SQL from 1.22 on.** Copy it again from Settings and run it once. Until then the Block button tells you to.
 - **Ranks are enforced by the crew server** (setup SQL from 1.03 on). Each login is linked to one crew profile, and every change is checked against that profile's rank. A modified app can't get around it. Settings → Internet Crew Link shows whether your server checks ranks.
 

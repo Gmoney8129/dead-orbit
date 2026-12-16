@@ -102,8 +102,13 @@ Views.crew = (() => {
         UI.toast('Permissions reset', `${r.name} has the standard ${r.role} permissions`);
       }
       if (act === 'remove') {
-        const ok = await UI.confirm({ title: 'Remove crew member', text: `Remove ${u.name} from the roster? Their supply assignments and RSVPs are cleared.${canBlock() && linked && linked.has(u.id) ? ' To also keep them out of the app, use Block instead.' : ''}`, ok: 'Remove', danger: true });
-        if (ok) { await App.call('users.remove', id); UI.toast('Crew member removed', u.name); if (openId === id) openId = null; }
+        const ok = await UI.confirm({ title: 'Remove crew member', text: `Remove ${u.name} from the roster? Their supply assignments and RSVPs are cleared.${!canBlock() ? '' : App.S.cloud.canRemove ? ' If they have a login, it stops working and the invite code changes. To come back they need a new code and start as a Recruit. To keep them out for good, use Block instead.' : ' To also keep them out of the app, use Block instead.'}`, ok: 'Remove', danger: true });
+        if (ok) {
+          const sent = await App.call('users.remove', id);
+          inviteCode = '';
+          UI.toast('Crew member removed', sent ? u.name : `${u.name}. The crew server hears about it when you are connected again.`, sent ? 'info' : 'warn');
+          if (openId === id) openId = null;
+        }
       }
       if (act === 'block') { await blockDialog(u); return; }
       if (act === 'use') {
