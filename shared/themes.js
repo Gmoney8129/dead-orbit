@@ -18,21 +18,61 @@ window.Themes = (() => {
     Void: ['Monochrome, no colour at all', '#e6e6e6', 'rgba(30, 30, 32, 0.5)', [[40, 40, 44], [25, 25, 30], [55, 55, 60]], '#030303', { urgent: '#ffffff' }],
     Amethyst: ['Royal purple and silver', '#b388ff', 'rgba(40, 20, 70, 0.44)', [[90, 40, 150], [40, 20, 90], [70, 60, 110]], '#060409'],
     Ember: ['Glowing coals, deep red-orange', '#ff7a1a', 'rgba(48, 16, 6, 0.48)', [[130, 40, 0], [80, 20, 10], [40, 10, 10]], '#070302', { urgent: '#ffd23f' }],
+    // For people who donated: an Administrator turns it on per person (users.setRainbow).
+    'Rainbow RGB': ['Every colour, always moving', '#ff4f9a', 'rgba(16, 14, 34, 0.44)', [[130, 20, 80], [20, 90, 80], [50, 40, 160]], '#050509', { rainbow: true, urgent: '#ff8a00', edge: 'rgba(255, 255, 255, 0.2)' }],
   };
+  const DONOR = 'Rainbow RGB';
 
   const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
   const get = (name) => LIST[name] || LIST.Dark;
 
   const SET = ['--accent', '--accent-rgb', '--ok', '--urgent', '--panel', '--panel-edge', '--bg', '--panel-floor'];
+  // Rainbow RGB: the accent walks slowly round the colour wheel (no flashing). It only moves
+  // while this window is in use and animations are on, so it costs nothing beside a game.
+  const TICK = 750, LAP = 45e3;
+  let timer = 0, hue = 330;
+  function wheel(h) { // evenly bright: blue and violet are lifted
+    h = ((h % 360) + 360) % 360;
+    const l = 0.6 + 0.12 * Math.max(0, Math.cos(((h - 250) * Math.PI) / 180)), a = Math.min(l, 1 - l);
+    const f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+    return [f(0), f(8), f(4)];
+  }
+  function paintHue() {
+    const b = document.body.style, c = wheel(hue), c2 = wheel(hue + 130);
+    b.setProperty('--accent', `rgb(${c.join(', ')})`);
+    b.setProperty('--accent-rgb', c.join(', '));
+    b.setProperty('--accent-2', `rgb(${c2.join(', ')})`);
+    b.setProperty('--rb-x', `${Math.round((hue / 360) * 840)}px`); // slides the gradients (840px = two repeats of 420)
+    if (window.ShipCursor && ShipCursor.tint) ShipCursor.tint(c.join(', '));
+  }
+  const moving = () => !document.hidden && document.hasFocus() && !document.body.classList.contains('no-motion');
+  function step() {
+    if (!moving()) return;
+    hue = (hue + (360 * TICK) / LAP) % 360;
+    // Without this every button with a hover fade would fade to the new colour each step,
+    // which cost far more than the step itself (DPS tab: about 30% of a CPU core instead of 5%).
+    const b = document.body;
+    b.classList.add('rb-step');
+    paintHue();
+    void b.offsetWidth;
+    b.classList.remove('rb-step');
+  }
+  function rainbow(on) {
+    clearInterval(timer); timer = 0;
+    if (on) { paintHue(); timer = setInterval(step, TICK); step(); }
+    else { document.body.style.removeProperty('--accent-2'); document.body.style.removeProperty('--rb-x'); }
+  }
+
   // Apply a theme (plus optional custom accent and panel opacity 0..1) to <body>.
   function apply(name, { accent = '', opacity = null } = {}) {
     const t = get(name), b = document.body.style;
+    const x = t[5] || {};
+    if (x.rainbow) accent = ''; // it has every colour already
     const acc = /^#[0-9a-f]{6}$/i.test(accent) ? accent : t[1];
     const [r, g, bl] = rgb(acc);
-    const x = t[5] || {};
     b.setProperty('--accent', acc);
     b.setProperty('--accent-rgb', `${r}, ${g}, ${bl}`);
-    b.setProperty('--ok', acc);
+    b.setProperty('--ok', x.rainbow ? '#3dffa8' : acc); // "all good" stays green
     b.setProperty('--urgent', x.urgent || '#ff8a00');
     b.setProperty('--panel', t[2]);
     b.setProperty('--panel-edge', accent ? `rgba(${r}, ${g}, ${bl}, 0.3)` : x.edge || `rgba(${r}, ${g}, ${bl}, 0.28)`);
@@ -42,16 +82,18 @@ window.Themes = (() => {
     document.body.classList.remove(...[...document.body.classList].filter((c) => c.startsWith('theme-')));
     document.body.classList.add('theme-' + (LIST[name] ? name : 'Dark').toLowerCase().replace(/\s+/g, '-'));
     if (window.FX && FX.setNebula) FX.setNebula(t[3], t[4], [r, g, bl]);
+    rainbow(!!x.rainbow);
   }
 
   // A small live preview for Settings.
   function preview(name) {
     const t = get(name), [r, g, b] = rgb(t[1]);
+    if (t[5] && t[5].rainbow) return '<span class="theme-prev rb-prev"><i></i><i></i><i></i><b></b></span>';
     const neb = t[3].map(([a, c, d]) => `rgb(${a},${c},${d})`);
     return `<span class="theme-prev" style="background:${t[4]}">
       <i style="background:${t[2].replace(/[\d.]+\)$/, '0.85)')};border:1px solid ${t[1]}"></i><i style="background:${t[2].replace(/[\d.]+\)$/, '0.85)')};border:1px solid ${t[1]}"></i><i style="background:${t[2].replace(/[\d.]+\)$/, '0.85)')};border:1px solid rgba(${r},${g},${b},0.5)"></i>
       <b style="background:${neb[0]}"></b></span>`;
   }
 
-  return { LIST, names: () => Object.keys(LIST), get, apply, preview, rgb };
+  return { LIST, names: () => Object.keys(LIST), get, apply, preview, rgb, DONOR, wheel };
 })();

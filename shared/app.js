@@ -76,6 +76,20 @@ window.App = (() => {
     setRequestBadge(S.requestsNew);
     refreshBugBadge();
     checkAnnouncements();
+    rainbowNews();
+  }
+
+  // Tell someone once when an Administrator gives them the Rainbow RGB theme.
+  function rainbowNews() {
+    const me = S.me;
+    if (!me) return;
+    const key = 'rainbow-told:' + me.id;
+    try {
+      if (!me.rainbow) { localStorage.removeItem(key); return; }
+      if (localStorage.getItem(key)) return;
+      localStorage.setItem(key, '1');
+    } catch { return; }
+    toast('Rainbow RGB unlocked', 'Thank you for supporting Dead Orbit! Pick the theme in Settings.', 'info', () => go('settings'), 12000);
   }
 
   // ---------- Announcements: in the middle of the app until acknowledged ----------

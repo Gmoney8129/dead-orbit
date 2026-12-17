@@ -644,6 +644,7 @@ window.ShipCursor = (() => {
       if (!on) { stopAuto(); clearTimeout(spawnT); missiles.length = 0; lasers.length = parts.length = flashes.length = foes.length = bolts.length = texts.length = rings.length = 0; ctx.clearRect(0, 0, W, H); }
       else { lastTarget = null; draw(performance.now()); wake(); planSpawn(true); }
     },
+    tint(rgb) { accent = rgb; }, // Rainbow RGB theme
     get on() { return on; },
     // Settings → Enemy ships.
     enemies(want) { const v = want !== false; if (v === enemiesOn) return; enemiesOn = v; if (!v) { clearTimeout(spawnT); foes.length = bolts.length = 0; } else planSpawn(true); },

@@ -107,3 +107,4 @@ textarea.invite-code { font-family: 'Consolas', monospace; font-size: 11.5px; wo
 .bk-top b { overflow-wrap: anywhere; }
 .bk-row p { margin: 6px 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .bk-row small { display: block; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+.rb-grant span:last-child { font-weight: 600; background: linear-gradient(90deg, #ff4f7d, #ff9f2e, #ffe84a, #46ff8e, #2ee6ff, #8a93ff, #e06bff); -webkit-background-clip: text; background-clip: text; color: transparent; }

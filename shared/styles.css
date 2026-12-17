@@ -503,6 +503,20 @@ textarea.holo { height: 84px; padding: 10px 12px; resize: none; line-height: 1.4
 @keyframes holo-ripple { from { background-position: 0 -40%; } to { background-position: 0 140%; } }
 @keyframes fade { from { opacity: 0; } }
 
+/* ---------- Rainbow RGB theme (for donors) ----------
+   The accent itself moves in themes.js; here are the parts that show the whole rainbow at
+   once. themes.js slides them too (--rb-x), in small steps, so nothing animates on its own. */
+body.rb-step *, body.rb-step *::before, body.rb-step *::after { transition: none !important; }
+body.theme-rainbow-rgb { --rb: linear-gradient(90deg, #ff4f7d, #ff9f2e, #ffe84a, #46ff8e, #2ee6ff, #8a93ff, #e06bff, #ff4f7d); }
+body.theme-rainbow-rgb .view-head h1, body.theme-rainbow-rgb .brand .name b {
+  background: var(--rb) var(--rb-x, 0) 0 / 420px 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+body.theme-rainbow-rgb .view-head h1 { width: max-content; max-width: 100%; }
+body.theme-rainbow-rgb .btn-primary::before { background: linear-gradient(180deg, rgba(255, 255, 255, 0.45), transparent 55%, rgba(0, 0, 0, 0.22)), var(--rb) var(--rb-x, 0) 0 / 420px 100%; }
+body.theme-rainbow-rgb .topbar { border-bottom-color: transparent; }
+body.theme-rainbow-rgb .topbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none; opacity: 0.85; background: var(--rb) var(--rb-x, 0) 0 / 840px 100%; }
+body.theme-rainbow-rgb .panel::after { border-color: var(--accent-2, var(--accent)); }
+
 body.no-motion *, body.no-motion *::before, body.no-motion *::after { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; }
 .tabs [data-go] .badge { display: inline-grid; place-items: center; min-width: 16px; height: 16px; margin-left: 7px; padding: 0 4px; border-radius: 8px; vertical-align: 1px; background: var(--solar); color: #05060a; font-size: 9px; font-weight: 700; letter-spacing: 0; box-shadow: 0 0 10px var(--solar); }
 .rsvp-btn { white-space: nowrap; }

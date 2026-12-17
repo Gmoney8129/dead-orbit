@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.25.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.26.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 
 **Contents**
 
+- [What's new in 1.26](#whats-new-in-126): a Rainbow RGB theme for people who donated
 - [What's new in 1.25](#whats-new-in-125): a Discord link that never expires
 - [What's new in 1.24](#whats-new-in-124): Remove also ends the person's login
 - [What's new in 1.23](#whats-new-in-123): sign-in required, shut out old versions
@@ -46,6 +47,13 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.26
+
+- **Rainbow RGB theme, for people who donated.** The colours move slowly round the whole rainbow. They stand still when animations are off or another window is in front, so the theme doesn't slow your game down.
+- **An Administrator turns it on for each person:** **Crew Roster → Rank & permissions → Rainbow RGB theme**. The person gets a message and can pick the theme in Settings. Untick it to take it back; they return to the Dark theme.
+- Everyone else sees the theme in Settings with a lock and how to get it. Dead Orbit can't see who donated, so tell an Administrator after you donate.
+- Nothing to change on the crew server.
 
 ## What's new in 1.25
 
@@ -443,7 +451,7 @@ The full guide is in [docs/Internet_Setup.md](docs/Internet_Setup.md).
 
 **Settings** (Command Console) holds:
 
-- **Theme Selection:** 14 themes plus any accent colour, and the background: Stars, or Planet (a slowly turning ringed planet and moon).
+- **Theme Selection:** 14 themes for everyone, **Rainbow RGB** for people who donated (an Administrator turns it on per person on the Crew Roster), plus any accent colour, and the background: Stars, or Planet (a slowly turning ringed planet and moon).
 - **Your Name & Callsign:** change them once every 24 hours.
 - **Display & Controls:** interface size, panel darkness, star density, sound volume, neon glow, animations, the 12/24-hour clock, the starship cursor and enemy ships.
 - **Notifications:** default alerts for new missions at T-minus milestones, in the app and on the desktop.

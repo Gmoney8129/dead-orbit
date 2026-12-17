@@ -129,6 +129,14 @@ Views.crew = (() => {
   }
 
   async function onPerm(e) {
+    const rb = e.target.closest('input[data-rainbow]');
+    if (rb) {
+      try {
+        const r = await App.call('users.setRainbow', rb.closest('.crew-card').dataset.id, rb.checked);
+        UI.toast(rb.checked ? 'Rainbow RGB turned on' : 'Rainbow RGB turned off', rb.checked ? `${r.name} can pick it in Settings now` : `${r.name} goes back to the Dark theme`);
+      } catch { rb.checked = !rb.checked; }
+      return;
+    }
     const box = e.target.closest('input[data-perm]');
     if (!box) return;
     const id = box.closest('.crew-card').dataset.id;
@@ -152,6 +160,8 @@ Views.crew = (() => {
         : `<div class="perm-grid">${Object.entries(b.permissions).map(([p, d]) => `
             <label class="chk ${p in (u.overrides || {}) ? 'custom' : ''}" title="${p in (u.overrides || {}) ? 'Changed from the ' + esc(u.role) + ' default' : 'Standard for ' + esc(u.role)}">
               <input type="checkbox" data-perm="${p}" ${u.can.includes(p) ? 'checked' : ''}>${tick}<span>${esc(d)}</span></label>`).join('')}</div>`}
+      ${me && me.role === 'Administrator' ? `<span class="label">Donor</span>
+      <label class="chk rb-grant" title="For someone who donated. They pick it in Settings; untick to take it back"><input type="checkbox" data-rainbow ${u.rainbow ? 'checked' : ''}>${tick}<span>Rainbow RGB theme</span></label>` : ''}
       <div class="cc-edit-foot">
         ${custom.length && !top ? '<button class="btn-ghost" data-act="reset">Reset to rank defaults</button>' : ''}
         ${linked && me && me.id !== u.id ? `<button class="btn-ghost" data-act="unlink" title="Free this profile on the crew server so the right person's app can link it again">Reset login</button>` : ''}

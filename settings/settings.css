@@ -50,7 +50,7 @@
 .cl-crew .orb { font-size: 16px; color: var(--accent); text-shadow: 0 0 10px rgba(var(--accent-rgb), 0.5); }
 .cl-crew small { color: var(--muted); font-size: 12px; }
 
-/* Theme grid (14 themes) */
+/* Theme grid */
 .theme-panel { grid-column: span 2; }
 @media (max-width: 1100px) { .theme-panel { grid-column: auto; } }
 .theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
@@ -117,3 +117,16 @@
 /* Data Vault → Updates */
 .upd-box { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line, rgba(255,255,255,0.08)); display: flex; flex-direction: column; gap: 10px; }
 .upd-box .console-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* Rainbow RGB: its preview, and the card while it is not turned on for you */
+.rb-prev { background: #050509; }
+.rb-prev::before { content: ''; position: absolute; inset: 0; opacity: 0.4; background: linear-gradient(100deg, #ff4f7d, #ff9f2e, #ffe84a, #46ff8e, #2ee6ff, #8a93ff, #e06bff); }
+.rb-prev i { background: rgba(5, 5, 9, 0.82); border: 1px solid #ff4f7d; }
+.rb-prev i:nth-child(2) { border-color: #46ff8e; }
+.rb-prev i:nth-child(3) { border-color: #8a93ff; }
+.rb-prev b { display: none !important; }
+button.theme-card { font: inherit; color: inherit; text-align: left; }
+.theme-card.locked .theme-prev { opacity: 0.6; }
+.theme-card.locked b { display: flex; align-items: center; gap: 6px; }
+.theme-card.locked b svg { width: 14px; height: 14px; color: var(--muted); }
+.accent-row[hidden] { display: none; }

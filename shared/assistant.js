@@ -1189,6 +1189,9 @@ window.Assistant = (function AssistantModule() {
     const set = (what) => `On the <b>Command Console</b> (Settings) tab, <b>${what}</b>`;
     // The AI itself: the chat, asking out loud, where answers come from, Discord
     const aiWord = /\b(ai|assistant|bot|chat ?bot)\b/.test(t);
+    // the donors' theme
+    if (/\brainbow rgb\b|\b(rainbow|rgb|donor'?s?|donators?'?) (colou?r )?themes?\b|\bthemes? (for|if|when|after) .{0,20}\bdonat/.test(t))
+      return say('settings', 'The <b>Rainbow RGB</b> theme is for people who donated to Dead Orbit. Donate with the button under <b>Support Dead Orbit</b> in Settings, then tell an Administrator. <b>Administrators:</b> open <b>Crew Roster → Rank &amp; permissions</b> on the person’s card and tick <b>Rainbow RGB theme</b>. They then pick it under <b>Theme Selection</b> in Settings.');
     // chipping in for the app
     if (/\b(donat(e|es|ing|ions?)|chip in|paypal)\b/.test(t) || /\bsupport\b.{0,12}\b(dead orbit|the app|this app|the (dev|developer|creator|maker))\b/.test(t))
       return say('settings', 'Dead Orbit is free. If you want to chip in, press <b>Donate with PayPal</b> under <b>Support Dead Orbit</b> on the <b>Command Console</b> (Settings) tab. It opens <b>https://www.paypal.com/pool/9vioxWbB61</b> in your browser.');
@@ -1235,7 +1238,7 @@ window.Assistant = (function AssistantModule() {
       return say('finder', 'On the <b>Find It</b> tab open any item and press <b>Sold here</b> beside a shop: it lists everything else that shop sells, by kind, with prices.');
     // Settings
     if ((how || /\b(change|switch|set|pick|use|make)\b/.test(t)) && /\b(themes?|accent|colou?rs?|dark mode|light mode|look of the app)\b/.test(t) && !/\bpaints?\b/.test(t))
-      return say('settings', `${set('Theme Selection')}: pick one of ${themes} themes; <b>Accent colour</b> sets any colour for buttons and glows (<b>Use theme colour</b> undoes it), and <b>Background</b> switches between <b>Stars</b> and <b>Planet</b>.`);
+      return say('settings', `${set('Theme Selection')}: pick one of ${themes} themes (<b>Rainbow RGB</b> is for people who donated); <b>Accent colour</b> sets any colour for buttons and glows (<b>Use theme colour</b> undoes it), and <b>Background</b> switches between <b>Stars</b> and <b>Planet</b>.`);
     if (/\bbackground\b|\bstar density\b|\bplanet (background|scene)\b|\b(the|fewer|more|less) stars\b|\bstars (down|up|off|on)\b/.test(t) && (how || /\b(change|switch|set|turn)\b/.test(t)))
       return say('settings', `${set('Theme Selection')} → <b>Background</b>: <b>Stars</b> or <b>Planet</b> (works with every theme). <b>Star density</b> is a slider under Display &amp; Controls.`);
     if ((how || /\b(turn|switch|disable|enable|stop|change|make)\b/.test(t)) && /\b(interface size|ui (size|scale)|bigger|smaller|zoom|text size|font size|panel darkness|panels? dark\w*|darker|glow|animations?|laggy|lag|lagging|slow|faster|cpu|performance|mute|muted|quieter|sounds?|volume|cursor|lasers|enemy ships|enemies|shoot\w*|24.hour|clock)\b/.test(t) && !/\b(cargo|ship weapons?|guns?|dps|buy|price)\b/.test(t))
