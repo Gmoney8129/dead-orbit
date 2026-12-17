@@ -271,7 +271,7 @@ window.App = (() => {
   }
 
   // The Dead Orbit Discord server: the top bar button and the Settings panel open this invite.
-  const DISCORD_URL = 'https://discord.gg/6VyW3Nh3C';
+  const DISCORD_URL = 'https://discord.gg/G2WUBvhUda';
   const DONATE_URL = 'https://www.paypal.com/pool/9vioxWbB61';
   // In the person's own browser (main.js lists which addresses may open).
   function openLink(url) {

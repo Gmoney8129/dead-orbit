@@ -2,14 +2,15 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.24.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.25.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
-Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/6VyW3Nh3C). Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
+Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
 It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a phone app on iPhone and Android. Each copy keeps its data encrypted on its own computer. Crews share data over the local network or over the internet with an invite code.
 
 **Contents**
 
+- [What's new in 1.25](#whats-new-in-125): a Discord link that never expires
 - [What's new in 1.24](#whats-new-in-124): Remove also ends the person's login
 - [What's new in 1.23](#whats-new-in-123): sign-in required, shut out old versions
 - [What's new in 1.22](#whats-new-in-122): block people who misuse the app, better trade runs
@@ -45,6 +46,11 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.25
+
+- **New Discord link.** The Discord button in the top bar, **Join the Discord** in Settings and the AI's answer now use an invite that never expires: https://discord.gg/G2WUBvhUda. The link in older versions stops working on January 14, 2027.
+- Nothing to change on the crew server.
 
 ## What's new in 1.24
 
@@ -95,7 +101,7 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 
 ## What's new in 1.19
 
-- **Join the Dead Orbit Discord.** A new button in the top bar opens the server invite (https://discord.gg/6VyW3Nh3C). It is in Settings too, on the desktop and the phone, and the AI gives the link when you ask for it.
+- **Join the Dead Orbit Discord.** A new button in the top bar opens the server invite (https://discord.gg/G2WUBvhUda). It is in Settings too, on the desktop and the phone, and the AI gives the link when you ask for it.
 - **The AI is much better at typos.** "how do i plam an op", "mustang delya price" and "who singed up for jumptown" now get the right answer. It prefers words people ask with, looks at the words around a typo, and no longer turns a typo into a crew member's name when that makes no sense.
 - **"is thier a way to..." and "by a cutlass"** are read as "is there a way to..." and "buy a cutlass".
 - **"How do I start a Wikelo trade"** explains how his trades work. Before, it showed a ship's price.
