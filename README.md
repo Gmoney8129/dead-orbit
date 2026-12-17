@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.27.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.28.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 
 **Contents**
 
+- [What's new in 1.28](#whats-new-in-128): Mining tab updates from SC Miner again
 - [What's new in 1.27](#whats-new-in-127): a Donor Gold theme, and Rainbow RGB cycles faster
 - [What's new in 1.26](#whats-new-in-126): a Rainbow RGB theme for people who donated
 - [What's new in 1.25](#whats-new-in-125): a Discord link that never expires
@@ -48,6 +49,12 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.28
+
+- **Mining → Update data works again.** SC Miner (scminer.rocks) changed its website, so the update stopped with "could not find: refineries, gear". It reads the new site now. Laser, module and gadget prices and shops come from SC Miner's current shop list (cheapest first).
+- The Mining data in the app is refreshed too.
+- Nothing to change on the crew server.
 
 ## What's new in 1.27
 
