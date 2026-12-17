@@ -517,6 +517,21 @@ body.theme-rainbow-rgb .topbar { border-bottom-color: transparent; }
 body.theme-rainbow-rgb .topbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none; opacity: 0.85; background: var(--rb) var(--rb-x, 0) 0 / 840px 100%; }
 body.theme-rainbow-rgb .panel::after { border-color: var(--accent-2, var(--accent)); }
 
+/* ---------- Donor Gold theme (for donors) ----------
+   Polished metal: a bright edge, a deep fold and a white glint, all still (no animation cost). */
+body.theme-donor-gold { --gd: linear-gradient(180deg, #fff6c8 0%, #ffd863 28%, #e9a915 52%, #ffe27a 70%, #b97a06 100%); --gd-x: linear-gradient(90deg, #8a5a04, #ffd863 30%, #fff6c8 50%, #ffd863 70%, #8a5a04); }
+body.theme-donor-gold .view-head h1, body.theme-donor-gold .brand .name b, body.theme-donor-gold .panel-title {
+  background: var(--gd); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+body.theme-donor-gold .view-head h1 { width: max-content; max-width: 100%; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.6)) drop-shadow(0 0 10px rgba(255, 200, 60, 0.25)); }
+body.theme-donor-gold .panel-title::before { background: #ffd863; box-shadow: 0 0 10px #ffcf4a; }
+body.theme-donor-gold .btn-primary { color: #2a1800; }
+body.theme-donor-gold .btn-primary::before { background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), transparent 45%), var(--gd); }
+body.theme-donor-gold .topbar { border-bottom-color: transparent; }
+body.theme-donor-gold .topbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none; background: var(--gd-x); }
+body.theme-donor-gold .panel { border-color: rgba(255, 207, 74, 0.26); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 0 28px rgba(255, 190, 40, 0.08), inset 0 1px 0 rgba(255, 236, 170, 0.12); }
+body.theme-donor-gold .panel::before, body.theme-donor-gold .panel::after { border-color: #ffd863; opacity: 0.9; }
+
 body.no-motion *, body.no-motion *::before, body.no-motion *::after { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; }
 .tabs [data-go] .badge { display: inline-grid; place-items: center; min-width: 16px; height: 16px; margin-left: 7px; padding: 0 4px; border-radius: 8px; vertical-align: 1px; background: var(--solar); color: #05060a; font-size: 9px; font-weight: 700; letter-spacing: 0; box-shadow: 0 0 10px var(--solar); }
 .rsvp-btn { white-space: nowrap; }

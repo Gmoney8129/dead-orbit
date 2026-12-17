@@ -79,17 +79,18 @@ window.App = (() => {
     rainbowNews();
   }
 
-  // Tell someone once when an Administrator gives them the Rainbow RGB theme.
+  // Tell someone once when an Administrator gives them the donor themes (Donor Gold came in 1.27,
+  // so the key changed: people told about Rainbow RGB alone hear about it once more).
   function rainbowNews() {
     const me = S.me;
     if (!me) return;
-    const key = 'rainbow-told:' + me.id;
+    const key = 'donor-told-2:' + me.id;
     try {
       if (!me.rainbow) { localStorage.removeItem(key); return; }
       if (localStorage.getItem(key)) return;
       localStorage.setItem(key, '1');
     } catch { return; }
-    toast('Rainbow RGB unlocked', 'Thank you for supporting Dead Orbit! Pick the theme in Settings.', 'info', () => go('settings'), 12000);
+    toast('Donor themes unlocked', 'Thank you for supporting Dead Orbit! Rainbow RGB and Donor Gold are in Settings.', 'info', () => go('settings'), 12000);
   }
 
   // ---------- Announcements: in the middle of the app until acknowledged ----------

@@ -22,8 +22,8 @@ Views.settings = (() => {
         <div class="console-grid scroll">
           <section class="panel theme-panel" style="--i:0">
             <div class="panel-title">Theme Selection<span class="grow"></span><span class="count">${Themes.names().length} themes</span></div>
-            <div class="theme-grid">${Themes.names().map((t) => (t === Themes.DONOR && !App.S.me.rainbow ? `
-              <button type="button" class="theme-card locked" id="rb-locked" title="For people who donated to Dead Orbit">
+            <div class="theme-grid">${Themes.names().map((t) => (Themes.isDonor(t) && !App.S.me.rainbow ? `
+              <button type="button" class="theme-card locked" data-locked="${esc(t)}" title="For people who donated to Dead Orbit">
                 ${Themes.preview(t)}
                 <b>${esc(t)} ${icons.lock}</b><small>For people who donated</small>
               </button>` : `
@@ -32,7 +32,7 @@ Views.settings = (() => {
                 ${Themes.preview(t)}
                 <b>${esc(t)}</b><small>${esc(Themes.get(t)[0])}</small>
               </label>`)).join('')}</div>
-            <div class="accent-row" id="accent-row" ${p.theme === Themes.DONOR ? 'hidden' : ''}>
+            <div class="accent-row" id="accent-row" ${Themes.isDonor(p.theme) ? 'hidden' : ''}>
               <span class="label">Accent colour</span>
               <input type="color" id="p-accent" value="${p.accent || Themes.get(p.theme)[1]}" title="Pick any colour for buttons, glows and highlights">
               <span class="accent-note" id="accent-note">${p.accent ? 'Custom colour' : 'The theme’s own colour'}</span>
@@ -167,7 +167,7 @@ Views.settings = (() => {
           <section class="panel" style="--i:5">
             <div class="panel-title">Support Dead Orbit</div>
             <p class="hint">Dead Orbit is free. If you want to chip in, donations go through PayPal, in your browser: <b>${esc(App.DONATE_URL.replace('https://www.', ''))}</b></p>
-            <p class="hint">${App.S.me.rainbow ? 'You have the <b>Rainbow RGB</b> theme. Thank you!' : 'People who donate get the <b>Rainbow RGB</b> theme. Tell an Administrator after you donate, and they turn it on for you.'}</p>
+            <p class="hint">${App.S.me.rainbow ? 'You have the donor themes, <b>Rainbow RGB</b> and <b>Donor Gold</b>. Thank you!' : 'People who donate get two themes, <b>Rainbow RGB</b> and <b>Donor Gold</b>. Tell an Administrator after you donate, and they turn it on for you.'}</p>
             <div class="console-actions"><button class="btn-secondary" id="donate">Donate with PayPal</button></div>
           </section>
 
@@ -200,15 +200,14 @@ Views.settings = (() => {
     UI.$$('input[name="theme"]', root).forEach((r) => r.addEventListener('change', async () => {
       UI.$$('.theme-card', root).forEach((c) => c.classList.toggle('on', c.contains(r)));
       await savePrefs({ theme: r.value });
-      root.querySelector('#accent-row').hidden = App.S.prefs.theme === Themes.DONOR; // it has every colour already
+      root.querySelector('#accent-row').hidden = Themes.isDonor(App.S.prefs.theme); // donor themes keep their own colours
       if (!App.S.prefs.accent) root.querySelector('#p-accent').value = Themes.get(r.value)[1];
       FX.sound('confirm');
     }));
-    const locked = root.querySelector('#rb-locked');
-    if (locked) locked.addEventListener('click', () => {
-      UI.toast('Rainbow RGB is for donors', App.S.me.role === 'Administrator' ? 'Turn it on for yourself or anyone who donated: Crew Roster, Rank & permissions, Rainbow RGB theme.' : 'Donate, then tell an Administrator. They turn it on for you.', 'info', null, 9000);
+    UI.$$('[data-locked]', root).forEach((locked) => locked.addEventListener('click', () => {
+      UI.toast(`${locked.dataset.locked} is for donors`, App.S.me.role === 'Administrator' ? 'Turn the donor themes on for yourself or anyone who donated: Crew Roster, Rank & permissions, Donor themes.' : 'Donate, then tell an Administrator. They turn it on for you.', 'info', null, 9000);
       root.querySelector('#donate').closest('.panel').scrollIntoView({ block: 'center', behavior: 'smooth' });
-    });
+    }));
     const accent = root.querySelector('#p-accent');
     const paintAccent = () => {
       root.querySelector('#accent-note').textContent = App.S.prefs.accent ? 'Custom colour' : 'The theme’s own colour';

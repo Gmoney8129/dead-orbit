@@ -130,3 +130,7 @@ button.theme-card { font: inherit; color: inherit; text-align: left; }
 .theme-card.locked b { display: flex; align-items: center; gap: 6px; }
 .theme-card.locked b svg { width: 14px; height: 14px; color: var(--muted); }
 .accent-row[hidden] { display: none; }
+/* Donor Gold preview */
+.gd-prev { background: radial-gradient(circle at 80% 20%, rgba(255, 200, 60, 0.35), transparent 60%), #060403; }
+.gd-prev i { background: linear-gradient(180deg, rgba(255, 236, 170, 0.18), rgba(34, 25, 6, 0.9)); border: 1px solid #ffd863; }
+.gd-prev b { display: none !important; }

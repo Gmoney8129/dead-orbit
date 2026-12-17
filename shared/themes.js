@@ -19,17 +19,22 @@ window.Themes = (() => {
     Amethyst: ['Royal purple and silver', '#b388ff', 'rgba(40, 20, 70, 0.44)', [[90, 40, 150], [40, 20, 90], [70, 60, 110]], '#060409'],
     Ember: ['Glowing coals, deep red-orange', '#ff7a1a', 'rgba(48, 16, 6, 0.48)', [[130, 40, 0], [80, 20, 10], [40, 10, 10]], '#070302', { urgent: '#ffd23f' }],
     // For people who donated: an Administrator turns it on per person (users.setRainbow).
-    'Rainbow RGB': ['Every colour, always moving', '#ff4f9a', 'rgba(16, 14, 34, 0.44)', [[130, 20, 80], [20, 90, 80], [50, 40, 160]], '#050509', { rainbow: true, urgent: '#ff8a00', edge: 'rgba(255, 255, 255, 0.2)' }],
+    'Rainbow RGB': ['Every colour, always moving', '#ff4f9a', 'rgba(16, 14, 34, 0.44)', [[130, 20, 80], [20, 90, 80], [50, 40, 160]], '#050509', { rainbow: true, donor: true, urgent: '#ff8a00', edge: 'rgba(255, 255, 255, 0.2)' }],
+    'Donor Gold': ['Polished gold, for donors', '#ffcf4a', 'rgba(34, 25, 6, 0.5)', [[150, 105, 20], [95, 55, 10], [40, 28, 8]], '#060403', { gold: true, donor: true, urgent: '#ff7a1a', edge: 'rgba(255, 207, 74, 0.34)' }],
   };
-  const DONOR = 'Rainbow RGB';
+  // Themes for people who donated: one Donor switch on the Crew Roster unlocks them all.
+  const DONORS = Object.keys(LIST).filter((n) => LIST[n][5] && LIST[n][5].donor);
+  const isDonor = (n) => DONORS.includes(n);
 
   const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
   const get = (name) => LIST[name] || LIST.Dark;
 
   const SET = ['--accent', '--accent-rgb', '--ok', '--urgent', '--panel', '--panel-edge', '--bg', '--panel-floor'];
-  // Rainbow RGB: the accent walks slowly round the colour wheel (no flashing). It only moves
-  // while this window is in use and animations are on, so it costs nothing beside a game.
-  const TICK = 750, LAP = 45e3;
+  // Rainbow RGB: the accent walks slowly round the colour wheel (no flashing). Moving is the
+  // point of it, so it moves whenever the window can be seen (focused or not), and stops with
+  // Animations off or when Windows reports the window hidden: minimized, or covered (e.g. by
+  // a full-screen game).
+  const TICK = 300, LAP = 15e3; // once round the rainbow every 15 s, 7 degrees a step
   let timer = 0, hue = 330;
   function wheel(h) { // evenly bright: blue and violet are lifted
     h = ((h % 360) + 360) % 360;
@@ -45,7 +50,7 @@ window.Themes = (() => {
     b.setProperty('--rb-x', `${Math.round((hue / 360) * 840)}px`); // slides the gradients (840px = two repeats of 420)
     if (window.ShipCursor && ShipCursor.tint) ShipCursor.tint(c.join(', '));
   }
-  const moving = () => !document.hidden && document.hasFocus() && !document.body.classList.contains('no-motion');
+  const moving = () => !document.hidden && !document.body.classList.contains('no-motion');
   function step() {
     if (!moving()) return;
     hue = (hue + (360 * TICK) / LAP) % 360;
@@ -67,7 +72,7 @@ window.Themes = (() => {
   function apply(name, { accent = '', opacity = null } = {}) {
     const t = get(name), b = document.body.style;
     const x = t[5] || {};
-    if (x.rainbow) accent = ''; // it has every colour already
+    if (x.donor) accent = ''; // donor themes keep their own colours
     const acc = /^#[0-9a-f]{6}$/i.test(accent) ? accent : t[1];
     const [r, g, bl] = rgb(acc);
     b.setProperty('--accent', acc);
@@ -89,11 +94,12 @@ window.Themes = (() => {
   function preview(name) {
     const t = get(name), [r, g, b] = rgb(t[1]);
     if (t[5] && t[5].rainbow) return '<span class="theme-prev rb-prev"><i></i><i></i><i></i><b></b></span>';
+    if (t[5] && t[5].gold) return '<span class="theme-prev gd-prev"><i></i><i></i><i></i><b></b></span>';
     const neb = t[3].map(([a, c, d]) => `rgb(${a},${c},${d})`);
     return `<span class="theme-prev" style="background:${t[4]}">
       <i style="background:${t[2].replace(/[\d.]+\)$/, '0.85)')};border:1px solid ${t[1]}"></i><i style="background:${t[2].replace(/[\d.]+\)$/, '0.85)')};border:1px solid ${t[1]}"></i><i style="background:${t[2].replace(/[\d.]+\)$/, '0.85)')};border:1px solid rgba(${r},${g},${b},0.5)"></i>
       <b style="background:${neb[0]}"></b></span>`;
   }
 
-  return { LIST, names: () => Object.keys(LIST), get, apply, preview, rgb, DONOR, wheel };
+  return { LIST, names: () => Object.keys(LIST), get, apply, preview, rgb, DONORS, isDonor, wheel };
 })();
