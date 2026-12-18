@@ -223,7 +223,9 @@ Views.dashboard = (() => {
 
   // Constellation line art linking the three panels.
   function drawLinks() {
-    if (!root || !root.isConnected) return;
+    // Runs 0.75 s after the screen opens (and on resize): by then another tab may be
+    // showing in the same #view, so draw only while Mission Control's panels are there.
+    if (!root || !root.isConnected || ['#dash-links', '.dash', '.dash-events', '.dash-cal', '.dash-actions'].some((s) => !root.querySelector(s))) return;
     const svg = root.querySelector('#dash-links');
     const host = root.querySelector('.dash').getBoundingClientRect();
     const r = (sel) => root.querySelector(sel).getBoundingClientRect();
