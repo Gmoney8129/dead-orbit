@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.28.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.29.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 
 **Contents**
 
+- [What's new in 1.29](#whats-new-in-129): a Resources view on the Crafting tab, like SC Crafter's
 - [What's new in 1.28](#whats-new-in-128): Mining tab updates from SC Miner again
 - [What's new in 1.27](#whats-new-in-127): a Donor Gold theme, and Rainbow RGB cycles faster
 - [What's new in 1.26](#whats-new-in-126): a Rainbow RGB theme for people who donated
@@ -49,6 +50,12 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.29
+
+- **Crafting → Resources.** A Blueprints / Resources switch at the top of the Crafting tab. Resources lists all 37 crafting materials with how many blueprints use each, like SC Crafter's Resources tab, with search, **Rewards only** and A–Z / Most used. Pick one to see its sell price, where to mine it, which stats its quality changes and every blueprint that uses it with how much it needs, by type. Click a blueprint to open it.
+- On a blueprint, a material that isn't mined from rocks opens its resource. The app search and the AI ("what can I craft with tungsten") open the resource too.
+- Nothing to change on the crew server.
 
 ## What's new in 1.28
 
@@ -321,7 +328,7 @@ The tab bar along the top holds the screens. Drag tabs to reorder them, and use 
 | --- | --- |
 | **Trade** | Cargo routes. Pick your ship (or type the cargo space), a budget and a system, and it ranks every buy → sell run by profit, loading as much as fits your hold, their stock, their demand and your budget. Also: every commodity, where to buy and sell it, and a profit simulation per ship. Prices are fetched live from UEX when the tab opens; a bundled copy is used offline. |
 | **Mining** (Mining Survey) | Every ore with its locations and abundance, hazards, refinery bonuses, lasers, modules, gadgets and a radar-signature cheat sheet. |
-| **Crafting** | Every crafting blueprint: materials, a quality slider that shows each bonus at that quality, craft time, base stats and which missions give the blueprint. |
+| **Crafting** | Every crafting blueprint: materials, a quality slider that shows each bonus at that quality, craft time, base stats and which missions give the blueprint. **Resources** (as on SC Crafter) lists every material with how many blueprints use it; pick one to see each blueprint, how much it needs, which stats its quality changes and where to mine it. |
 | **Blueprints** | Which missions pay out each blueprint, who gives them, and the rank and reputation needed. A second view picks a contractor and lists what each rank opens up. |
 | **Parts** (Component Finder) | Every ship component (weapons, shields, coolers, power plants, quantum drives, missiles, paints…) with key stats and every shop that sells it, with prices. Filter by category, size, grade and system. |
 | **Find It** | Where to buy any item: armor, clothing, personal weapons and attachments, gadgets, medical, food, decorations and ship parts (7,600+ items from UEX). Every shop that sells or buys it with the price, nearest system first, **Sold here** for everything else a shop has, and a **Shopping list** that plans the fewest stops (or the cheapest buys) and copies as text. **Loot & drop spots** opens the Citizen Starter Guide item finder for that item. |

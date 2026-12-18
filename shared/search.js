@@ -24,7 +24,7 @@ window.Search = (() => {
     const PAGES = [['dashboard', 'Mission Control', 'events missions home'], ['countdown', 'Navigation Display', 'countdown timer'], ['supplies', 'Cargo Manifest', 'supplies loadout'],
       ['comms', 'Comms', 'chat messages'], ['requests', 'Crew Requests', 'requests'], ['challenges', 'Challenges', 'challenge duel pvp ship battle fight dogfight fps'], ['bugs', 'Bug Reports', 'bug report broken crash freeze glitch problem issue feedback'], ['mining', 'Mining Survey', 'mining ores rocks'], ['shipyard', 'Ship Shops', 'buy rent ships'],
       ['parts', 'Component Finder', 'parts components'], ['finder', 'Find It', 'find item finder where to buy shops loot armor clothing weapons gear shopping list'], ['dps', 'DPS Calculator', 'loadout damage erkul'], ['trade', 'Trade Routes', 'commodities cargo uex'],
-      ['hangar', 'Executive Hangar', 'pyam exec timer'], ['locations', 'Locations', 'locations places planets moons stations cities outposts map day night time verseguide versetime navigation coordinates'], ['wikelo', 'Wikelo Emporium', 'wikelo favors'], ['crafting', 'Crafting', 'blueprints fabricator'], ['blueprints', 'Blueprints', 'blueprints reputation rep rank contractor missions'], ['fleet', 'My Fleet', 'my ships hangar owned loadouts fits garage'],
+      ['hangar', 'Executive Hangar', 'pyam exec timer'], ['locations', 'Locations', 'locations places planets moons stations cities outposts map day night time verseguide versetime navigation coordinates'], ['wikelo', 'Wikelo Emporium', 'wikelo favors'], ['crafting', 'Crafting', 'blueprints fabricator resources materials'], ['blueprints', 'Blueprints', 'blueprints reputation rep rank contractor missions'], ['fleet', 'My Fleet', 'my ships hangar owned loadouts fits garage'],
       ...(window.App && App.S.boot && App.S.boot.platform === 'web' ? [] : [['gamelog', 'Game Log', 'star citizen game log console logs game.log']]),
       ['setup', 'Mission Setup', 'new event create'], ['crew', 'Crew Roster', 'members ranks'], ['settings', 'Settings', 'command console preferences']];
     for (const [v, name, kw] of PAGES) add('Page', name, 'Open the tab', ['go', v, {}], kw);
@@ -94,12 +94,15 @@ window.Search = (() => {
       const base = c[0].replace(/\s*\((Ore|Raw)\)$/i, '');
       const alt = [];
       if (ores.has(base)) alt.push(['Mining', ['go', 'mining', { ore: base }]]);
-      if (mats.has(base)) alt.push(['Crafting', ['go', 'crafting', { material: base }]]);
+      if (mats.has(base)) alt.push(['Crafting', ['go', 'crafting', { resource: base }]]);
       add('Commodity', c[0], `${c[2]} · ${c[1]}${c[3] & 1 ? ' · illegal' : ''}`, ['go', 'trade', { com: +id }], 'commodity trade price buy sell', alt);
     }
+    // Crafting materials that aren't a commodity or an ore get their own hit (Crafting, Resources)
+    const named = new Set([...(T ? Object.values(T.c).map((c) => c[0].replace(/\s*\((Ore|Raw)\)$/i, '')) : []), ...ores]);
+    for (const m of mats) if (!named.has(m)) add('Resource', m, `Crafting material · ${C.blueprints.filter((b) => b[6].some((x) => x[2] === m)).length} blueprints`, ['go', 'crafting', { resource: m }], 'resource material crafting craft');
     // Ores and mining places
     if (M) {
-      for (const o of M.ores) if (!T || !Object.values(T.c).some((c) => c[0].replace(/\s*\((Ore|Raw)\)$/i, '') === o.name)) add('Ore', o.name, 'Mining Survey', ['go', 'mining', { ore: o.name }], 'ore mining rock');
+      for (const o of M.ores) if (!T || !Object.values(T.c).some((c) => c[0].replace(/\s*\((Ore|Raw)\)$/i, '') === o.name)) add('Ore', o.name, 'Mining Survey', ['go', 'mining', { ore: o.name }], 'ore mining rock', mats.has(o.name) ? [['Crafting', ['go', 'crafting', { resource: o.name }]]] : []);
       const places = new Map();
       for (const o of M.ores) for (const [name, sys] of o.locs) {
         if (!places.has(name)) places.set(name, { sys, ores: [] });
