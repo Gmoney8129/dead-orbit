@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.31.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.32.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 
 **Contents**
 
+- [What's new in 1.32](#whats-new-in-132): reset a forgotten password, change your password
 - [What's new in 1.31](#whats-new-in-131): Star Citizen 5.0 data on every tab, 5 new ships
 - [What's new in 1.30](#whats-new-in-130): a Mission Control error fixed
 - [What's new in 1.29](#whats-new-in-129): a Resources view on the Crafting tab, like SC Crafter's
@@ -52,6 +53,14 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.32
+
+- **Forgot your password?** Ask a General or Administrator: on the **Crew Roster** they open your card's **Rank & permissions** and press **Reset password**. That gives them a one-time code (like K7QM-4XPA) to send you, with a **Copy message** button for Discord. On the sign-in screen press **Forgot your password?** and enter your email, the code and a new password, and you're signed in with your profile and rank as they were. On a device that never joined, paste an invite code there too.
+- A code works once, for 24 hours, and only with that person's own email. 5 wrong tries cancel it, and a new code cancels the old one. The new password signs you out on your other devices. Only an Administrator can reset a General's or an Administrator's password.
+- **Change password:** signed in, change yours in **Settings → Internet Crew Link → Change password**.
+- The AI answers "I forgot my password" and similar questions.
+- **Crew server:** a General or Administrator runs the setup SQL once more (**Settings → Internet Crew Link → Copy setup SQL**, paste it in the Supabase SQL Editor, click Run). Until then **Reset password** says so. Nothing on the crew is lost.
 
 ## What's new in 1.31
 
@@ -478,6 +487,7 @@ Each crew runs its **own** free Supabase project. Nothing about any crew's proje
 - **Crew Roster → Sync** fetches the newest roster right away (it also syncs on its own every 15 seconds).
 - **Oldest version allowed** (setup SQL from 1.23 on): Settings → Internet Crew Link. You can't pick a version newer than your own. To undo it from Supabase: `update crew_meta set min_version = '';`
 - **Remove ends the login** with the setup SQL from 1.24 on, and changes the invite code. With an older server only the name leaves the roster.
+- **Forgotten passwords** (setup SQL from 1.32 on): a General or Administrator presses **Reset password** on the person's card and sends them the one-time code; they use **Forgot your password?** on the sign-in screen. Supabase sends no email for this.
 - **Blocking needs the setup SQL from 1.22 on.** Copy it again from Settings and run it once. Until then the Block button tells you to.
 - **Ranks are enforced by the crew server** (setup SQL from 1.03 on). Each login is linked to one crew profile, and every change is checked against that profile's rank. A modified app can't get around it. Settings → Internet Crew Link shows whether your server checks ranks.
 

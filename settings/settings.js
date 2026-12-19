@@ -622,6 +622,29 @@ Views.settings = (() => {
         } catch {} finally { btn.disabled = false; }
       });
     }
+    // Signed in with an email login: choose a new password.
+    if (!c.anonymous && c.email) {
+      const box = document.createElement('details');
+      box.className = 'cl-save cl-pw';
+      box.innerHTML = `<summary class="label">Change password</summary>
+        <p class="hint">For ${esc(c.email)}. Your other devices stay signed in. Forgot it on another device? A General or Administrator can give you a reset code (Crew Roster → your card → Reset password).</p>
+        <div class="row"><div class="field"><label for="cl-npw">New password</label><input class="holo" type="password" id="cl-npw" autocomplete="new-password" placeholder="At least 6 characters"></div>
+        <div class="field"><label for="cl-npw2">Type it again</label><input class="holo" type="password" id="cl-npw2" autocomplete="new-password"></div></div>
+        <div class="console-actions"><button class="btn-secondary" id="cl-npw-go">Change password</button></div>`;
+      body.appendChild(box);
+      box.querySelector('#cl-npw-go').addEventListener('click', async (e) => {
+        const a1 = box.querySelector('#cl-npw'), a2 = box.querySelector('#cl-npw2');
+        if (a1.value.length < 6) { UI.shake(a1); a1.focus(); UI.toast('Password too short', 'Use at least 6 characters.', 'warn'); return; }
+        if (a1.value !== a2.value) { UI.shake(a2); a2.focus(); UI.toast('Passwords differ', 'Type the same new password twice.', 'warn'); return; }
+        e.currentTarget.disabled = true;
+        try {
+          await App.call('cloud.changePassword', a1.value);
+          a1.value = a2.value = '';
+          box.open = false;
+          UI.toast('Password changed', `Use it next time you sign in as ${c.email}`);
+        } catch {} finally { box.querySelector("#cl-npw-go").disabled = false; }
+      });
+    }
     if (admin && App.can('ranks') && c.canSetMin) paintMinVersion(body, c);
     body.querySelector('#cl-sync').addEventListener('click', async () => {
       const s = await App.call('cloud.syncNow').catch(() => null);
@@ -696,7 +719,7 @@ Views.settings = (() => {
     if (!el) return;
     // Whether the crew server itself checks ranks (setup SQL from 1.03 or later).
     const ranks = c.ranksChecked
-      ? `<div class="cl-ranks ok">✓ Ranks are checked by the crew server: a modified app can't get around them.</div>${App.can('ranks') && !c.canRemove ? '<div class="cl-ranks warn">The crew server is missing the newest rules (blocking, the oldest version allowed, or Remove also ending the login). Press <b>Copy setup SQL</b>, paste it into the Supabase SQL Editor and click Run again. Nothing on the crew is lost.</div>' : ''}`
+      ? `<div class="cl-ranks ok">✓ Ranks are checked by the crew server: a modified app can't get around them.</div>${App.can('ranks') && !c.canReset ? '<div class="cl-ranks warn">The crew server is missing the newest rules (blocking, the oldest version allowed, Remove also ending the login, or Reset password). Press <b>Copy setup SQL</b>, paste it into the Supabase SQL Editor and click Run again. Nothing on the crew is lost.</div>' : ''}`
       : App.can('ranks') ? '<div class="cl-ranks warn">The crew server does not check ranks yet. Press <b>Copy setup SQL</b>, paste it into the Supabase SQL Editor and click Run. Update everyone\'s Dead Orbit to 1.03 or later first: older versions can\'t send changes once it is on.</div>' : '';
     el.innerHTML = `<span class="sync-dot on"></span>${c.anonymous ? `Linked as <b>${esc(App.S.me ? App.S.me.name : '')}</b> · login kept on this device` : `Signed in as <b>${esc(c.email || '')}</b>`}${c.lastSync ? ` · synced ${fmt.time(c.lastSync)}` : ''}${ranks}${c.linkProblem ? `<div class="err">${esc(c.linkProblem)}</div>` : ''}${c.error ? `<div class="err">${esc(c.error)}</div>` : ''}`;
   }

@@ -19,6 +19,21 @@ window.LockScreen = (() => {
     </form>`;
   }
 
+  // Forgot the password: a General or Administrator makes a one-time reset code on the person's
+  // card (Crew Roster → Rank & permissions → Reset password). withCode: this device never joined,
+  // so the invite code says which crew.
+  function resetForm(withCode) {
+    return `<details class="j-saved" id="lk-forgot"><summary>Forgot your password?</summary>
+      <p class="side-note">Ask a General or Administrator of your crew for a reset code: they make one on your card in the Crew Roster. It works once, for 24 hours.</p>
+      <form data-do="reset">
+        ${withCode ? code('lri') : ''}
+        ${field('Email', 'lr-email', 'type="email" autocomplete="username" data-need')}
+        ${field('Reset code', 'lr-code', 'autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="XXXX-XXXX" data-need')}
+        ${field('New password', 'lr-pw', 'type="password" autocomplete="new-password" placeholder="At least 6 characters" data-need')}
+        <button class="btn-secondary" type="submit">${UI.icons.lock || UI.icons.link}<span>Set new password and sign in</span></button>
+      </form></details>`;
+  }
+
   // What each reason for being locked shows: title, text and controls.
   const SCREENS = {
     blocked: (l, { esc, fmt }) => ({
@@ -35,8 +50,9 @@ window.LockScreen = (() => {
       html: `${l.removed ? '<p class="side-warn">This login is no longer on the crew. Join again with an invite code.</p>' : l.problem ? `<p class="side-warn">${esc(l.problem)}</p>` : ''}
         ${l.known ? `<p>Dead Orbit opens for signed-in crew only. Sign in to <b>${esc(l.crewName || 'your crew')}</b>.</p>
         <form data-do="signin">${login('ls')}<div class="lock-go">${primary(`${icons.link} Sign in`, 'type="submit"')}</div></form>
+        ${resetForm(false)}
         <details class="j-saved" ${l.removed ? 'open' : ''}><summary>Join with an invite code</summary>${joinForm()}</details>`
-        : `<p>Dead Orbit opens for signed-in crew only. Ask your crew for an invite code.</p>${joinForm()}`}
+        : `<p>Dead Orbit opens for signed-in crew only. Ask your crew for an invite code.</p>${joinForm()}${resetForm(true)}`}
         <details class="j-saved"><summary>Start a new crew</summary>
           <p class="side-note">Needs your own free Supabase project: the Internet Setup guide explains each step. Copy the setup SQL into its SQL Editor and run it, then fill this in.</p>
           <form data-do="setup">
@@ -106,6 +122,7 @@ window.LockScreen = (() => {
   const DO = {
     join: (v) => App.call('crew.join', { code: v('lk-code'), name: v('lk-name'), email: v('lk-email'), password: v('lk-pw', true) }),
     signin: (v) => App.call('cloud.signIn', v('ls-email'), v('ls-pw', true)),
+    reset: (v, f) => App.call('cloud.resetPassword', { invite: f.querySelector('#lri-code') ? v('lri-code') : '', email: v('lr-email'), code: v('lr-code'), password: v('lr-pw', true) }),
     save: (v) => App.call('cloud.saveLogin', { email: v('lv-email'), password: v('lv-pw', true) }),
     setup: (v) => App.call('crew.setup', { url: v('lc-url'), anonKey: v('lc-key'), crewName: v('lc-name'), email: v('lc-email'), password: v('lc-pw', true) }),
   };
@@ -119,7 +136,7 @@ window.LockScreen = (() => {
     const b = form.querySelector('[type=submit]');
     b.disabled = true;
     try {
-      await DO[form.dataset.do]((id, raw) => { const x = form.querySelector('#' + id).value; return raw ? x : x.trim(); });
+      await DO[form.dataset.do]((id, raw) => { const x = form.querySelector('#' + id).value; return raw ? x : x.trim(); }, form);
       await reloadIfChanged();
     } catch {} finally { b.disabled = false; }
   }

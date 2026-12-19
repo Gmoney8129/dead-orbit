@@ -98,6 +98,9 @@ textarea.invite-code { font-family: 'Consolas', monospace; font-size: 11.5px; wo
 .side-tabs.five { grid-template-columns: repeat(4, 1fr) 1.3fr; }
 .side-tabs.five button { font-size: 9px; letter-spacing: 0.06em; padding: 0 2px; }
 .bk-modal .field { margin-bottom: 14px; }
+.bk-modal .btn-secondary { display: inline-flex; align-items: center; gap: 8px; }
+.bk-modal .btn-secondary svg { flex: none; width: 15px; height: 15px; }
+.rp-code { font-size: 30px; letter-spacing: .18em; text-align: center; padding: 14px 10px; margin: 4px 0 14px; border: 1px solid rgba(var(--accent-rgb), 0.35); background: rgba(var(--accent-rgb), 0.06); border-radius: 10px; user-select: all; color: var(--accent); text-shadow: 0 0 12px rgba(var(--accent-rgb), 0.5); }
 .bk-modal .chk { align-items: flex-start; margin-bottom: 6px; }
 .bk-modal .chk .box { flex: none; }
 .bk-modal .hint { margin: 0 0 18px 30px; color: var(--muted); font-size: 12px; line-height: 1.5; }

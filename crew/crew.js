@@ -111,6 +111,7 @@ Views.crew = (() => {
         }
       }
       if (act === 'block') { await blockDialog(u); return; }
+      if (act === 'resetpw') { await resetDialog(u); return; }
       if (act === 'use') {
         const me = App.S.me;
         const owner = (boot().consoleOwner || me || {}).name || 'yourself';
@@ -166,6 +167,7 @@ Views.crew = (() => {
         ${custom.length && !top ? '<button class="btn-ghost" data-act="reset">Reset to rank defaults</button>' : ''}
         ${linked && me && me.id !== u.id ? `<button class="btn-ghost" data-act="unlink" title="Free this profile on the crew server so the right person's app can link it again">Reset login</button>` : ''}
         ${me && me.id !== u.id ? `<button class="btn-ghost" data-act="use" title="Make this computer act as ${esc(u.name)} (asks first)">Use console</button>` : ''}
+        ${canBlock() && me && me.id !== u.id ? resetButton(u, me) : ''}
         ${canBlock() && me && me.id !== u.id ? blockButton(u, me) : ''}
         <button class="btn-ghost danger" data-act="remove" ${me && me.id === u.id ? 'disabled title="You are on this console"' : ''}>${icons.trash} Remove</button>
       </div>
@@ -176,6 +178,44 @@ Views.crew = (() => {
     const why = boot().topRanks.includes(u.role) && me.role !== 'Administrator' ? 'Only an Administrator can block a General or an Administrator'
       : linked && !linked.has(u.id) ? 'No login is linked to this profile, so there is nothing to block. Use Remove instead.' : '';
     return `<button class="btn-ghost danger" data-act="block" ${why ? `disabled title="${why}"` : `title="Lock ${esc(u.name)} out of the crew, the app and the phone app"`}>${icons.lock || ''} Block</button>`;
+  }
+
+  function resetButton(u, me) {
+    const why = boot().topRanks.includes(u.role) && me.role !== 'Administrator' ? 'Only an Administrator can reset a General\'s or an Administrator\'s password'
+      : linked && !linked.has(u.id) ? 'No login is linked to this profile, so there is no password to reset' : '';
+    return `<button class="btn-ghost" data-act="resetpw" ${why ? `disabled title="${why}"` : `title="Make a one-time code ${esc(u.name)} uses to set a new password"`}>${icons.lock || ''} Reset password</button>`;
+  }
+
+  // Reset password: a one-time code for someone who forgot theirs. They enter it on the sign-in
+  // screen (Forgot your password?) with their email and a new password.
+  async function resetDialog(u) {
+    if (!App.S.cloud.canReset) {
+      if (await UI.confirm({ title: 'One step first', text: NEEDS_SQL, ok: 'Open Settings' })) App.go('settings');
+      return;
+    }
+    const ok = await UI.confirm({ title: `Reset ${u.name}'s password`, text: `You get a one-time code to send ${u.name}, for example in a Discord message. On the sign-in screen they press Forgot your password? and enter their email, the code and a new password. The code works once, for 24 hours. Their current password keeps working until they use it.`, ok: 'Make code' });
+    if (!ok) return;
+    const r = await App.call('crew.resetCode', u.id);
+    const text = `Your Dead Orbit reset code: ${r.code}\nOn the sign-in screen press "Forgot your password?", then enter your email, this code and a new password. It works once, until ${UI.fmt.full(r.expires)}.`;
+    await new Promise((resolve) => {
+      const back = document.createElement('div');
+      back.className = 'modal-back';
+      back.innerHTML = `<div class="panel modal bk-modal" role="dialog" aria-label="Reset code for ${esc(u.name)}"><div class="panel-title">Reset code for ${esc(u.name)}</div>
+        <div class="rp-code orb" id="rp-code">${esc(r.code)}</div>
+        <p>Send this to ${esc(u.name)}${r.email ? ` (their login is ${esc(r.email)})` : ''}. It works once, until ${esc(UI.fmt.full(r.expires))}. Making a new code cancels this one.</p>
+        <p class="side-note">On the sign-in screen they press <b>Forgot your password?</b> and enter their email, this code and a new password. Their other devices are signed out.</p>
+        <div class="actions"><button class="btn-secondary" data-copy>${icons.copy}<span>Copy message</span></button><button class="btn-secondary" data-no>Done</button></div></div>`;
+      const done = () => { back.remove(); removeEventListener('keydown', onKey); resolve(); };
+      const onKey = (e) => { if (e.key === 'Escape') done(); };
+      back.addEventListener('click', async (e) => {
+        if (e.target === back || e.target.closest('[data-no]')) done();
+        else if (e.target.closest('[data-copy]')) {
+          try { await navigator.clipboard.writeText(text); UI.toast('Copied', `Paste it in a message to ${u.name}`); } catch { UI.toast('Could not copy', 'Your system blocked the clipboard.', 'warn'); }
+        }
+      });
+      addEventListener('keydown', onKey);
+      document.body.appendChild(back);
+    });
   }
 
   const NEEDS_SQL = 'The crew server needs the newest setup SQL first. Open Settings → Internet Crew Link, press Copy setup SQL, paste it into the Supabase SQL Editor and click Run. Nothing on the crew is lost.';
