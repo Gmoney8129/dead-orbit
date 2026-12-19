@@ -30,7 +30,7 @@ Views.parts = (() => {
     root.innerHTML = `
       <div class="parts">
         <div class="view-head">
-          <div><h1>Component Finder</h1><div class="sub">Every ship component, where to buy it and what it costs · Star Citizen ${esc(String(D.version || '').replace(/-LIVE.*$/i, ''))}</div></div>
+          <div><h1>Component Finder</h1><div class="sub">Every ship component, where to buy it and what it costs · Star Citizen ${esc(String(D.version || '').replace(/-(LIVE|PTU).*$/i, ''))}</div></div>
           <span class="grow"></span>${DataSync.button('parts')}
         </div>
         <div class="mn-body">

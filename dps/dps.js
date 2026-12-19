@@ -439,7 +439,7 @@ Views.dps = (() => {
     root.innerHTML = `
       <div class="dps">
         <div class="view-head">
-          <div><h1>DPS Calculator</h1><div class="sub">Fit a ship and see its damage, shields and power · Star Citizen ${esc(String(D.version || '').replace(/-LIVE.*$/i, ''))}</div></div>
+          <div><h1>DPS Calculator</h1><div class="sub">Fit a ship and see its damage, shields and power · Star Citizen ${esc(String(D.version || '').replace(/-(LIVE|PTU).*$/i, ''))}</div></div>
           <span class="grow"></span>
           <button class="btn-secondary dp-cart-btn" data-cart title="Where to buy the parts you swapped in, and the total">${CART_ICON}<span>Cart</span><b id="dp-cart-n" hidden></b></button>
           ${DataSync.button('dps')}

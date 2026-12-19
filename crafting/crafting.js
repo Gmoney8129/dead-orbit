@@ -47,7 +47,7 @@ Views.crafting = (() => {
     root.innerHTML = `
       <div class="crafting">
         <div class="view-head">
-          <div><h1>Crafting</h1><div class="sub">Star Citizen ${esc(String(D.version || '').replace(/^Alpha\s*/i, ''))} · ${BPS.length.toLocaleString()} blueprints · ${RES.length} resources</div></div>
+          <div><h1>Crafting</h1><div class="sub">Star Citizen ${esc(String(D.version || '').replace(/^Alpha\s*/i, '').replace(/-(LIVE|PTU).*$/i, ''))} · ${BPS.length.toLocaleString()} blueprints · ${RES.length} resources</div></div>
           <div class="cr-views" role="tablist"><button class="mn-chip" data-view="bp" role="tab">Blueprints</button><button class="mn-chip" data-view="res" role="tab">Resources</button></div>
           <span class="grow"></span>${DataSync.button('crafting')}
         </div>

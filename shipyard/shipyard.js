@@ -18,7 +18,7 @@ Views.shipyard = (() => {
     root.innerHTML = `
       <div class="shipyard">
         <div class="view-head">
-          <div><h1>Ship Shops</h1><div class="sub">Where to buy or rent any ship · Star Citizen ${esc(String(D.version || '').replace(/-LIVE.*$/i, ''))}</div></div>
+          <div><h1>Ship Shops</h1><div class="sub">Where to buy or rent any ship · Star Citizen ${esc(String(D.version || '').replace(/-(LIVE|PTU).*$/i, ''))}</div></div>
           <span class="grow"></span>${DataSync.button('ships')}
         </div>
         <div class="mn-body">

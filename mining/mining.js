@@ -89,7 +89,7 @@ Views.mining = (() => {
     root.innerHTML = `
       <div class="mining">
         <div class="view-head">
-          <div><h1>Mining Survey</h1><div class="sub">Star Citizen ${esc(String(D.version || '').replace(/-live.*$/i, ''))} · ${D.ores.length} ores · ${PLACES.length} locations</div></div>
+          <div><h1>Mining Survey</h1><div class="sub">Star Citizen ${esc(String(D.version || '').replace(/-(live|ptu).*$/i, ''))} · ${D.ores.length} ores · ${PLACES.length} locations</div></div>
           <div class="grow"></div>
           <div class="mn-tabs" role="tablist">
             ${[['ores', 'Ores'], ['places', 'Locations'], ['gear', 'Lasers & gear'], ['sheet', 'Cheat sheet']].map(([k, l]) => `<button class="mn-tab ${st.tab === k ? 'on' : ''}" data-mtab="${k}">${l}</button>`).join('')}

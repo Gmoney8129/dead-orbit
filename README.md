@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.30.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.31.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 
 **Contents**
 
+- [What's new in 1.31](#whats-new-in-131): Star Citizen 5.0 data on every tab, 5 new ships
 - [What's new in 1.30](#whats-new-in-130): a Mission Control error fixed
 - [What's new in 1.29](#whats-new-in-129): a Resources view on the Crafting tab, like SC Crafter's
 - [What's new in 1.28](#whats-new-in-128): Mining tab updates from SC Miner again
@@ -51,6 +52,16 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.31
+
+- **Star Citizen 5.0 data.** 5.0 went live on December 18. Most fan sites still showed 4.10.3 as their live data, so Dead Orbit uses their 5.0 test-server data (the build that went live) until they switch over, then goes back to their live data by itself. **Update data** on each tab does the same.
+- **Ships and DPS:** 230 ships, with the 5 new ones: Anvil HM6 Auxilia, Greycat MFC, MISC Pelican, MISC Raptor and Origin M60. The MPUV Tractor is now the modular MPUV. 5.0's ship weapon changes are in: guns hit much harder and shields are stronger, so DPS and shield numbers are higher everywhere.
+- **Parts:** 2,543 parts, with the new HM6 parts and liveries.
+- **Crafting:** SC Crafter's live 5.0 data, 1,724 blueprints. The new career-board missions have readable names.
+- **Mining:** SC Miner's 5.0 data. **Find It, Trade, Locations and Wikelo:** fresh data, 5 new places in Locations.
+- **Still coming:** the Blueprints tab (contractors and ranks) stays on 4.10.3 until its sources move to 5.0. The new planet Nyx I isn't in Locations yet: no source has its places or map position. The HM6 Auxilia, Pelican and Raptor show the ship icon until the Star Citizen Wiki has pictures, and no shop sells the new ships for aUEC yet.
+- Nothing to change on the crew server.
 
 ## What's new in 1.30
 
