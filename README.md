@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.32.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.33.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 
 **Contents**
 
+- [What's new in 1.33](#whats-new-in-133): Star Citizen 5.0 live data, Blueprints on 5.0, more ships in the mission picker
 - [What's new in 1.32](#whats-new-in-132): reset a forgotten password, change your password
 - [What's new in 1.31](#whats-new-in-131): Star Citizen 5.0 data on every tab, 5 new ships
 - [What's new in 1.30](#whats-new-in-130): a Mission Control error fixed
@@ -53,6 +54,15 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.33
+
+- **Star Citizen 5.0 live data on every tab.** Ships, DPS, Parts, Ship Shops, Mining, Crafting and Find It now use the live 5.0 game data. 1.31 had the 5.0 test-server data.
+- **Blueprints tab on 5.0:** missions, craft times and materials now come from the 5.0 data. One of its two sources is still on 4.10.3. Missing material amounts (like Glacosite) are filled in, 4 blueprints that 5.0 dropped are gone, and reputation needs are 5.0's. Example: Veteran Contractor now takes 4,800 reputation (it was 15,000), and the first rank is Applicant.
+- **Ship pictures:** the HM6 Auxilia and the MISC Raptor have pictures now. The Pelican doesn't yet (the Star Citizen Wiki has none).
+- **Mission ship picker:** ships you couldn't pick for a mission are there now: Pelican, Raptor, HM6 Auxilia, Greycat MFC, C8 Pisces, F8A Lightning, F7A Hornet Mk I, Dragonfly Star Kitten and the Command Module.
+- **The AI:** "what does Wikelo want for the Polaris" answers with the ship again, not 5.0's new Polaris Bit trade.
+- **Taskbar icon:** on Windows, an old Start menu shortcut from an earlier version could leave a broken icon on the taskbar. The app now fixes that shortcut by itself.
 
 ## What's new in 1.32
 

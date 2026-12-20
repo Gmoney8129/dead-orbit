@@ -227,6 +227,7 @@ Views.trade = (() => {
     root.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === st.mode));
     paintStatus();
     const main = root.querySelector('#tr-main');
+    if (!main) return; // prices came in after you left the Trade tab (its box now shows another tab)
     main.innerHTML = st.mode === 'goods' ? goodsHtml() : plannerHtml();
     if (st.mode === 'goods') { paintList(); paintGoods(); } else paintRoutes();
   }

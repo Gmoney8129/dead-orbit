@@ -55,6 +55,9 @@ window.BP = (() => {
     const k = norm(q);
     if (!k) return n === 1 ? null : [];
     if (byKey.has(k) && n === 1) return byKey.get(k);
+    // The Crafting tab has a blueprint by exactly this name that this list lacks ("FSK-8 Combat Knife" when only
+    // the "Ghost" one pays out from missions): it's another item, so don't answer with a near name.
+    if (n === 1 && !byKey.has(k) && window.SC_CRAFT && SC_CRAFT.blueprints.some((x) => norm(x[0]) === k)) return null;
     const words = k.split(' ');
     const hits = BPS.filter((b) => words.every((w) => b.key.includes(w)))
       .sort((a, c) => (c.key.startsWith(k)) - (a.key.startsWith(k)) || (c.m.length > 0) - (a.m.length > 0) || a.key.length - c.key.length);
