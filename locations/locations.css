@@ -132,3 +132,20 @@ body.pv-open .rail, body.pv-open .topbar { z-index: 1; }
 /* a transform or filter on the panel would pin the full-screen view inside it */
 .panel:has(.pv.full) { animation: none !important; transform: none !important; filter: none !important; backdrop-filter: none !important; z-index: 900; }
 body.ship-cursor [data-noshoot] { cursor: crosshair !important; }
+/* Game link */
+#nv-game-live, #nv-game-live + .nv-cbox, .nv-tool .nv-cbox + .nv-cbox { margin-bottom: 12px; }
+#nv-game-live .nv-cbox { margin-bottom: 12px; }
+.nv-row-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.nv-acts label { display: inline-flex; align-items: center; gap: 6px; }
+.nv-acts select { padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(var(--accent-rgb), 0.25); background: rgba(0, 0, 0, 0.25); color: var(--text); }
+.nv-url { font-size: 12px; word-break: break-all; cursor: pointer; color: var(--accent); }
+
+/* Game link: second-screen button keys */
+.nv-keys-box { margin-top: 6px; }
+.nv-keys-box summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.nv-keys { margin: 6px 0 10px; }
+.nv-keys-g { display: block; text-transform: uppercase; letter-spacing: .08em; opacity: .7; margin: 6px 0 2px; }
+.nv-key-row { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(120px, auto) minmax(110px, 1fr) 28px; gap: 8px; align-items: center; padding: 2px 0; }
+.nv-keycap { min-width: 120px; font-family: ui-monospace, Consolas, monospace; padding: 3px 10px; }
+.nv-keycap.on { outline: 2px solid var(--accent, #46c8ff); }
+.nv-keycap.bad { color: #ff8a8a; }

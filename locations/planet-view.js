@@ -1,7 +1,8 @@
 // The planet view in the Locations tab: a flat map or a 3D globe of one planet or moon,
 // with day and night drawn on it, its places as labelled pins, drag to move or turn it,
 // zoom, and a click anywhere reports that spot (latitude/longitude) or the place clicked.
-// The surface comes from planet-tex.js, made from the body's own colour and description (no outside pictures).
+// The surface: the real map of 29 planets and moons where there is one (planet-pics/, by VerseGuide,
+// rendered with PlanetFab from the game files), else one made by planet-tex.js from the body's colour and description.
 //   const pv = PlanetView.mount(el, { places, time, onPick, selected })
 //   pv.show(body)  pv.set({ mode, shadow, labels })  pv.draw()  pv.destroy()
 window.PlanetView = (() => {
@@ -37,11 +38,46 @@ window.PlanetView = (() => {
     } catch { noWorker = true; }
     return worker;
   }
+  // ---- real surface maps (planet-pics/<name>.js: a 2048 x 1024 JPEG as a data URL, loaded on first use) ----
+  const PICS = new Set(['Aberdeen', 'Adir', 'ArcCorp', 'Arial', 'Bloom', 'Calliope', 'Cellin', 'Clio', 'Crusader', 'Daymar', 'Euterpe', 'Fairo', 'Fuego', 'Hurston', 'Ignis', 'Ita', 'Lyria', 'Magda', 'microTech', 'Monox', 'Nyx I', 'Pyro I', 'Pyro IV', 'Pyro V', 'Terminus', 'Vatra', 'Vuur', 'Wala', 'Yela']);
+  const picFailed = new Set();
+  const hasPic = (n) => PICS.has(n) && !picFailed.has(n);
+  function loadPic(n) {
+    waiting.add(n);
+    const fail = () => { waiting.delete(n); picFailed.add(n); for (const f of redraws) f(n); };
+    const sc = document.createElement('script');
+    sc.src = 'locations/planet-pics/' + n.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.js';
+    sc.onerror = () => { sc.remove(); fail(); };
+    sc.onload = () => {
+      sc.remove();
+      const url = (window.PlanetPics || {})[n];
+      if (!url) return fail();
+      delete window.PlanetPics[n];
+      const img = new Image();
+      img.onerror = fail;
+      img.onload = () => {
+        const W = img.naturalWidth, H = img.naturalHeight, cv = document.createElement('canvas');
+        cv.width = W; cv.height = H;
+        const c = cv.getContext('2d', { willReadFrequently: true });
+        c.drawImage(img, 0, 0);
+        let px;
+        try { px = c.getImageData(0, 0, W, H).data; } catch { return fail(); }
+        waiting.delete(n);
+        TEX.set(n, { cv, W, H, px, hd: true, pic: true, used: Date.now() });
+        const hd = [...TEX.entries()].filter(([, t]) => t.hd).sort((a, b) => a[1].used - b[1].used);
+        while (hd.length > KEEP) TEX.delete(hd.shift()[0]);
+        for (const f of redraws) f(n);
+      };
+      img.src = url;
+    };
+    document.head.appendChild(sc);
+  }
   function texture(b) {
     let t = TEX.get(b.n);
     if (!t) { const px = PlanetTex.build(b, SD, SD / 2); t = { cv: toCanvas(px, SD, SD / 2), W: SD, H: SD / 2, px, hd: false }; TEX.set(b.n, t); }
     t.used = Date.now();
-    if (!t.hd && !waiting.has(b.n) && getWorker()) {
+    if (!t.hd && !waiting.has(b.n) && hasPic(b.n)) loadPic(b.n);
+    else if (!t.hd && !waiting.has(b.n) && getWorker()) {
       waiting.add(b.n);
       worker.postMessage({ b: { n: b.n, r: b.r, col: b.col, hab: b.hab, lore: b.lore, t: b.t }, W: HD, H: HD / 2 });
     }
@@ -325,5 +361,5 @@ window.PlanetView = (() => {
     };
   }
 
-  return { mount, texture };
+  return { mount, texture, hasPic };
 })();

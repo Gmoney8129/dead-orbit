@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:" />
+  <title>Dead Orbit Overlay</title>
+  <!-- The game overlay: see-through, can't be clicked, laid over Star Citizen's window by
+       main.js (src/core/game-overlay.js) only while the game is in front. -->
+  <link rel="stylesheet" href="../../../node_modules/@fontsource/orbitron/600.css" />
+  <link rel="stylesheet" href="../../../node_modules/@fontsource/exo-2/600.css" />
+  <link rel="stylesheet" href="overlay.css" />
+</head>
+<body>
+  <div id="tape" class="tape" hidden></div>
+  <div id="warn" class="warn" hidden></div>
+  <div id="cards" class="cards top-right"></div>
+  <script src="../shared/location-data.js"></script>
+  <script src="../locations/nav-time.js"></script>
+  <script src="../locations/nav-guide.js"></script>
+  <script src="overlay.js"></script>
+</body>
+</html>

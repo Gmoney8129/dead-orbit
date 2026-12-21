@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="cockpit">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#02060b" />
+  <title>Dead Orbit MFD</title>
+  <!-- The second screen: served by the Dead Orbit desktop app (src/core/mfd-server.js) to a
+       phone or tablet on the same network. It shows the game's readings; its buttons (when
+       switched on in Dead Orbit) ask Dead Orbit to press a key in the game. -->
+  <link rel="stylesheet" href="mfd.css" />
+</head>
+<body>
+  <div class="bezel">
+    <header id="head"></header>
+    <main id="page"></main>
+    <nav id="tabs"></nav>
+  </div>
+  <script src="location-data.js"></script>
+  <script src="nav-time.js"></script>
+  <script src="nav-guide.js"></script>
+  <script src="mfd.js"></script>
+</body>
+</html>

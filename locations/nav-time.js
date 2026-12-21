@@ -59,7 +59,7 @@
 
   // How far the body has turned at time t (degrees).
   function turn(b, t) {
-    if (!b.day) return 0;
+    if (!b.day) return mod(360 - (b.corr || 0), 360); // one that doesn't turn still stands at its correction (Fuego)
     const cycles = (t - EPOCH) / 86400000 / (b.day / 24);
     return mod(360 - mod(cycles, 1) * 360 - (b.corr || 0), 360);
   }
@@ -171,5 +171,68 @@
   const SERVICES = { F: 'Refuel', R: 'Repair', S: 'Shops', T: 'Trade terminal', C: 'Clinic', H: 'Habitation', E: 'Food', N: 'Refinery', G: 'Cargo center', A: 'Armistice zone', L: 'Landing pad', Q: 'Quantum marker' };
   const services = (p) => String((place(p) || {}).s || '').split('').filter((c) => SERVICES[c]).map((c) => SERVICES[c]);
 
-  window.NavTime = { body, place, starOf, starOver, latLon, fromLatLon, at, offGround, subStar, starAlt, isDay, clock, between, nearest, services, SERVICES, PHASES, norm };
+  // ---- Star Citizen's /showlocation ----
+  // In the game's chat, /showlocation copies "Coordinates: x:… y:… z:…" (metres, the star
+  // system's own frame) to the clipboard. From it: the planet or moon you're at, the spot on it
+  // (latitude, longitude, height, and x, y, z on the body as the places use) at time t.
+  // The body turns, so the time matters: take it when the text was copied.
+  function parseShowLocation(text) {
+    const m = /Coordinates:\s*x:\s*(-?\d+(?:\.\d+)?)\s+y:\s*(-?\d+(?:\.\d+)?)\s+z:\s*(-?\d+(?:\.\d+)?)/.exec(String(text || ''));
+    return m ? [+m[1] / 1000, +m[2] / 1000, +m[3] / 1000] : null;
+  }
+  // the inverse of rotate(q, v) for a unit quaternion
+  const unrotate = (q, v) => rotate([q[0], -q[1], -q[2], -q[3]], v);
+  // Which body a point in a system belongs to: the closest one (by how many radii away) within
+  // its orbital markers' reach. sys narrows it (the game's telemetry says which system you're in).
+  function bodyAt(km, sys) {
+    let best = null;
+    for (const b of D().bodies) {
+      if (!b.p || !b.r || !b.q || b.t === 'Star' || (sys && norm(b.sys) !== norm(sys))) continue;
+      const d = Math.hypot(km[0] - b.p[0], km[1] - b.p[1], km[2] - b.p[2]);
+      const reach = Math.max(b.om || b.r * 1.47, b.r + 50) * 1.6;
+      if (d <= reach && (!best || d / b.r < best.k)) best = { b, d, k: d / b.r };
+    }
+    return best && best.b;
+  }
+  function fromGame(text, t = Date.now(), sys) {
+    const km = Array.isArray(text) ? text : parseShowLocation(text);
+    if (!km) return null;
+    const b = bodyAt(km, sys);
+    if (!b) {
+      // out in space: the closest station, Lagrange point or other marker in open space (they don't turn)
+      let near = null;
+      for (const pl of D().places) {
+        const lb = body(pl.b);
+        if (!pl.p || !lb || !lb.p || (lb.r && lb.day)) continue;
+        const g = [lb.p[0] + pl.p[0], lb.p[1] + pl.p[1], lb.p[2] + pl.p[2]];
+        const d = Math.hypot(km[0] - g[0], km[1] - g[1], km[2] - g[2]);
+        if (!near || d < near.km) near = { name: pl.n, km: d, sys: pl.sys };
+      }
+      for (const lb of D().bodies) {
+        if (!lb.p || lb.r || lb.t === 'Star') continue;
+        const d = Math.hypot(km[0] - lb.p[0], km[1] - lb.p[1], km[2] - lb.p[2]);
+        if (!near || d < near.km) near = { name: lb.n, km: d, sys: lb.sys };
+      }
+      return { inSpace: true, global: km, t, near: near && near.km < 2e6 ? near : null, sys: near && near.km < 2e6 ? near.sys : sys || '' };
+    }
+    // into the body's frame: its tilt, then its spin at time t (the reverse of subStar's turn)
+    const v = rotate(b.q, [km[0] - b.p[0], km[1] - b.p[1], km[2] - b.p[2]]);
+    const r = Math.hypot(v[0], v[1], v[2]);
+    const lat = Math.asin(Math.max(-1, Math.min(1, v[2] / r))) * DEG;
+    const lon = mod(Math.atan2(v[1], v[0]) * DEG - 90 + turn(b, t) + 180, 360) - 180;
+    const p = fromLatLon(b, lat, lon, r - b.r);
+    return { body: b.n, sys: b.sys, lat, lon, alt: r - b.r, p, t, global: km, onGround: r - b.r < Math.max(30, b.r * 0.15) };
+  }
+  // ...and back (to check it, and to put a spot in the game's frame): where a body spot is at time t.
+  function toGame(b, p, t = Date.now()) {
+    b = body(b);
+    if (!b || !b.p || !b.q) return null;
+    const ll = latLon(b, p);
+    const L = (ll.lon + 90 - turn(b, t)) * RAD, la = ll.lat * RAD;
+    const v = [ll.r * Math.cos(la) * Math.cos(L), ll.r * Math.cos(la) * Math.sin(L), ll.r * Math.sin(la)];
+    const g = unrotate(b.q, v);
+    return [b.p[0] + g[0], b.p[1] + g[1], b.p[2] + g[2]];
+  }
+
+  window.NavTime = { parseShowLocation, fromGame, toGame, bodyAt, body, place, starOf, starOver, latLon, fromLatLon, at, offGround, subStar, starAlt, isDay, clock, between, nearest, services, SERVICES, PHASES, norm };
 })();

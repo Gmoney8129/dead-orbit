@@ -1,0 +1,39 @@
+/* The game overlay: readable over any scene, nothing that can be clicked. */
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; pointer-events: none; }
+body { font-family: 'Exo 2', system-ui, sans-serif; color: #e8f6ff; --s: 1; }
+.cards { position: absolute; display: flex; flex-direction: column; gap: calc(8px * var(--s)); width: calc(290px * var(--s)); }
+.cards.top-right { top: calc(90px * var(--s)); right: calc(18px * var(--s)); }
+.cards.top-left { top: calc(90px * var(--s)); left: calc(18px * var(--s)); }
+.cards.bottom-right { bottom: calc(110px * var(--s)); right: calc(18px * var(--s)); flex-direction: column-reverse; }
+.cards.bottom-left { bottom: calc(110px * var(--s)); left: calc(18px * var(--s)); flex-direction: column-reverse; }
+.card {
+  background: rgba(4, 10, 18, 0.72); border: 1px solid rgba(90, 200, 255, 0.35); border-left: 3px solid #36c6ff;
+  border-radius: 6px; padding: calc(8px * var(--s)) calc(11px * var(--s)); font-size: calc(13px * var(--s));
+  text-shadow: 0 1px 2px #000; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+.card h4 { margin: 0 0 3px; font: 600 calc(10.5px * var(--s)) Orbitron, sans-serif; letter-spacing: 0.08em; color: #7fd8ff; text-transform: uppercase; display: flex; justify-content: space-between; gap: 6px; }
+.card h4 i { font-style: normal; color: #9ab; font-family: 'Exo 2', sans-serif; letter-spacing: 0; text-transform: none; font-size: calc(10.5px * var(--s)); }
+.card .big { font: 600 calc(18px * var(--s)) Orbitron, sans-serif; color: #fff; }
+.card .row { display: flex; justify-content: space-between; gap: 8px; }
+.card .dim { color: #9fb6c6; font-size: calc(11.5px * var(--s)); }
+.card.nav { border-left-color: #ffb547; }
+.card.nav h4 { color: #ffcf80; }
+.card.qt { border-left-color: #b48cff; }
+.card.qt h4 { color: #cdb4ff; }
+.card.alert { border-left-color: #ff5a5a; }
+.card.alert h4 { color: #ff9a9a; }
+.arrow { display: inline-block; font-size: calc(22px * var(--s)); line-height: 1; transition: transform 0.15s linear; color: #ffcf80; }
+.bar { height: 4px; background: rgba(255, 255, 255, 0.15); border-radius: 2px; overflow: hidden; margin-top: 4px; }
+.bar > b { display: block; height: 100%; background: #b48cff; }
+/* heading tape across the top middle */
+.tape { position: absolute; top: calc(14px * var(--s)); left: 50%; transform: translateX(-50%); width: calc(420px * var(--s)); height: calc(38px * var(--s));
+  background: rgba(4, 10, 18, 0.6); border: 1px solid rgba(90, 200, 255, 0.3); border-radius: 6px; overflow: hidden; }
+.tape .tick { position: absolute; bottom: 0; width: 1px; background: rgba(200, 235, 255, 0.55); }
+.tape .lab { position: absolute; top: 2px; transform: translateX(-50%); font: 600 calc(10px * var(--s)) Orbitron, sans-serif; color: #cfeaff; }
+.tape .mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #fff; transform: translateX(-1px); }
+.tape .tgt { position: absolute; top: 0; bottom: 0; width: 0; border-left: 3px solid #ffb547; transform: translateX(-1px); }
+.tape .tgt.off { border: 0; top: 50%; transform: translate(-50%, -50%); font: 700 calc(13px * var(--s)) Orbitron, sans-serif; color: #ffb547; }
+.warn { position: absolute; top: 34%; left: 50%; transform: translateX(-50%); font: 700 calc(34px * var(--s)) Orbitron, sans-serif; color: #ff4a4a;
+  text-shadow: 0 0 12px rgba(255, 40, 40, 0.7), 0 2px 3px #000; letter-spacing: 0.1em; animation: blink 0.6s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0.35; } }
+.foot { font-size: calc(10px * var(--s)); color: #7d93a3; text-align: right; text-shadow: 0 1px 2px #000; }
