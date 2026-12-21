@@ -1217,15 +1217,18 @@ window.Assistant = (function AssistantModule() {
         return say('gamelog', 'On the <b>Game Log</b> tab pick a time from <b>Earlier sessions…</b>: it opens an old log from the game’s logbackups folder. <b>Back to live</b> returns to the session that is running.');
       return say('gamelog', `The <b>Game Log</b> tab: ${TABS.gamelog[1]}.`);
     }
+    // "can the ai navigate", "can you give me directions": yes, say "take me to …"
+    if ((aiWord || /^ *(can|could|will|would|do|does) you\b/.test(t) || /\b(how do i|how to|can i) (get|ask for|have) (the ai|you|it) (to )?(navigate|give|guide|take|set|show)/.test(t)) && /\b(navigat\w*|directions?|guide me|take me|route|waypoints?|way ?finding|get me (to|places)|show me the way|set (a )?course|plot (a )?course)\b/.test(t) && !/\b(take me to|navigate to|directions to|guide me to)\s+\w/.test(t))
+      return say('locations', 'Yes: tell me where to go, like “take me to Lorville”, “navigate to Jumptown” or “set a course for New Babbage”. I give the route (quantum markers, the jump point if it’s in another system, and the heading and distance for the last stretch) and, in the desktop app, turn on <b>directions over the game</b>: the overlay shows the distance, which way to turn and the ETA while you fly. Type <b>/showlocation</b> in the game’s chat first so I know where you are. “How do I get to …” gives the route without setting it, and “clear directions” stops them.');
     // Locations > Game link: /showlocation, Game Telemetry, the overlay over the game and the second screen
     if (/\b(show ?location|telemetry|in.?game directions|directions (in|over|on) (the )?game|heading (guide|tape)|second (screen|monitor)|mfds?|verse ?mfd|cockpit screens?|on my (phone|tablet) while (i )?(play|fly)|power pips?|pips|stream ?deck|button box)\b/.test(t) || (/\b(overlay|over the game|on top of the game)\b/.test(t) && /\b(directions?|heading|where i am|my (spot|location|position)|waypoints?|navigat\w*|route|pull up|altitude)\b/.test(t))) {
       if (/\b(power pips?|pips|buttons?|stream ?deck|button box|press (keys?|buttons?))\b/.test(t))
         return say('locations', 'On the <b>Locations</b> tab open <b>Game link</b>, turn on <b>Second screen</b> and then <b>Buttons</b>. The second screen gets a <b>Power</b> page (weapons, engines and shields pips: + and − move one, Max and Min send them all, plus each one’s on/off, the power plant throttle and Reset pips) and a <b>Controls</b> page (landing gear, flight ready, lights, VTOL, decoys, targeting, scanning…). They press the key from your game bindings, only while Star Citizen is the window in front; <b>Button keys</b> there lets you change one. Self-destruct and eject are left out.');
       if (/\b(second (screen|monitor)|mfds?|verse ?mfd|cockpit screens?|phone|tablet)\b/.test(t))
         return say('locations', 'On the <b>Locations</b> tab open <b>Game link</b> and turn on <b>Second screen</b>: open the link it shows in the browser of a phone, tablet or another PC on your home Wi-Fi. It shows the game’s readings as cockpit screens (Flight, Power, Ship, Combat, Vitals, Route, Contract) in four themes (Cockpit, Amber, Bridge, Night: the button top right). Turn on <b>Buttons</b> to press game keys from it. Only someone with the link sees it; <b>New link</b> makes a new one.');
-      if (/\b(telemetry|passphrase|not (working|connecting)|won'?t connect|turn (it )?on|switch (it )?on|set ?up|enable)\b/.test(t))
+      if (/\b(telemetry|passphrase|not (working|connecting)|won'?t connect|turn (it )?on|switch (it )?on|set ?up|enable)\b/.test(t) && !(/\bdirections?\b/.test(t) && !/\b(telemetry|passphrase|connect\w*)\b/.test(t)))
         return say('locations', 'Speed, heading and altitude come from Star Citizen’s own <b>Game Telemetry</b>. In the game: Options › <b>Comms, FOIP, VR &amp; Head Tracking</b> (the last tab), at the bottom: turn on Game Telemetry and type a passphrase. Dead Orbit reads it from the game’s settings by itself; <b>Locations › Game link</b> shows whether it’s connected.');
-      return say('locations', 'Type <b>/showlocation</b> in Star Citizen’s chat: Dead Orbit picks up the coordinates by itself and shows your spot in <b>Locations › Game link</b> and over the game. Press <b>Directions over the game</b> on any place (or ➤ on a saved spot) and the <b>overlay</b> shows the distance, which way to head, a heading tape and the ETA while you fly, plus quantum travel and PULL UP / SINK RATE warnings. Clicks go through it, it only shows while the game is in front (Borderless or Windowed), and <b>Ctrl+Shift+N</b> hides it.');
+      return say('locations', 'Type <b>/showlocation</b> in Star Citizen’s chat: Dead Orbit picks up the coordinates by itself and shows your spot in <b>Locations › Game link</b> and over the game. Press <b>Directions over the game</b> on any place (or ➤ on a saved spot), or tell me “take me to Lorville”, and the <b>overlay</b> shows the distance, which way to head, a heading tape and the ETA while you fly, plus quantum travel and PULL UP / SINK RATE warnings. Clicks go through it, it only shows while the game is in front (Borderless or Windowed), and <b>Ctrl+Shift+N</b> hides it.');
     }
     // Locations: the planet map and globe, saved spots, distance and quantum travel time, coordinates
     if (/\b(see|open|view|show|use|spin|turn|zoom|look at|get)\b.{0,25}\b(maps?|globes?)\b|\b(planet|moon|system) (maps?|globes?)\b|\bsave (a |the |my )?(spot|place|location|position)s?\b|\bsaved spots?\b|\bquantum (travel )?times?\b|\btravel times?\b|\b(day and night|day night) on\b|\b(find|get|see|work out|look up) (the )?coordinates\b|\bmeasure (the )?distances?\b|\bwhere (the )?(places|outposts|cities|towns|stations|landing zones|spots) are (on|around)\b|\b(places|outposts|spots) on (a|the|each) (planet|moon)\b/.test(t) && !/\b(fastest|best|quickest) quantum drive|\bspeed of\b/.test(t))
@@ -2110,6 +2113,92 @@ window.Assistant = (function AssistantModule() {
     return null;
   }
 
+  // ---- "take me to Lorville": the route there, and directions over the game (desktop) ----
+  const NAV_LEAD = '(?:(?:please|pls|can you|could you|would you|will you|hey|ok|okay|ai|orbit) )*';
+  const NAV_GO = new RegExp('^' + NAV_LEAD + '(?:take me|navigate(?: me)?|guide me|lead me|bring me|fly me|route me|direct me|get me|show me the way|show me how to get|give me (?:the )?(?:directions|route|way)|get (?:me )?directions|directions|direction|set (?:a |my |the |up )?(?:course|route|waypoint|destination|directions?|nav(?:igation)?(?: target)?)|plot (?:a |the )?(?:course|route)|i (?:want|wanna|need|would like|d like) to (?:go|get|fly|travel)|let s go|lets go|head|how do i get|how do you get|how to get|how can i get|how would i get|how do i go|how do i fly|how do i travel|what s the (?:best |fastest )?way|whats the (?:best |fastest )?way|what is the (?:best |fastest )?way|which way is it|which way)\\s*(?:to|for|towards?|toward|as|over to|on over to)?\\s+(?:the )?(.+?)(?: please| pls| now| for me| from here| thanks)*$');
+  const NAV_CLEAR = new RegExp('^' + NAV_LEAD + '(?:clear|cancel|stop|remove|turn off|end|delete|reset|drop)(?: the| my)? (?:directions?|navigation|navigating|nav|route|waypoint|course|destination|nav target|overlay directions)$');
+  async function navGo(q, ctx = {}, q0 = q) {
+    if (!window.SC_NAV || !window.NavTime) return null;
+    const t = plain(q), N = window.NavTime;
+    const desk = !ctx.public && !!(window.orbit && window.App && App.call);
+    const page = (x) => ({ kind: 'Page', name: 'Locations', go: ['go', 'locations', x || {}], alt: [] });
+    if (NAV_CLEAR.test(t)) {
+      if (!desk) return null;
+      try { await App.call('game.setTarget', null); } catch (e) { return done(esc(e.message), [], page(), 'about'); }
+      return done('Directions cleared: the overlay stops showing the way.', [], page(), 'about');
+    }
+    const m = t.match(NAV_GO);
+    if (!m) return null;
+    const hit = navIn(m[1]), c = m[1].replace(/ /g, '');
+    if (!hit || (c !== hit.c && 'the' + c !== hit.c)) return null; // the whole rest is the place
+    const p = hit.k === 'p' ? hit.x : null, b = p ? N.body(p.b) : hit.x;
+    if (!b) return null;
+    const asking = new RegExp('^' + NAV_LEAD + '(?:how|what|whats|which)\\b').test(plain(q0)); // asked how, not told to (the words before the rewrites)
+    const sys = p ? p.sys : b.sys, name = p ? p.n : b.n;
+    const deg = (x) => `${Math.round(((x % 360) + 360) % 360)}°`;
+    const kmT = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)} million km` : v >= 10 ? `${Math.round(v).toLocaleString('en-US')} km` : `${v.toFixed(1)} km`);
+    const R = window.NavGuide;
+    const leg = (r, la1, lo1, la2, lo2) => (R ? R.route(r, la1, lo1, la2, lo2) : null);
+    // where you are: the last /showlocation the game gave (desktop only)
+    let st = null, here = null;
+    if (desk) {
+      try { st = await App.call('game.status'); } catch { st = null; }
+      const l = st && st.location;
+      if (l && l.text) { try { here = N.fromGame(l.text, l.at, l.system || undefined); } catch { here = null; } }
+    }
+    const steps = [];
+    const hereSys = here && here.sys, hereBody = here && !here.inSpace ? here.body : null;
+    if (hereSys && sys && hereSys !== sys) {
+      const out = SC_NAV.places.find((x) => x.n === `${sys} Gateway (${hereSys})`), inn = SC_NAV.places.find((x) => x.n === `${hereSys} Gateway (${sys})`);
+      steps.push(out ? `Quantum to <b>${esc(out.n)}</b> and fly through the jump point to ${esc(sys)}${inn ? ` (you come out at ${esc(inn.n)})` : ''}.` : `Jump to ${esc(sys)} through a jump point.`);
+    }
+    const qtOk = (x) => !!(x.qt || /Q/.test(x.s || ''));
+    const ground = !!(p && p.p && b.r && b.q && !N.offGround(p, b, N.latLon(b, p.p)));
+    const ll = p && p.p && b.r ? N.latLon(b, p.p) : null;
+    let tail = '';
+    if (ground) {
+      const onIt = hereBody && N.norm(hereBody) === N.norm(b.n) && here.lat != null;
+      const r = onIt ? leg(b.r, here.lat, here.lon, ll.lat, ll.lon) : null;
+      if (r && r.km < 0.25) steps.push(`You’re there: ${esc(p.n)} is right here.`);
+      else if (r && (r.km < 60 || !qtOk(p))) steps.push(`You’re on ${esc(b.n)}: fly <b>${kmT(r.km)}</b> heading <b>${deg(r.bearing)} (${R.compass(r.bearing)})</b> to ${esc(p.n)}.`);
+      else if (r) steps.push(`You’re on ${esc(b.n)}, <b>${kmT(r.km)}</b> away: quantum straight to ${esc(p.n)} (it’s a quantum marker), or fly heading <b>${deg(r.bearing)} (${R.compass(r.bearing)})</b>.`);
+      else if (qtOk(p)) steps.push(`Quantum straight to <b>${esc(p.n)}</b> on ${esc(b.n)}: it’s a quantum marker.`);
+      else {
+        const qm = N.nearest(b, p.p, 1, (x) => x.n !== p.n && qtOk(x))[0];
+        const ql = qm && N.latLon(b, qm.p.p), r2 = ql && leg(b.r, ql.lat, ql.lon, ll.lat, ll.lon);
+        steps.push(qm && r2 ? `Quantum to <b>${esc(qm.p.n)}</b> on ${esc(b.n)}, then fly <b>${kmT(r2.km)}</b> heading <b>${deg(r2.bearing)} (${R.compass(r2.bearing)})</b> to ${esc(p.n)}.`
+          : `Quantum to <b>${esc(b.n)}</b>, then fly down to ${esc(p.n)}.`);
+      }
+      tail = ` It sits at latitude ${ll.lat.toFixed(2)}°, longitude ${ll.lon.toFixed(2)}°.`;
+    } else if (p) steps.push(`Quantum straight to <b>${esc(p.n)}</b>${p.b !== p.sys && N.body(p.b) && N.body(p.b).r ? ` (it orbits ${esc(p.b)})` : ''}.`);
+    else steps.push(`Quantum to <b>${esc(b.n)}</b>${b.parent && b.parent !== b.sys ? `, a moon of ${esc(b.parent)}` : ''}.`);
+    // how far the quantum leg is from where you are
+    let far = '';
+    if (here && hereSys === sys && !(hereBody && N.norm(hereBody) === N.norm(b.n))) {
+      const fromN = hereBody || (here.near && here.near.name);
+      const d = fromN && N.between(N.place(fromN) ? fromN : { n: fromN, b: fromN }, p ? p.n : { n: b.n, b: b.n });
+      if (d && d.km != null && d.km >= 1) far = ` From ${esc(fromN)} that’s about <b>${kmT(d.km)}</b> of quantum travel.`;
+    }
+    let html = `<b>${esc(name)}</b> is ${p ? `${/^[aeiou]/i.test(p.t) ? 'an' : 'a'} ${esc(p.t.toLowerCase())} ${ground ? 'on' : 'at'} ${esc(p.b)}` : `${/^[aeiou]/i.test(b.t) ? 'an' : 'a'} ${esc(b.t.toLowerCase())}`} in ${esc(sys)}.${tail}${far}<br>`
+      + steps.map((s, i) => (steps.length > 1 ? `${i + 1}. ` : '') + s).join('<br>');
+    // put the directions over the game
+    if (ground && desk && !asking) {
+      let set = null, err = '';
+      try { set = await App.call('game.setTarget', { name: p.n, body: p.b, sys: p.sys, p: p.p }); } catch (e) { err = e.message; }
+      if (set) {
+        const ov = st && st.overlay && st.overlay.prefs;
+        html += `<br><b>Directions are on:</b> the overlay over Star Citizen shows the distance, which way to turn and the ETA while you fly (play in Borderless or Windowed).`;
+        if (ov && ov.on === false) html += ' The overlay is off: turn it on in Locations › Game link.';
+        if (!here) html += ' Type <b>/showlocation</b> in the game’s chat so it knows where you are.';
+        html += ' Say “clear directions” to stop.';
+      } else if (err) html += `<br>I couldn’t set the directions: ${esc(err)}`;
+    } else if (ground && desk) html += `<br>Say “take me to ${esc(p.n)}” and I’ll put the directions over the game.`;
+    else if (ground) html += '<br>In the desktop app I can put these directions over the game.';
+    else if (!p && desk) html += `<br>Name a place on ${esc(b.n)} and I’ll put directions to it over the game.`;
+    else if (p && desk) html += '<br>Directions over the game are for places on a planet or moon; for this one, follow the game’s own quantum marker.';
+    return done(html, [here ? 'Worked out from your last /showlocation and the Locations tab’s positions.' : 'From the Locations tab’s positions (Murphy Exploration Group data, as used by VerseTime).'], page(p ? { place: p.n } : { q: b.n }), 'about');
+  }
+
   // ---- Wikelo: which trades give ships, vehicles, armor or weapons ----
   function wikeloShips(q) {
     const t = ' ' + q.toLowerCase() + ' ';
@@ -2575,9 +2664,9 @@ window.Assistant = (function AssistantModule() {
     // a place of two or more words asked on its own ("rod's fuel 'n supplies") is that place, not the crew's supplies
     { const pq = plain(q), pn = window.SC_NAV && navIn(pq);
       if (pn && pn.w === pq && pq.includes(' ') && !Search.query(q, 8).some((h) => h.kind !== 'Location' && plain(h.name) === pq)) { const r = await navQ('where is ' + pq); if (r) return r; } }
-    for (const f of [...first, arithmetic, aboutApp, appGuide, execHangar, navQ, crewData, craftQ, blueprintRep, myFleet, shipDps, partQuery, gearQuery, fuelQ, oreQ, shipsAt, placeTrade, wikeloTrade, wikeloAbout, wikeloShips, trips, cargoWhere, tradeRuns, tradeMath, shopMath, compare, shipFact, shipQuery]) {
+    for (const f of [navGo, ...first, arithmetic, aboutApp, appGuide, execHangar, navQ, crewData, craftQ, blueprintRep, myFleet, shipDps, partQuery, gearQuery, fuelQ, oreQ, shipsAt, placeTrade, wikeloTrade, wikeloAbout, wikeloShips, trips, cargoWhere, tradeRuns, tradeMath, shopMath, compare, shipFact, shipQuery]) {
       if (ctx.public && (f === crewData || f === myFleet)) continue; // Discord: game data only, never the crew's own
-      const r = await f(q, ctx);
+      const r = await (f === navGo ? navGo(q, ctx, q0) : f(q, ctx));
       if (r) return r;
     }
     let { intent, by } = await intentOf(q);

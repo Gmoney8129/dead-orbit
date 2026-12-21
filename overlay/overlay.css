@@ -22,7 +22,8 @@ body { font-family: 'Exo 2', system-ui, sans-serif; color: #e8f6ff; --s: 1; }
 .card.qt h4 { color: #cdb4ff; }
 .card.alert { border-left-color: #ff5a5a; }
 .card.alert h4 { color: #ff9a9a; }
-.arrow { display: inline-block; font-size: calc(22px * var(--s)); line-height: 1; transition: transform 0.15s linear; color: #ffcf80; }
+.arrow { display: inline-block; width: calc(24px * var(--s)); height: calc(24px * var(--s)); line-height: 0; transition: transform 0.15s linear; }
+.arrow svg, .tape .tgt.off svg { width: 100%; height: 100%; fill: #ffcf80; display: block; }
 .bar { height: 4px; background: rgba(255, 255, 255, 0.15); border-radius: 2px; overflow: hidden; margin-top: 4px; }
 .bar > b { display: block; height: 100%; background: #b48cff; }
 /* heading tape across the top middle */
@@ -32,7 +33,7 @@ body { font-family: 'Exo 2', system-ui, sans-serif; color: #e8f6ff; --s: 1; }
 .tape .lab { position: absolute; top: 2px; transform: translateX(-50%); font: 600 calc(10px * var(--s)) Orbitron, sans-serif; color: #cfeaff; }
 .tape .mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #fff; transform: translateX(-1px); }
 .tape .tgt { position: absolute; top: 0; bottom: 0; width: 0; border-left: 3px solid #ffb547; transform: translateX(-1px); }
-.tape .tgt.off { border: 0; top: 50%; transform: translate(-50%, -50%); font: 700 calc(13px * var(--s)) Orbitron, sans-serif; color: #ffb547; }
+.tape .tgt.off { border: 0; top: 50%; transform: translate(-50%, -50%); width: calc(12px * var(--s)); height: calc(12px * var(--s)); }
 .warn { position: absolute; top: 34%; left: 50%; transform: translateX(-50%); font: 700 calc(34px * var(--s)) Orbitron, sans-serif; color: #ff4a4a;
   text-shadow: 0 0 12px rgba(255, 40, 40, 0.7), 0 2px 3px #000; letter-spacing: 0.1em; animation: blink 0.6s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0.35; } }

@@ -50,7 +50,7 @@
       else if (d.arrived) body = `<div class="big">${esc(target.name)}</div><div>You're there.</div>`;
       else {
         const turn = d.turn == null ? '' : Math.abs(d.turn) < 3 ? 'straight on' : `turn ${d.turn > 0 ? 'right' : 'left'} ${Math.round(Math.abs(d.turn))}°`;
-        body = `<div class="row"><span class="big">${km(d.km)}</span><span class="arrow" style="transform:rotate(${d.turn == null ? 0 : d.turn}deg)">▲</span></div>` +
+        body = `<div class="row"><span class="big">${km(d.km)}</span><span class="arrow" style="transform:rotate(${d.turn == null ? 0 : Math.round(d.turn)}deg)"><svg viewBox="0 0 20 20"><path d="M10 1 L18 18 L10 13.5 L2 18 Z"/></svg></span></div>` +
           `<div class="row"><span>Head ${Math.round(d.bearing)}° ${d.compass}</span><span>${esc(turn)}</span></div>` +
           `<div class="row dim"><span>${esc(target.name)}</span><span>${d.eta != null ? 'ETA ' + time(d.eta) : ''}</span></div>`;
       }
@@ -99,7 +99,7 @@
       h += '<div class="mid"></div>';
       if (d && d.state === 'route' && !d.arrived && d.turn != null) {
         if (Math.abs(d.turn) <= span / 2) h += `<div class="tgt" style="left:${(d.turn / span + 0.5) * w}px"></div>`;
-        else h += `<div class="tgt off" style="left:${d.turn > 0 ? w - 14 : 14}px">${d.turn > 0 ? '▶' : '◀'}</div>`;
+        else h += `<div class="tgt off" style="left:${d.turn > 0 ? w - 14 : 14}px"><svg viewBox="0 0 20 20"><path d="${d.turn > 0 ? 'M3 2 L18 10 L3 18 Z' : 'M17 2 L2 10 L17 18 Z'}"/></svg></div>`;
       }
       tape.innerHTML = h;
     } else tape.hidden = true;
