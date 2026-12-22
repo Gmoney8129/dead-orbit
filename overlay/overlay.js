@@ -10,8 +10,6 @@
 
   let prefs = { on: true, cards: {}, scale: 1, corner: 'top-right', hideKey: 'Control+Shift+N' };
   let frame = null, status = {}, target = null, fixText = null;
-  let scan = null; // the last signatures found on the screen (src/core/scan-reader.js)
-  let scanSeen = 0; // when the scanner last read the screen
   const track = NG.tracker();
 
   function fix(l) {
@@ -67,18 +65,6 @@
         `<div>${hk ? `Press <b>${esc(hk)}</b> for Dead Orbit's helper and say` : "Ask Dead Orbit's AI (Ctrl+J in the app)"} <b>"take me to …"</b> a place on a planet or moon.</div>` +
         (spot ? '' : '<div class="dim">Then type /showlocation in chat so it knows where you are.</div>')));
     }
-    // radar signatures read off the screen while scanning: what each number is
-    // While the scanner is on the card stays, with the last numbers found (they stay until new
-    // ones are found); with it off, a find still shows for 30 s.
-    const scanOn = !!prefs.scanOn;
-    if (c.scan !== false && (scanOn || (scan && Date.now() - scan.at < 30000))) {
-      const age = scan ? Math.round((Date.now() - scan.at) / 1000) : 0;
-      const looking = scanOn && Date.now() - scanSeen < 6000;
-      const rows = scan ? scan.items.slice(0, 4).map((i) => `<div class="scan"><b>${i.n.toLocaleString()}</b><span>${i.lines.slice(0, 2).map(esc).join('<br>')}${i.lines.length > 2 ? '<br>…' : ''}</span></div>`).join('') : '';
-      const body = (rows || `<div class="dim">${scanOn ? 'Looking for signature numbers. Ping, then look at the contact. Nothing found? Open the helper and type the number.' : ''}</div>`)
-        + (scanOn ? `<div class="dim scan-foot">${looking ? '● Scanner on' : 'Scanner on · waiting for the game'}${scan ? ' · found ' + (age < 3 ? 'just now' : age < 120 ? age + ' s ago' : Math.round(age / 60) + ' min ago') : ''}</div>` : '');
-      out.push(card('scan', 'Scan', scanOn ? 'on' : (age < 3 ? 'just now' : age + ' s ago'), body));
-    }
     // quantum travel
     const v = frame && frame.vehicle && frame.vehicle.state;
     const q = v && v.quantum;
@@ -106,6 +92,20 @@
     const cards = $('cards');
     cards.className = 'cards ' + (prefs.corner || 'top-right');
     cards.innerHTML = out.join('');
+
+    // pinned rows (Mining › Cheat sheet, shift+click in the app): always up on the right side
+    const pins = $('pins'), list = prefs.pins || [];
+    if (c.pins !== false && list.length) {
+      pins.hidden = false;
+      pins.innerHTML = list.map((p) => `<div class="card pin"><h4>${esc(p.title)}<i>${esc(p.note || '')}</i></h4>${p.cols && p.cols.length ? `<div class="pin-cols" style="--n:${p.cols.length}">${p.cols.map(([k, v]) => `<span><small>${esc(k)}</small>${esc(v)}</span>`).join('')}</div>` : ''}${p.text ? `<div class="dim">${esc(p.text)}</div>` : ''}</div>`).join('');
+      // halfway down; with the cards on the right too, just under them so they never overlap
+      pins.style.top = ''; pins.style.transform = '';
+      if (/right/.test(prefs.corner || 'top-right')) {
+        const cb = cards.getBoundingClientRect(), pb = pins.getBoundingClientRect(), gap = 10;
+        if (cards.children.length && cb.bottom + gap > pb.top && !/bottom/.test(prefs.corner)) { pins.style.top = (cb.bottom + gap) + 'px'; pins.style.transform = 'none'; }
+        if (cards.children.length && /bottom/.test(prefs.corner) && pb.bottom + gap > cb.top) { pins.style.top = Math.max(8, cb.top - gap - pb.height) + 'px'; pins.style.transform = 'none'; }
+      }
+    } else { pins.hidden = true; pins.innerHTML = ''; }
 
     // heading tape (near a planet, with a heading)
     const tape = $('tape');
@@ -174,7 +174,6 @@
   o.on('nav-target', (t) => { target = t; soon(); });
   // a card key was pressed: say what it did for two seconds
   let noteT = null;
-  o.on('scan-result', (r) => { if (!r) return; scanSeen = Date.now(); if (r.items.length) { scan = r; setTimeout(soon, 30500); } soon(); });
   o.on('overlay-note', (n) => {
     const el = $('note');
     el.textContent = (n && n.text) || '';

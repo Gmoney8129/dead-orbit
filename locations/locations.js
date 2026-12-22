@@ -495,20 +495,19 @@ Views.locations = (() => {
         <div class="nv-acts"><input data-gpaste placeholder="Coordinates: x:… y:… z:…"/><button class="btn-secondary" data-gpastego>Use</button></div>
         <div id="nv-game-spot"></div>
       </div>
-      ${App.S.boot && App.S.boot.platform !== 'win32' ? `<div class="nv-cbox"><b>Overlay over the game</b><p class="hint">The cards over the game, its hotkeys and the scan reader need Windows: they follow the game's window and read the screen with Windows' own tools. On Linux everything else here works: your spot from /showlocation, directions and distances, the game link readings and the second screen's readings below (its buttons press keys, which needs Windows too).</p></div>` : `<div class="nv-cbox">
+      ${App.S.boot && App.S.boot.platform !== 'win32' ? `<div class="nv-cbox"><b>Overlay over the game</b><p class="hint">The cards over the game and their hotkeys need Windows: they follow the game's window with Windows' own tools. On Linux everything else here works: your spot from /showlocation, directions and distances, the game link readings and the second screen's readings below (its buttons press keys, which needs Windows too).</p></div>` : `<div class="nv-cbox">
         <b>Overlay over the game</b>
-        <p class="hint">Small cards over Star Citizen: your spot, directions to the place you picked with a diamond in the direction to fly, what a scan's signature numbers are (with the Scanner on, read off the screen) (➤ or "Directions over the game" on any place), a heading tape, quantum travel and warnings (PULL UP, SINK RATE, TOO LOW, low oxygen). Clicks go straight through to the game, and it only shows while the game is in front. Play in Borderless or Windowed mode.</p>
+        <p class="hint">Small cards over Star Citizen: your spot, directions to the place you picked with a diamond in the direction to fly, (➤ or "Directions over the game" on any place), rows you pinned from Mining › Cheat sheet (Shift+click), a heading tape, quantum travel and warnings (PULL UP, SINK RATE, TOO LOW, low oxygen). Clicks go straight through to the game, and it only shows while the game is in front. Play in Borderless or Windowed mode.</p>
         <div class="nv-acts">
           <button class="mn-chip ${o.on !== false ? 'on' : ''}" data-oon>${o.on !== false ? 'On' : 'Off'}</button>
           <label><small>Corner</small> <select data-opref="corner">${['top-right', 'top-left', 'bottom-right', 'bottom-left'].map((c) => `<option ${o.corner === c ? 'selected' : ''} value="${c}">${c.replace('-', ' ')}</option>`).join('')}</select></label>
           <label><small>Size</small> <select data-opref="scale">${[[0.8, 'Small'], [1, 'Normal'], [1.25, 'Large'], [1.5, 'Huge']].map(([v, l]) => `<option ${Math.abs((o.scale || 1) - v) < 0.01 ? 'selected' : ''} value="${v}">${l}</option>`).join('')}</select></label>
           <label><small>Hide / show key</small> <select data-opref="hideKey">${(o.keys || ['Control+Shift+N']).map((k) => `<option ${o.hideKey === k ? 'selected' : ''} value="${esc(k)}">${k ? esc(k.replace('Control', 'Ctrl')) : 'None'}</option>`).join('')}</select></label>
         </div>
-        <div class="nv-acts nv-scanrow"><button class="mn-chip ${o.scanOn ? 'on' : ''}" data-oscan title="Read signature numbers off the game screen every 2 seconds${ck.scannow ? ' (in game: ' + esc(keyName(ck.scannow)) + ')' : ''}">Scanner: ${o.scanOn ? 'On' : 'Off'}${ck.scannow ? ` <small>${esc(keyName(ck.scannow))}</small>` : ''}</button><small class="hint">${o.scanOn ? 'Reading the game screen for signature numbers while the game is in front. The Scan card stays up until you turn it off. Best effort: the game\'s small numbers don\'t always read, so if the card stays empty, open the helper in game and type the number.' : 'Turn it on before you ping: the Scan card says what each signature number is (best effort: the game\'s small numbers don\'t always read).'}</small></div>
-        <div class="mn-chips">${card('location', 'Your spot')}${card('nav', 'Directions')}${card('diamond', 'Diamond')}${card('scan', 'Scan numbers')}${card('guide', 'Heading tape')}${card('quantum', 'Quantum')}${card('alerts', 'Ground warnings')}${card('vitals', 'Low oxygen, health, fuel')}<button class="btn-secondary nv-sm" data-oall title="Turn the overlay and every card on${ck.all ? ' (in game: ' + esc(keyName(ck.all)) + ')' : ''}">Show all${ck.all ? ` <small>${esc(keyName(ck.all))}</small>` : ''}</button></div>
+        <div class="mn-chips">${card('location', 'Your spot')}${card('nav', 'Directions')}${card('diamond', 'Diamond')}${card('pins', 'Pinned')}${card('guide', 'Heading tape')}${card('quantum', 'Quantum')}${card('alerts', 'Ground warnings')}${card('vitals', 'Low oxygen, health, fuel')}<button class="btn-secondary nv-sm" data-oall title="Turn the overlay and every card on${ck.all ? ' (in game: ' + esc(keyName(ck.all)) + ')' : ''}">Show all${ck.all ? ` <small>${esc(keyName(ck.all))}</small>` : ''}</button></div>
         <details class="nv-keys"><summary>Hotkeys for each card</summary>
           <p class="hint">Press a card's key in game to show or hide it; <b>Show all</b> brings the overlay and every card back. They work while Star Citizen is in front too. Pick keys your game controls don't use.</p>
-          <div class="nv-acts">${['location', 'nav', 'diamond', 'scan', 'scannow', 'mark', 'goto', 'guide', 'quantum', 'alerts', 'vitals', 'all'].map(keySel).join('')}</div>
+          <div class="nv-acts">${['location', 'nav', 'diamond', 'pins', 'mark', 'goto', 'guide', 'quantum', 'alerts', 'vitals', 'all'].map(keySel).join('')}</div>
         </details>
       </div>`}
       <div class="nv-cbox">
@@ -627,7 +626,7 @@ Views.locations = (() => {
 
   // ---- events ----
   function onClick(e) {
-    const t = e.target.closest('[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords],[data-navto],[data-navspot],[data-navpick],[data-navclear],[data-gpastego],[data-gshow],[data-gme],[data-gsave],[data-oon],[data-oscan],[data-ocard],[data-oall],[data-mfdon],[data-mfdkey],[data-mfdbtn],[data-gkey],[data-gkeyreset],[data-copy]');
+    const t = e.target.closest('[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords],[data-navto],[data-navspot],[data-navpick],[data-navclear],[data-gpastego],[data-gshow],[data-gme],[data-gsave],[data-oon],[data-ocard],[data-oall],[data-mfdon],[data-mfdkey],[data-mfdbtn],[data-gkey],[data-gkeyreset],[data-copy]');
     if (!t) return;
     const d = t.dataset;
     if (d.save != null) {
@@ -693,9 +692,9 @@ Views.locations = (() => {
       App.call('game.overlayPrefs', { showAll: true }).then((x) => { game.status = { ...(game.status || {}), overlay: { ...((game.status || {}).overlay || {}), prefs: x } }; paintTool(); UI.toast('Overlay', 'Every card is on.', 'success'); }).catch((err) => UI.toast('Overlay', err.message, 'error'));
       return;
     }
-    if (d.oon != null || d.oscan != null || d.ocard) {
+    if (d.oon != null || d.ocard) {
       const o = (game.status && game.status.overlay && game.status.overlay.prefs) || {};
-      const p = d.oon != null ? { on: o.on === false } : d.oscan != null ? { scanOn: !o.scanOn } : { cards: { [d.ocard]: !((o.cards || {})[d.ocard] !== false) } };
+      const p = d.oon != null ? { on: o.on === false } : { cards: { [d.ocard]: !((o.cards || {})[d.ocard] !== false) } };
       App.call('game.overlayPrefs', p).then((x) => { game.status = { ...(game.status || {}), overlay: { ...((game.status || {}).overlay || {}), prefs: x } }; paintTool(); }).catch((err) => UI.toast('Overlay', err.message, 'error'));
       return;
     }

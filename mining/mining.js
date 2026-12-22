@@ -107,6 +107,7 @@ Views.mining = (() => {
       paint();
     });
     root.querySelector('#mn-body').addEventListener('click', onClick);
+    root.querySelector('#mn-body').addEventListener('mousedown', (e) => { if (e.shiftKey && e.target.closest('.mn-sheet [data-ore], .mn-sheet [data-pin]')) e.preventDefault(); });
     paint();
   }
 
@@ -336,8 +337,6 @@ Views.mining = (() => {
 
   // ---------- Cheat sheet ----------
   // ---------- What did I scan? A radar signature number -> what it is ----------
-  let lastScan = null; // read off the screen by the desktop app while scanning (src/core/scan-reader.js)
-  if (window.orbit && window.orbit.on) window.orbit.on('scan-result', (r) => { if (r && r.items && r.items.length) { lastScan = r; if (root && root.isConnected && st.tab === 'scan') paintScanAuto(); } });
   function scanAnswer(v) {
     const n = ScanMatch.parse(v);
     if (!String(v || '').trim()) return '';
@@ -347,26 +346,18 @@ Views.mining = (() => {
     const near = ScanMatch.near(n);
     return `<p class="hint">${n0(n)} isn't a rock or gem signature in the data.${near.length ? ' Closest: ' + near.map((x) => `${n0(x.n)} = ${x.count} × ${esc(x.name)}`).join(', ') + ' (a misread digit?).' : ' It may be a ship, salvage or something else the Mining data doesn\'t cover.'}</p>`;
   }
-  function paintScanAuto() {
-    const el = root.querySelector('#mn-scan-auto');
-    if (!el) return;
-    el.innerHTML = lastScan ? `<div class="mn-sec-h">Last read from the game · ${new Date(lastScan.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</div>${lastScan.items.map((i) => `<div class="mn-scan-res"><b>${n0(i.n)}</b><ul>${i.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>`).join('')}` : '';
-  }
   function paintScan(body) {
-    const desk = !!(App.S.boot && App.S.boot.platform === 'win32' && window.orbit && window.orbit.on);
     body.innerHTML = `<div class="mn-sec">
         <div class="mn-sec-h">What did I scan?</div>
         <p class="hint">Ping (scan), then look at the number next to an unknown contact: it's one kind of rock or gem's radar signature times how many there are. Type it here, or ask the AI "I scanned 7770".</p>
         <input class="holo" id="mn-scan-q" inputmode="numeric" placeholder="e.g. 7770" value="${esc(st.scanQ || '')}" autocomplete="off"/>
         <div id="mn-scan-a">${scanAnswer(st.scanQ)}</div>
-        ${desk ? '<p class="hint">On Windows, Dead Orbit can also read the numbers off the game screen and show what they are over the game: turn on the <b>Scanner</b> in Locations › Game link (or press <b>Ctrl+Shift+9</b> in game). It stays on until you turn it off. This is best effort: the game\'s numbers are small and don\'t always read, so typing the number here (or into the in-game helper) always works.</p>' : ''}
-        <div id="mn-scan-auto"></div>
+        ${deskPins() ? '<p class="hint">To keep the numbers you\'re looking for in view while you scan, pin them over the game: <b>Shift+click</b> a row in the <b>Cheat sheet</b>.</p>' : ''}
       </div>
       <div class="mn-sec"><div class="mn-sec-h">Signatures</div><div class="mn-scan-table">${D.ores.filter((o) => o.rs).sort((a, b) => a.rs - b.rs).map((o) => `<span><small>${esc(o.name)}</small>${n0(o.rs)}</span>`).join('')}</div>
         <p class="hint">One of each; a ping adds up all of one kind in a cluster (2 Agricium rocks = 7,770). Gems (3,000 and 4,000) share numbers, so several are listed.</p></div>`;
     const q = body.querySelector('#mn-scan-q');
     q.addEventListener('input', () => { st.scanQ = q.value; body.querySelector('#mn-scan-a').innerHTML = scanAnswer(q.value); });
-    paintScanAuto();
   }
 
   function paintSheet(body) {
@@ -374,6 +365,7 @@ Views.mining = (() => {
     const hand = D.ores.filter((o) => groupOf(o) === 'hand' && SHEET.hotspots[o.name] && !/event/.test(SHEET.hotspots[o.name]));
     const roc = D.ores.filter((o) => groupOf(o) === 'vehicle');
     body.innerHTML = `<section class="panel mn-sheet" style="--i:0">
+      ${deskPins() ? '<p class="hint mn-pinhint">📌 <b>Shift+click</b> any row to pin it over the game, on the right side of the screen, so it\'s always there while you look (again to unpin; <b>Ctrl+Shift+P</b> hides or shows them in game). <span data-pincount></span></p>' : ''}
       <div class="mn-sec"><div class="mn-sec-h">Ship ore radar signatures <span class="count">signature × number of rocks · crack and scoop · per SCU</span></div>
         <div class="mn-tw"><table class="mn-table sheet"><thead><tr><th>Mineral</th>${[1, 2, 3, 4, 5, 6].map((n) => `<th>${n}</th>`).join('')}<th>Rarity</th><th class="l">Hotspots</th><th>Levski</th></tr></thead><tbody>
           ${ship.map((o) => `<tr class="mn-tr" data-ore="${esc(o.name)}" style="--tc:${TIER_C[o.tier]}"><th class="tc">${esc(o.name)}</th>${[1, 2, 3, 4, 5, 6].map((n) => `<td>${n0(o.rs * n)}</td>`).join('')}
@@ -381,21 +373,63 @@ Views.mining = (() => {
         </tbody></table></div></div>
       <div class="mn-sheet-grid">
         <div class="mn-sec"><div class="mn-sec-h">Other signatures</div>
-          <table class="mn-table small"><tbody>${SHEET.signatures.map(([k, v]) => `<tr><th>${k}</th><td>${n0(v)}</td></tr>`).join('')}</tbody></table>
+          <table class="mn-table small"><tbody>${SHEET.signatures.map(([k, v]) => `<tr class="mn-tr" data-pin="sig:${esc(k)}"><th>${k}</th><td>${n0(v)}</td></tr>`).join('')}</tbody></table>
           <p class="mn-hint">A signature that is a multiple of these means that many nodes in one spot, so the number can get very high.</p></div>
         <div class="mn-sec"><div class="mn-sec-h">Hand mining (multi-tool) <span class="count">gems you pick up · per piece</span></div>
           <table class="mn-table small"><tbody>${hand.map((o) => `<tr class="mn-tr" data-ore="${esc(o.name)}"><th>${esc(o.name)}</th><td class="mn-wrap">${esc(SHEET.hotspots[o.name])}</td></tr>`).join('')}</tbody></table></div>
         <div class="mn-sec"><div class="mn-sec-h">Vehicle mining (ROC / ATLS GEO) <span class="count">gems · per piece</span></div>
           <table class="mn-table small"><tbody>${roc.map((o) => `<tr class="mn-tr" data-ore="${esc(o.name)}"><th>${esc(o.name)}</th><td class="mn-wrap">${esc(SHEET.hotspots[o.name] || '')}</td></tr>`).join('')}</tbody></table></div>
         <div class="mn-sec"><div class="mn-sec-h">Event minables</div>
-          <table class="mn-table small"><tbody>${SHEET.events.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</tbody></table></div>
+          <table class="mn-table small"><tbody>${SHEET.events.map(([k, v]) => `<tr class="mn-tr" data-pin="ev:${esc(k)}"><th>${k}</th><td>${v}</td></tr>`).join('')}</tbody></table></div>
       </div>
     </section>`;
+    loadPins();
+  }
+
+  // ---------- pins: shift+click a cheat sheet row to keep it over the game (right side) ----------
+  const deskPins = () => !!(App.S.boot && App.S.boot.platform === 'win32' && window.orbit && window.orbit.on && App.call);
+  let pinned = []; // the overlay's pins (main.js overlayPrefs().pins)
+  const nx = (rs) => [1, 2, 3, 4, 5, 6].map((n) => [String(n), n0(rs * n)]);
+  function pinFor(row) {
+    const ore = row.dataset.ore && D.ores.find((x) => x.name === row.dataset.ore);
+    if (ore) return { id: 'ore:' + ore.name, title: ore.name, note: ore.rs ? `${ore.tier || ''} · × rocks`.replace(/^ · /, '') : ore.tier || '', cols: ore.rs ? nx(ore.rs) : [], text: SHEET.hotspots[ore.name] || '' };
+    const k = row.dataset.pin || '';
+    const sig = k.startsWith('sig:') && SHEET.signatures.find(([n]) => n === k.slice(4));
+    if (sig) return { id: k, title: sig[0], note: '× nodes', cols: nx(sig[1]), text: '' };
+    const ev = k.startsWith('ev:') && SHEET.events.find(([n]) => n === k.slice(3));
+    if (ev) return { id: k, title: ev[0], note: 'event', cols: [], text: ev[1] };
+    return null;
+  }
+  const pinId = (row) => (row.dataset.ore ? 'ore:' + row.dataset.ore : row.dataset.pin || '');
+  function markPins() {
+    if (!root) return;
+    const ids = new Set(pinned.map((p) => p.id));
+    root.querySelectorAll('.mn-sheet [data-ore], .mn-sheet [data-pin]').forEach((r) => r.classList.toggle('pinned', ids.has(pinId(r))));
+    const c = root.querySelector('[data-pincount]');
+    if (c) c.innerHTML = pinned.length ? `${pinned.length} pinned · <button class="btn-ghost mn-copy" data-pinclear>Clear pins</button>` : 'Nothing pinned yet';
+  }
+  async function loadPins() {
+    if (!deskPins()) return;
+    try { pinned = ((await App.call('game.overlayPrefs')) || {}).pins || []; } catch { pinned = []; }
+    markPins();
+  }
+  async function togglePin(row) {
+    const p = pinFor(row);
+    if (!p) return;
+    const had = pinned.some((x) => x.id === p.id);
+    let next = had ? pinned.filter((x) => x.id !== p.id) : [...pinned, p];
+    if (next.length > 10) { UI.toast('Pins', 'Up to 10 pins: unpin one first.', 'error'); return; }
+    try { pinned = ((await App.call('game.overlayPrefs', { pins: next })) || {}).pins || next; } catch (err) { UI.toast('Pins', err.message, 'error'); return; }
+    markPins();
+    UI.toast(had ? 'Unpinned' : 'Pinned over the game', had ? p.title : `${p.title} shows on the right side of Star Citizen while the game is in front.`);
   }
 
   // ---------- clicks ----------
   async function onClick(e) {
     const t = e.target;
+    // shift+click a cheat sheet row: pin it over the game
+    if (e.shiftKey && deskPins() && t.closest('.mn-sheet')) { const row = t.closest('[data-ore],[data-pin]'); if (row) { e.preventDefault(); return togglePin(row); } }
+    if (t.closest('[data-pinclear]')) { try { pinned = ((await App.call('game.overlayPrefs', { pins: [] })) || {}).pins || []; } catch {} markPins(); UI.toast('Pins', 'Cleared: nothing pinned over the game.'); return; }
     const sys = t.closest('[data-sys]');
     if (sys) { st.sys = sys.dataset.sys; return paint(); }
     const meth = t.closest('[data-meth]');

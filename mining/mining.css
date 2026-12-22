@@ -124,3 +124,8 @@
 .mn-scan-table { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
 .mn-scan-table span { display: flex; justify-content: space-between; gap: 6px; padding: 4px 8px; border-radius: 6px; background: rgba(var(--accent-rgb), 0.06); font-variant-numeric: tabular-nums; }
 .mn-scan-table small { color: var(--muted, #9ab); }
+/* pinned over the game (shift+click) */
+.mn-sheet tr.pinned > th:first-child::before { content: '📌 '; }
+.mn-sheet tr.pinned { outline: 1px solid rgba(60, 230, 140, 0.55); outline-offset: -1px; background: rgba(60, 230, 140, 0.07); }
+.mn-pinhint { margin: 0 0 10px; }
+.mn-pinhint [data-pincount] { margin-left: 6px; color: var(--accent, #7fd8ff); }
