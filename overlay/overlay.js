@@ -10,6 +10,7 @@
 
   let prefs = { on: true, cards: {}, scale: 1, corner: 'top-right', hideKey: 'Control+Shift+N' };
   let frame = null, status = {}, target = null, fixText = null;
+  let scan = null; // the last signatures read off the screen (src/core/scan-reader.js)
   const track = NG.tracker();
 
   function fix(l) {
@@ -64,6 +65,14 @@
       out.push(card('hint', 'Directions', 'no destination',
         `<div>${hk ? `Press <b>${esc(hk)}</b> for Dead Orbit's helper and say` : "Ask Dead Orbit's AI (Ctrl+J in the app)"} <b>"take me to …"</b> a place on a planet or moon.</div>` +
         (spot ? '' : '<div class="dim">Then type /showlocation in chat so it knows where you are.</div>')));
+    }
+    // radar signatures read off the screen while scanning: what each number is
+    if (c.scan !== false && scan && Date.now() - scan.at < (scan.items.length ? 30000 : 5000)) {
+      const age = Math.round((Date.now() - scan.at) / 1000);
+      const body = scan.items.length
+        ? scan.items.slice(0, 4).map((i) => `<div class="scan"><b>${i.n.toLocaleString()}</b><span>${i.lines.slice(0, 2).map(esc).join('<br>')}${i.lines.length > 2 ? '<br>…' : ''}</span></div>`).join('')
+        : '<div class="dim">No signature numbers on the screen. Ping first, then look at the contacts.</div>';
+      out.push(card('scan', 'Scan', age < 3 ? 'just now' : age + ' s ago', body));
     }
     // quantum travel
     const v = frame && frame.vehicle && frame.vehicle.state;
@@ -160,6 +169,7 @@
   o.on('nav-target', (t) => { target = t; soon(); });
   // a card key was pressed: say what it did for two seconds
   let noteT = null;
+  o.on('scan-result', (r) => { if (r && (r.items.length || r.why === 'key')) { scan = r; soon(); setTimeout(soon, 30500); } });
   o.on('overlay-note', (n) => {
     const el = $('note');
     el.textContent = (n && n.text) || '';

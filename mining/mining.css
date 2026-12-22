@@ -116,3 +116,11 @@
 .mn-gemnote { margin: 0 0 14px; padding: 9px 12px; border-radius: 9px; border: 1px solid rgba(var(--accent-rgb), 0.3); background: rgba(var(--accent-rgb), 0.06); font-size: 13px; line-height: 1.45; }
 .mn-list .mn-group { letter-spacing: 0.14em; font-size: 9px; }
 .mn-tag.plain { text-transform: none; }
+/* What did I scan? */
+#mn-scan-q { max-width: 220px; font-size: 18px; padding: 8px 12px; margin: 6px 0 10px; }
+.mn-scan-res { display: flex; gap: 14px; align-items: baseline; margin: 6px 0; }
+.mn-scan-res b { font: 600 20px Orbitron, sans-serif; color: var(--text); min-width: 90px; }
+.mn-scan-res ul { margin: 0; padding-left: 16px; }
+.mn-scan-table { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
+.mn-scan-table span { display: flex; justify-content: space-between; gap: 6px; padding: 4px 8px; border-radius: 6px; background: rgba(var(--accent-rgb), 0.06); font-variant-numeric: tabular-nums; }
+.mn-scan-table small { color: var(--muted, #9ab); }

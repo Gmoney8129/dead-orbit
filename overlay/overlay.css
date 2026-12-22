@@ -50,3 +50,9 @@ body { font-family: 'Exo 2', system-ui, sans-serif; color: #e8f6ff; --s: 1; }
 .diamond b { font: 600 calc(11px * var(--s)) Orbitron, sans-serif; color: #ffd690; white-space: nowrap; }
 .diamond i { font-style: normal; font-size: calc(12px * var(--s)); color: #fff; white-space: nowrap; }
 .diamond.off svg { width: calc(26px * var(--s)); height: calc(26px * var(--s)); animation: blink 0.9s steps(2) infinite; }
+/* the Scan card: a signature number and what it is */
+.card.scan { border-left-color: #5bf0a0; }
+.card.scan h4 { color: #9df5c6; }
+.card .scan { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: baseline; margin-top: 3px; }
+.card .scan b { font: 600 calc(14px * var(--s)) Orbitron, sans-serif; color: #fff; }
+.card .scan span { font-size: calc(12px * var(--s)); color: #d6f7e6; }

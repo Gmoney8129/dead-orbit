@@ -480,17 +480,17 @@ Views.locations = (() => {
       </div>
       <div class="nv-cbox">
         <b>Overlay over the game</b>
-        <p class="hint">Small cards over Star Citizen: your spot, directions to the place you picked with a diamond in the direction to fly (➤ or "Directions over the game" on any place), a heading tape, quantum travel and warnings (PULL UP, SINK RATE, TOO LOW, low oxygen). Clicks go straight through to the game, and it only shows while the game is in front. Play in Borderless or Windowed mode.</p>
+        <p class="hint">Small cards over Star Citizen: your spot, directions to the place you picked with a diamond in the direction to fly, what a scan's signature numbers are (read off the screen while you're in Scanning or Mining mode) (➤ or "Directions over the game" on any place), a heading tape, quantum travel and warnings (PULL UP, SINK RATE, TOO LOW, low oxygen). Clicks go straight through to the game, and it only shows while the game is in front. Play in Borderless or Windowed mode.</p>
         <div class="nv-acts">
           <button class="mn-chip ${o.on !== false ? 'on' : ''}" data-oon>${o.on !== false ? 'On' : 'Off'}</button>
           <label><small>Corner</small> <select data-opref="corner">${['top-right', 'top-left', 'bottom-right', 'bottom-left'].map((c) => `<option ${o.corner === c ? 'selected' : ''} value="${c}">${c.replace('-', ' ')}</option>`).join('')}</select></label>
           <label><small>Size</small> <select data-opref="scale">${[[0.8, 'Small'], [1, 'Normal'], [1.25, 'Large'], [1.5, 'Huge']].map(([v, l]) => `<option ${Math.abs((o.scale || 1) - v) < 0.01 ? 'selected' : ''} value="${v}">${l}</option>`).join('')}</select></label>
           <label><small>Hide / show key</small> <select data-opref="hideKey">${(o.keys || ['Control+Shift+N']).map((k) => `<option ${o.hideKey === k ? 'selected' : ''} value="${esc(k)}">${k ? esc(k.replace('Control', 'Ctrl')) : 'None'}</option>`).join('')}</select></label>
         </div>
-        <div class="mn-chips">${card('location', 'Your spot')}${card('nav', 'Directions')}${card('diamond', 'Diamond')}${card('guide', 'Heading tape')}${card('quantum', 'Quantum')}${card('alerts', 'Ground warnings')}${card('vitals', 'Low oxygen, health, fuel')}<button class="btn-secondary nv-sm" data-oall title="Turn the overlay and every card on${ck.all ? ' (in game: ' + esc(keyName(ck.all)) + ')' : ''}">Show all${ck.all ? ` <small>${esc(keyName(ck.all))}</small>` : ''}</button></div>
+        <div class="mn-chips">${card('location', 'Your spot')}${card('nav', 'Directions')}${card('diamond', 'Diamond')}${card('scan', 'Scan numbers')}${card('guide', 'Heading tape')}${card('quantum', 'Quantum')}${card('alerts', 'Ground warnings')}${card('vitals', 'Low oxygen, health, fuel')}<button class="btn-secondary nv-sm" data-oall title="Turn the overlay and every card on${ck.all ? ' (in game: ' + esc(keyName(ck.all)) + ')' : ''}">Show all${ck.all ? ` <small>${esc(keyName(ck.all))}</small>` : ''}</button></div>
         <details class="nv-keys"><summary>Hotkeys for each card</summary>
           <p class="hint">Press a card's key in game to show or hide it; <b>Show all</b> brings the overlay and every card back. They work while Star Citizen is in front too. Pick keys your game controls don't use.</p>
-          <div class="nv-acts">${['location', 'nav', 'diamond', 'guide', 'quantum', 'alerts', 'vitals', 'all'].map(keySel).join('')}</div>
+          <div class="nv-acts">${['location', 'nav', 'diamond', 'scan', 'scannow', 'guide', 'quantum', 'alerts', 'vitals', 'all'].map(keySel).join('')}</div>
         </details>
       </div>
       <div class="nv-cbox">

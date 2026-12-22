@@ -1221,8 +1221,8 @@ window.Assistant = (function AssistantModule() {
     if ((aiWord || /^ *(can|could|will|would|do|does) you\b/.test(t) || /\b(how do i|how to|can i) (get|ask for|have) (the ai|you|it) (to )?(navigate|give|guide|take|set|show)/.test(t)) && /\b(navigat\w*|directions?|guide me|take me|route|waypoints?|way ?finding|get me (to|places)|show me the way|set (a )?course|plot (a )?course)\b/.test(t) && !/\b(take me to|navigate to|directions to|guide me to)\s+\w/.test(t))
       return say('locations', 'Yes: tell me where to go, like “take me to Lorville”, “navigate to Jumptown” or “set a course for New Babbage”. I give the route (quantum markers, the jump point if it’s in another system, and the heading and distance for the last stretch) and, in the desktop app, turn on <b>directions over the game</b>: the overlay shows the distance, which way to turn and the ETA while you fly. Type <b>/showlocation</b> in the game’s chat first so I know where you are. “How do I get to …” gives the route without setting it, and “clear directions” stops them.');
     // the overlay's card hotkeys and Show all
-    if (/\b(hotkeys?|keys?|shortcuts?|keybinds?|show all|hide (the|a|one)|show (the|a|one))\b/.test(t) && /\b(cards?|hud|overlay|heading tape|show all)\b/.test(t) && !/\b(helper|exec|hangar|caps ?lock)\b/.test(t))
-      return say('locations', 'Each overlay card has its own show / hide key: <b>Ctrl+Shift+1</b> your spot, <b>2</b> directions, <b>3</b> heading tape, <b>4</b> quantum, <b>5</b> ground warnings, <b>6</b> low oxygen, health and fuel, <b>7</b> the diamond, and <b>Ctrl+Shift+0</b> shows them all again (it also turns the overlay back on). <b>Ctrl+Shift+N</b> hides the whole overlay. They work while Star Citizen is in front. Change them in <b>Locations › Game link › Hotkeys for each card</b>, where <b>Show all</b> is a button too.');
+    if (/\b(hotkeys?|keys?|shortcuts?|keybinds?|show all|hide (the|a|one)|show (the|a|one))\b/.test(t) && /\b(cards?|hud|overlay|heading tape|show all)\b/.test(t) && !/\b(helper|exec|hangar|caps ?lock|key ?cards?|access cards?)\b/.test(t))
+      return say('locations', 'Each overlay card has its own show / hide key: <b>Ctrl+Shift+1</b> your spot, <b>2</b> directions, <b>3</b> heading tape, <b>4</b> quantum, <b>5</b> ground warnings, <b>6</b> low oxygen, health and fuel, <b>7</b> the diamond, <b>8</b> the Scan card (<b>Ctrl+Shift+9</b> reads a scan’s signature numbers off the screen once), and <b>Ctrl+Shift+0</b> shows them all again (it also turns the overlay back on). <b>Ctrl+Shift+N</b> hides the whole overlay. They work while Star Citizen is in front. Change them in <b>Locations › Game link › Hotkeys for each card</b>, where <b>Show all</b> is a button too.');
     // Locations > Game link: /showlocation, Game Telemetry, the overlay over the game and the second screen
     if (/\b(show ?location|telemetry|in.?game directions|directions (in|over|on) (the )?game|heading (guide|tape)|second (screen|monitor)|mfds?|verse ?mfd|cockpit screens?|on my (phone|tablet) while (i )?(play|fly)|power pips?|pips|stream ?deck|button box)\b/.test(t) || (/\b(overlay|over the game|on top of the game)\b/.test(t) && /\b(directions?|heading|where i am|my (spot|location|position)|waypoints?|navigat\w*|route|pull up|altitude)\b/.test(t))) {
       if (/\b(power pips?|pips|buttons?|stream ?deck|button box|press (keys?|buttons?))\b/.test(t))
@@ -2120,6 +2120,33 @@ window.Assistant = (function AssistantModule() {
   const NAV_LEAD = '(?:(?:please|pls|can you|could you|would you|will you|hey|ok|okay|ai|orbit) )*';
   const NAV_GO = new RegExp('^' + NAV_LEAD + '(?:take me|navigate(?: me)?|guide me|lead me|bring me|fly me|route me|direct me|get me|show me the way|show me how to get|give me (?:the )?(?:directions|route|way)|get (?:me )?directions|directions|direction|set (?:a |my |the |up )?(?:course|route|waypoint|destination|directions?|nav(?:igation)?(?: target)?)|plot (?:a |the )?(?:course|route)|i (?:want|wanna|need|would like|d like) to (?:go|get|fly|travel)|let s go|lets go|head|how do i get|how do you get|how to get|how can i get|how would i get|how do i go|how do i fly|how do i travel|what s the (?:best |fastest )?way|whats the (?:best |fastest )?way|what is the (?:best |fastest )?way|which way is it|which way)\\s*(?:to|for|towards?|toward|as|over to|on over to)?\\s+(?:the )?(.+?)(?: please| pls| now| for me| from here| thanks)*$');
   const NAV_CLEAR = new RegExp('^' + NAV_LEAD + '(?:clear|cancel|stop|remove|turn off|end|delete|reset|drop)(?: the| my)? (?:directions?|navigation|navigating|nav|route|waypoint|course|destination|nav target|overlay directions)$');
+  // "I scanned 7770", "what is a 3170 signature", "ping says 12,000": the radar signature
+  // number of a ping is one kind of rock or gem times how many (src/ui/shared/scan-match.js).
+  function scanQ(q) {
+    if (!window.ScanMatch) return null;
+    const raw = String(q || '').toLowerCase(), t = plain(q);
+    const page = { kind: 'Page', name: 'Mining', go: ['go', 'mining', { tab: 'scan' }], alt: [] };
+    const cue = /\b(scann?ed|scans?|scanning|scanner|ping(ed|s)?|signatures?|sig|rs|radar|blips?|contacts?)\b/.test(t);
+    const num = (raw.match(/\b\d{1,3}(?:[,\s]\d{3})+\b|\b\d{4,7}\b/) || [])[0];
+    if (!num) {
+      if (/\b(what (did|have) i (just )?(scan|ping)\w*|what (is|was) (it|that) i (scan|ping)\w*|(tell|know|find out|work out|identify) what i (scan|ping)\w*|(read|decode|identify)( the)? (scan|radar|signature)s?( numbers?)?|signature numbers?|scan numbers?)\b/.test(t))
+        return done('Ping, then look at the number next to an unknown contact: it is one kind of rock or gem\'s <b>radar signature</b> times how many there are, so <b>7,770</b> is 2 Agricium rocks (3,885 each). Tell me the number (“I scanned 7770”) or type it in <b>Mining › What did I scan?</b>. On the desktop, Dead Orbit also reads the numbers off the game screen by itself while you\'re in Scanning or Mining mode and shows what they are over the game (<b>Ctrl+Shift+9</b> reads once).', ['From the app’s own Mining tab (signatures from SC Miner).'], page, 'about');
+      return null;
+    }
+    if (!cue || /\b(under|over|below|above|less than|more than|at least|at most|cheaper|cheapest|price|cost|auec|uec|scu|dps|ships? with)\b/.test(t)) return null;
+    const n = ScanMatch.parse(num);
+    if (!n) return null;
+    const m = ScanMatch.match(n);
+    const fmt = (v) => Number(v).toLocaleString('en-US');
+    let html;
+    if (m.length) html = `<b>${fmt(n)}</b> on a scan is ${m.length > 1 ? 'one of these' : ''}${m.length > 1 ? ':<br>' : ' '}${m.map((x) => `<b>${esc(ScanMatch.say(x))}</b> (${fmt(x.rs)} each)`).join('<br>')}${m.some((x) => x.gem && x.names.length > 1) ? '<br>Gems share signatures, so it could be any of those.' : ''}`;
+    else {
+      const near = ScanMatch.near(n);
+      html = `<b>${fmt(n)}</b> isn't a rock or gem signature in the Mining data.${near.length ? ' Closest: ' + near.map((x) => `${fmt(x.n)} = ${x.count} × ${esc(x.name)}`).join(', ') + '. Check the number again.' : ' It may be a ship, salvage or something else the data doesn\'t cover.'}`;
+    }
+    return done(html, ['From the app’s own Mining tab (signatures from SC Miner).'], page, 'about');
+  }
+
   async function navGo(q, ctx = {}, q0 = q) {
     if (!window.SC_NAV || !window.NavTime) return null;
     const t = plain(q), N = window.NavTime;
@@ -2667,7 +2694,7 @@ window.Assistant = (function AssistantModule() {
     // a place of two or more words asked on its own ("rod's fuel 'n supplies") is that place, not the crew's supplies
     { const pq = plain(q), pn = window.SC_NAV && navIn(pq);
       if (pn && pn.w === pq && pq.includes(' ') && !Search.query(q, 8).some((h) => h.kind !== 'Location' && plain(h.name) === pq)) { const r = await navQ('where is ' + pq); if (r) return r; } }
-    for (const f of [navGo, ...first, arithmetic, aboutApp, appGuide, execHangar, navQ, crewData, craftQ, blueprintRep, myFleet, shipDps, partQuery, gearQuery, fuelQ, oreQ, shipsAt, placeTrade, wikeloTrade, wikeloAbout, wikeloShips, trips, cargoWhere, tradeRuns, tradeMath, shopMath, compare, shipFact, shipQuery]) {
+    for (const f of [scanQ, navGo, ...first, arithmetic, aboutApp, appGuide, execHangar, navQ, crewData, craftQ, blueprintRep, myFleet, shipDps, partQuery, gearQuery, fuelQ, oreQ, shipsAt, placeTrade, wikeloTrade, wikeloAbout, wikeloShips, trips, cargoWhere, tradeRuns, tradeMath, shopMath, compare, shipFact, shipQuery]) {
       if (ctx.public && (f === crewData || f === myFleet)) continue; // Discord: game data only, never the crew's own
       const r = await (f === navGo ? navGo(q, ctx, q0) : f(q, ctx));
       if (r) return r;

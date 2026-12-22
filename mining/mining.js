@@ -92,7 +92,7 @@ Views.mining = (() => {
           <div><h1>Mining Survey</h1><div class="sub">Star Citizen ${esc(String(D.version || '').replace(/-(live|ptu).*$/i, ''))} · ${D.ores.length} ores · ${PLACES.length} locations</div></div>
           <div class="grow"></div>
           <div class="mn-tabs" role="tablist">
-            ${[['ores', 'Ores'], ['places', 'Locations'], ['gear', 'Lasers & gear'], ['sheet', 'Cheat sheet']].map(([k, l]) => `<button class="mn-tab ${st.tab === k ? 'on' : ''}" data-mtab="${k}">${l}</button>`).join('')}
+            ${[['ores', 'Ores'], ['places', 'Locations'], ['gear', 'Lasers & gear'], ['scan', 'What did I scan?'], ['sheet', 'Cheat sheet']].map(([k, l]) => `<button class="mn-tab ${st.tab === k ? 'on' : ''}" data-mtab="${k}">${l}</button>`).join('')}
           </div>
           ${DataSync.button('mining')}
         </div>
@@ -116,6 +116,7 @@ Views.mining = (() => {
     if (st.tab === 'ores') paintOres(body);
     else if (st.tab === 'places') paintPlaces(body);
     else if (st.tab === 'gear') paintGear(body);
+    else if (st.tab === 'scan') paintScan(body);
     else paintSheet(body);
   }
 
@@ -334,6 +335,40 @@ Views.mining = (() => {
   }
 
   // ---------- Cheat sheet ----------
+  // ---------- What did I scan? A radar signature number -> what it is ----------
+  let lastScan = null; // read off the screen by the desktop app while scanning (src/core/scan-reader.js)
+  if (window.orbit && window.orbit.on) window.orbit.on('scan-result', (r) => { if (r && r.items && r.items.length) { lastScan = r; if (root && root.isConnected && st.tab === 'scan') paintScanAuto(); } });
+  function scanAnswer(v) {
+    const n = ScanMatch.parse(v);
+    if (!String(v || '').trim()) return '';
+    if (!n) return '<p class="hint">Type the number a ping shows next to a contact, like 7770.</p>';
+    const m = ScanMatch.match(n);
+    if (m.length) return `<div class="mn-scan-res"><b>${n0(n)}</b><ul>${m.map((x) => `<li>${esc(ScanMatch.say(x))} <small>(${n0(x.rs)} each)</small></li>`).join('')}</ul></div>`;
+    const near = ScanMatch.near(n);
+    return `<p class="hint">${n0(n)} isn't a rock or gem signature in the data.${near.length ? ' Closest: ' + near.map((x) => `${n0(x.n)} = ${x.count} × ${esc(x.name)}`).join(', ') + ' (a misread digit?).' : ' It may be a ship, salvage or something else the Mining data doesn\'t cover.'}</p>`;
+  }
+  function paintScanAuto() {
+    const el = root.querySelector('#mn-scan-auto');
+    if (!el) return;
+    el.innerHTML = lastScan ? `<div class="mn-sec-h">Last read from the game · ${new Date(lastScan.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</div>${lastScan.items.map((i) => `<div class="mn-scan-res"><b>${n0(i.n)}</b><ul>${i.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>`).join('')}` : '';
+  }
+  function paintScan(body) {
+    const desk = !!(App.S.boot && App.S.boot.platform !== 'web' && window.orbit && window.orbit.on);
+    body.innerHTML = `<div class="mn-sec">
+        <div class="mn-sec-h">What did I scan?</div>
+        <p class="hint">Ping (scan), then look at the number next to an unknown contact: it's one kind of rock or gem's radar signature times how many there are. Type it here, or ask the AI "I scanned 7770".</p>
+        <input class="holo" id="mn-scan-q" inputmode="numeric" placeholder="e.g. 7770" value="${esc(st.scanQ || '')}" autocomplete="off"/>
+        <div id="mn-scan-a">${scanAnswer(st.scanQ)}</div>
+        ${desk ? '<p class="hint">On the desktop, Dead Orbit also reads the numbers off the game screen by itself while you\'re in Scanning or Mining mode and shows what they are over the game (Locations › Game link › overlay, <b>Scan numbers</b>; <b>Ctrl+Shift+9</b> reads once).</p>' : ''}
+        <div id="mn-scan-auto"></div>
+      </div>
+      <div class="mn-sec"><div class="mn-sec-h">Signatures</div><div class="mn-scan-table">${D.ores.filter((o) => o.rs).sort((a, b) => a.rs - b.rs).map((o) => `<span><small>${esc(o.name)}</small>${n0(o.rs)}</span>`).join('')}</div>
+        <p class="hint">One of each; a ping adds up all of one kind in a cluster (2 Agricium rocks = 7,770). Gems (3,000 and 4,000) share numbers, so several are listed.</p></div>`;
+    const q = body.querySelector('#mn-scan-q');
+    q.addEventListener('input', () => { st.scanQ = q.value; body.querySelector('#mn-scan-a').innerHTML = scanAnswer(q.value); });
+    paintScanAuto();
+  }
+
   function paintSheet(body) {
     const ship = D.ores.filter((o) => o.cat === 'ship' && o.rs).sort((a, b) => a.rs - b.rs);
     const hand = D.ores.filter((o) => groupOf(o) === 'hand' && SHEET.hotspots[o.name] && !/event/.test(SHEET.hotspots[o.name]));

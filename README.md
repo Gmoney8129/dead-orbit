@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.37.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.38.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 
 **Contents**
 
+- [What's new in 1.38](#whats-new-in-138): what did I scan? Radar signature numbers read off the game screen and named over the game, in the Mining tab and by the AI
 - [What's new in 1.37](#whats-new-in-137): a diamond over the game in the direction to fly, a hotkey for each overlay card, Show all, the overlay says how to get directions
 - [What's new in 1.36](#whats-new-in-136): every place on the game's star map, all of Nyx mapped, /showlocation in Nyx
 - [What's new in 1.35](#whats-new-in-135): the AI navigates: "take me to Jumptown" gives the route and turns on directions over the game
@@ -58,6 +59,16 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 
 ---
 
+## What's new in 1.38
+
+- **What did I scan?** Ping, and the number next to an unknown contact is one kind of rock or gem's radar signature times how many there are. Dead Orbit tells you what it is: **7,770 = 2 Agricium rocks**, **3,170 = 1 Quantainium rock**, **12,000 = 3 Beradom, Feynmaline or Glacosite gems, or 4 of the 3,000 gems**.
+  - **Over the game, by itself (desktop, Windows):** while the game's telemetry says you're in **Scanning** or **Mining** mode, Dead Orbit reads the signature numbers off the game screen every 2 seconds and a **Scan** card on the overlay says what each one is. **Ctrl+Shift+9** reads the screen once at any time, and **Ctrl+Shift+8** shows or hides the Scan card.
+    - It takes a picture of the game window, like a screenshot, and reads it with Windows' own text reader (OCR). It never reads or touches the game itself. It only reads while you're scanning or mining with the game in front, and the overlay leaves itself out of the picture.
+  - **Mining › What did I scan?**: type the number, see the last numbers read from the game, and every rock and gem's signature in one table.
+  - **Ask the AI** in the app or the in-game helper: "I scanned 7770", "what is a 3170 signature".
+  - Signatures come from SC Miner (the Mining tab's data) and cover mining rocks and gems, not ships or salvage. Gems share 3,000 and 4,000, so it lists every gem it could be.
+- Dead Orbit 1.13 and later on Windows update themselves to 1.38. No crew server SQL this time.
+
 ## What's new in 1.37
 
 - **A diamond in the direction to fly.** When the AI or Locations has given you a destination on a planet or moon and you've typed /showlocation, an orange diamond sits over the game where the place is, with its name, the distance and the ETA. When the place is behind you or off to the side, a blinking arrow at the edge of the screen shows which way to turn. **Ctrl+Shift+7** shows or hides it.
@@ -97,7 +108,7 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - **Game link** (Locations tab › **Game link**): Dead Orbit now connects to Star Citizen while you play.
   - **/showlocation:** type it in the game's chat and Dead Orbit picks up the coordinates by itself: your planet or moon, latitude and longitude, local time and the nearest places. A coordinates line a friend sends you can be pasted in too.
   - **Live readings** from the game's own **Game Telemetry**: ship, speed, heading, height above ground, fuel, shields, quantum travel, vitals and your tracked contract. Turn it on in the game: Options › **Comms, FOIP, VR & Head Tracking** (last tab), at the bottom: **Game Telemetry** on, and type a passphrase. Dead Orbit reads it from the game's settings by itself.
-- **Overlay over the game:** press **Directions over the game** on any place (or ➤ on a saved spot) and small cards over Star Citizen show your spot, the distance and which way to head with a turn arrow and ETA, a heading tape, quantum travel and PULL UP / SINK RATE / TOO LOW warnings. Clicks go straight through it, it only shows while the game is in front (play in Borderless or Windowed), and **Ctrl+Shift+N** hides it. A diamond over the game marks the direction to fly. Each card has its own show / hide key (**Ctrl+Shift+1** to **7**) and **Ctrl+Shift+0** shows them all. Pick its corner, size and cards in Game link.
+- **Overlay over the game:** press **Directions over the game** on any place (or ➤ on a saved spot) and small cards over Star Citizen show your spot, the distance and which way to head with a turn arrow and ETA, a heading tape, quantum travel and PULL UP / SINK RATE / TOO LOW warnings. Clicks go straight through it, it only shows while the game is in front (play in Borderless or Windowed), and **Ctrl+Shift+N** hides it. A diamond over the game marks the direction to fly. Each card has its own show / hide key (**Ctrl+Shift+1** to **8**), **Ctrl+Shift+9** reads a scan's signature numbers off the screen, and **Ctrl+Shift+0** shows them all. Pick its corner, size and cards in Game link.
 - **Second screen (phone, tablet or another PC):** cockpit screens with the game's readings in a browser on your home Wi-Fi: Flight, Power, Ship, Combat, Vitals, Route and Contract, in four themes (Cockpit, Amber, Bridge, Night). Turn it on in Game link and open the link it shows. The first time, Windows asks whether Dead Orbit may use the network: allow it on private networks.
 - **Buttons on the second screen:** turn on **Buttons** and the second screen gets:
   - a **Power** page: weapons, engines and shields pips (+ and − move one, Max and Min send them all), each one's on/off, the power plant throttle and Reset pips;
@@ -416,7 +427,7 @@ The tab bar along the top holds the screens. Drag tabs to reorder them, and use 
 | Screen | What it does |
 | --- | --- |
 | **Trade** | Cargo routes. Pick your ship (or type the cargo space), a budget and a system, and it ranks every buy → sell run by profit, loading as much as fits your hold, their stock, their demand and your budget. Also: every commodity, where to buy and sell it, and a profit simulation per ship. Prices are fetched live from UEX when the tab opens; a bundled copy is used offline. |
-| **Mining** (Mining Survey) | Every ore with its locations and abundance, hazards, refinery bonuses, lasers, modules, gadgets and a radar-signature cheat sheet. |
+| **Mining** (Mining Survey) | Every ore with its locations and abundance, hazards, refinery bonuses, lasers, modules, gadgets a radar-signature cheat sheet, and **What did I scan?**: type a ping's signature number (or let the desktop app read it off the game screen while you scan) to see which rock or gem it is and how many. |
 | **Crafting** | Every crafting blueprint: materials, a quality slider that shows each bonus at that quality, craft time, base stats and which missions give the blueprint. **Resources** (as on SC Crafter) lists every material with how many blueprints use it; pick one to see each blueprint, how much it needs, which stats its quality changes and where to mine it. |
 | **Blueprints** | Which missions pay out each blueprint, who gives them, and the rank and reputation needed. A second view picks a contractor and lists what each rank opens up. |
 | **Parts** (Component Finder) | Every ship component (weapons, shields, coolers, power plants, quantum drives, missiles, paints…) with key stats and every shop that sells it, with prices. Filter by category, size, grade and system. |
