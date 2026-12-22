@@ -1,8 +1,8 @@
 # Dead Orbit
 
-Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log live while you play, and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
+Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.33.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.36.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,9 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 
 **Contents**
 
+- [What's new in 1.36](#whats-new-in-136): every place on the game's star map, all of Nyx mapped, /showlocation in Nyx
+- [What's new in 1.35](#whats-new-in-135): the AI navigates: "take me to Jumptown" gives the route and turns on directions over the game
+- [What's new in 1.34](#whats-new-in-134): Game link: /showlocation, live game readings, an overlay over the game, a second screen with power pips and buttons, real planet maps
 - [What's new in 1.33](#whats-new-in-133): Star Citizen 5.0 live data, Blueprints on 5.0, more ships in the mission picker
 - [What's new in 1.32](#whats-new-in-132): reset a forgotten password, change your password
 - [What's new in 1.31](#whats-new-in-131): Star Citizen 5.0 data on every tab, 5 new ships
@@ -17,7 +20,6 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [What's new in 1.29](#whats-new-in-129): a Resources view on the Crafting tab, like SC Crafter's
 - [What's new in 1.28](#whats-new-in-128): Mining tab updates from SC Miner again
 - [What's new in 1.27](#whats-new-in-127): a Donor Gold theme, and Rainbow RGB cycles faster
-- [What's new in 1.26](#whats-new-in-126): a Rainbow RGB theme for people who donated
 - [What's new in 1.25](#whats-new-in-125): a Discord link that never expires
 - [What's new in 1.24](#whats-new-in-124): Remove also ends the person's login
 - [What's new in 1.23](#whats-new-in-123): sign-in required, shut out old versions
@@ -54,6 +56,42 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.36
+
+- **Every place on the game's star map is now in Locations**, taken from Star Citizen's own game files (5.0.205). The places come with the app: you don't need the game installed to see them.
+  - **Nyx is mapped.** Nyx I's 631 settlements, outposts, farms, research sites, mining sites and outlaw caches are on its planet map. Levski, Delamar, the four People's Service Stations, both gateways, the Glaciem Ring transit points and the QV Breaker Stations all have their spots now. Nyx goes from 15 places without a spot to 649.
+  - **Stanton:** 44 more outposts (microTech security centers, ArcCorp security posts on Lyria and Wala, HDRSO-Newman and HDRSO-Sims), 12 asteroid mining bases and the RSI Event Platforms.
+  - **Pyro:** the 87 RMB asteroid bases, PYAM-EXHANG-0-1, and spots for the RAB bases and gateways that had none.
+- **/showlocation works in Nyx.** At Levski it says where you are (tested with a real /showlocation from Levski: 4.3 km from the game-file spot). The Locations page switches to the system you're in.
+- The AI can route you to all of these: "take me to Levski", "how far is Nam's Hub from Levski".
+- Dead Orbit 1.13 and later on Windows update themselves to 1.36. No crew server SQL this time.
+
+## What's new in 1.35
+
+- **The AI navigates for you.** Ask it in the app (Ctrl+J or Ctrl+K) or in the in-game helper (Ctrl+Shift+Space):
+  - **"Take me to Jumptown"**, "navigate to Area18", "set a course for New Babbage" or "I want to go to Orison": it gives the route and turns on **directions over the game**, so the overlay shows the distance, which way to turn and the ETA while you fly.
+  - The route covers the jump point if the place is in another system, the quantum marker to use, and for a place with no marker of its own, the nearest marker and then the distance and heading to fly.
+  - Type **/showlocation** in the game's chat first: from where you are it adds the quantum distance, or on the same planet the distance and heading.
+  - **"How do I get to …"** gives the route without turning anything on, and **"clear directions"** turns them off.
+  - Directions over the game work for places on a planet or moon; for a space station it gives the route and you follow the game's own quantum marker.
+- Dead Orbit 1.13 and later on Windows update themselves to 1.35. No crew server SQL this time.
+
+## What's new in 1.34
+
+- **Game link** (Locations tab › **Game link**): Dead Orbit now connects to Star Citizen while you play.
+  - **/showlocation:** type it in the game's chat and Dead Orbit picks up the coordinates by itself: your planet or moon, latitude and longitude, local time and the nearest places. A coordinates line a friend sends you can be pasted in too.
+  - **Live readings** from the game's own **Game Telemetry**: ship, speed, heading, height above ground, fuel, shields, quantum travel, vitals and your tracked contract. Turn it on in the game: Options › **Comms, FOIP, VR & Head Tracking** (last tab), at the bottom: **Game Telemetry** on, and type a passphrase. Dead Orbit reads it from the game's settings by itself.
+- **Overlay over the game:** press **Directions over the game** on any place (or ➤ on a saved spot) and small cards over Star Citizen show your spot, the distance and which way to head with a turn arrow and ETA, a heading tape, quantum travel and PULL UP / SINK RATE / TOO LOW warnings. Clicks go straight through it, it only shows while the game is in front (play in Borderless or Windowed), and **Ctrl+Shift+N** hides it. Pick its corner, size and cards in Game link.
+- **Second screen (phone, tablet or another PC):** cockpit screens with the game's readings in a browser on your home Wi-Fi: Flight, Power, Ship, Combat, Vitals, Route and Contract, in four themes (Cockpit, Amber, Bridge, Night). Turn it on in Game link and open the link it shows. The first time, Windows asks whether Dead Orbit may use the network: allow it on private networks.
+- **Buttons on the second screen:** turn on **Buttons** and the second screen gets:
+  - a **Power** page: weapons, engines and shields pips (+ and − move one, Max and Min send them all), each one's on/off, the power plant throttle and Reset pips;
+  - a **Controls** page: landing gear, autoland, flight ready, lights, VTOL, decoupled, cruise, decoys, noise, targeting, scanning and more.
+  They press the key from your own game bindings (or the game's default), only while Star Citizen is the window in front. **Button keys** in Game link lets you change one. Self-destruct, eject and jettison are left out.
+- **Real planet maps:** the globe and map show the real surfaces of 29 planets and moons (from VerseGuide's planet textures, made with PlanetFab).
+- **Pyro fixed:** the game turned Pyro's map 85°; places and /showlocation in Pyro now use the new positions (local times didn't change).
+- The AI answers questions about all of the above.
+- Dead Orbit 1.13 and later on Windows update themselves to 1.34. No crew server SQL this time.
 
 ## What's new in 1.33
 
@@ -371,7 +409,7 @@ The tab bar along the top holds the screens. Drag tabs to reorder them, and use 
 | **DPS** (DPS Calculator) | Fit any ship or ground vehicle and see its damage, shields and power, using the same maths as erkul.games, with a picture of each one. Every part erkul lists for each ship: guns, missile, bomb and torpedo racks, point defence turrets, shields, power plants, coolers, quantum and jump drives, radars, EMPs, quantum dampeners, flight blades (which change the ship's speeds), paints, mining lasers and modules, salvage heads and modules, tractor beams, ore and fuel pods, and module bays such as the Retaliator's Ordnance bays (torpedo racks or its 64×S3, 48×S3 and 8×S5 bomb racks); any gimbal can come off (erkul's **Fixed SN Mount**) for a gun the hardpoint's full size; an **Ordnance** section lists every missile, torpedo and bomb rack (including racks inside modules) and a **Modules** section every module bay; manage power pips; set crafted quality per part; compare fits; test against a target ship; a cart lists where to buy the parts you swapped in. Builds can be saved and shared with the crew. |
 | **Ships** (Ship Shops) | Where to buy or rent every ship and ground vehicle, cheapest first, with a picture of each one. |
 | **My Fleet** | The ships you own, each with a name, insurance, where it is, notes and its loadout. "Fit it in the DPS Calculator" opens its parts there. Totals for hold, seats, DPS and value. |
-| **Locations** | Every planet, moon and place in Stanton, Pyro and Nyx (630+ places): a map of the system, and a **planet view** for each planet or moon: a flat **Map** or a spinning **Globe** you drag to turn and scroll to zoom (sharp 2048 x 1024 surfaces with lit mountains, craters, canyons, ice caps, seas, cloud bands or city blocks, drawn by the app to match each world's description), with labelled place pins, the star overhead, a **Shadow** layer (off, soft or dark night side), layer toggles (cities, stations, outposts, bunkers, other, your spots), full screen and a **Day / night at** picker that shows day and night for any date and time. **Click anywhere on the planet** for that spot's local time, phase, next starrise and starset, coordinates and nearest places, then save it as a spot or use it as coordinates. Each body also shows its stats (type, habitable or not, orbit, radius, length of day, places, moons) and the lore. Each place shows its type, services (refuel, repair, shops, trade, clinic, habitation, food, refinery, cargo, armistice, landing pad, quantum marker), coordinates, its **local time right now** with the phase (night, dawn, starrise, morning, noon, afternoon, evening, starset, dusk, polar day or night) and the next starrise and starset in your own time, plus its nearest places. **Coordinates**: type a latitude and longitude (or x, y, z) on any planet or moon for its local time and the nearest places. **Saved spots** (★) keeps places and your own coordinates. **Distance** between two places, with the quantum travel time for a drive you pick and where to refuel. On the desktop the 📍 button jumps to where the Game Log last saw you. Starrise and starset times were checked against VerseGuide on 11 places across Stanton and Pyro and agree to the minute. Positions and day lengths: the Murphy Exploration Group data (as used by VerseTime); services: UEX; lore: the Star Citizen Wiki. Nyx has no positions yet. |
+| **Locations** | Every planet, moon and place in Stanton, Pyro and Nyx (1,400+ places, everything on the game's star map): a map of the system, and a **planet view** for each planet or moon: a flat **Map** or a spinning **Globe** you drag to turn and scroll to zoom (sharp 2048 x 1024 surfaces with lit mountains, craters, canyons, ice caps, seas, cloud bands or city blocks, drawn by the app to match each world's description), with labelled place pins, the star overhead, a **Shadow** layer (off, soft or dark night side), layer toggles (cities, stations, outposts, bunkers, other, your spots), full screen and a **Day / night at** picker that shows day and night for any date and time. **Click anywhere on the planet** for that spot's local time, phase, next starrise and starset, coordinates and nearest places, then save it as a spot or use it as coordinates. Each body also shows its stats (type, habitable or not, orbit, radius, length of day, places, moons) and the lore. Each place shows its type, services (refuel, repair, shops, trade, clinic, habitation, food, refinery, cargo, armistice, landing pad, quantum marker), coordinates, its **local time right now** with the phase (night, dawn, starrise, morning, noon, afternoon, evening, starset, dusk, polar day or night) and the next starrise and starset in your own time, plus its nearest places. **Coordinates**: type a latitude and longitude (or x, y, z) on any planet or moon for its local time and the nearest places. **Saved spots** (★) keeps places and your own coordinates. **Distance** between two places, with the quantum travel time for a drive you pick and where to refuel. On the desktop the 📍 button jumps to where the Game Log last saw you. Starrise and starset times were checked against VerseGuide on 11 places across Stanton and Pyro and agree to the minute. Positions and day lengths: the Murphy Exploration Group data (as used by VerseTime) and, for every place it lacks (all of Nyx), Star Citizen's own game files; services: UEX; lore: the Star Citizen Wiki. |
 | **Exec Hangar** | The PYAM Executive Hangar timer: open, resetting or closed, the five lights, countdowns, every opening for the next two days in your local time and alerts before it opens. **Ships in the hangars**: all 8 reward ships with the terminal's 13 Military and Stealth builds and their drop chances. **How to get in**: the steps, the three contested zones, where each of the seven compboards is and which keycard it needs, where to print keycards, and tips. Timing comes from REDLINE; ships, chances and the guide from the Star Citizen Wiki, contestedzonetimers.com, the Citizen Starter Guide and The Orbital Ledger. |
 | **Game Log** (desktop only) | Star Citizen's own log, read live: `StarCitizen\LIVE\Game.log` (PTU and other channels too), the same lines as the in-game `~` console. **Events** lists what happened this session (sign-in, server, places and jurisdictions, quantum trips, contracts and objectives, being downed, party, boarding ships, ships destroyed, shop purchases, crimes) with filters, and **This session** sums it up. **Console** shows every line; the search box covers the whole file and highlights the matches (Ctrl+F). **Earlier sessions** opens old logs from `logbackups`, and **Set folder** points it at a game installed somewhere unusual. It only reads the text file the game writes, never the game itself, so Easy Anti-Cheat isn't involved. |
 | **Wikelo** | All Wikelo Emporium trades (ships, vehicles, armour, weapons, favors): the reward, what to bring and where to get it. Track trades, count what you have, and copy a shopping list of what is still needed. |
