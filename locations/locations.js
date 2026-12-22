@@ -32,7 +32,7 @@ Views.locations = (() => {
     ['all', 'All'],
     ['city', 'Cities', /^(City|Landing zone|Spaceport)$/],
     ['station', 'Stations', /station|Asteroid base|Prison/i],
-    ['outpost', 'Outposts', /^(Outpost|Settlement|Depot|Distribution center|Scrapyard)$/],
+    ['outpost', 'Outposts', /^(Outpost|Settlement|Depot|Distribution center|Scrapyard|Research outpost|Mining site|Farm|Outlaw cache)$/],
     ['bunker', 'Bunkers & bases', /bunker|Forward operating base|Emergency shelter|Planetary alignment|laser platform/i],
     ['other', 'Other', null],
   ];
@@ -83,7 +83,7 @@ Views.locations = (() => {
             <div class="nv-tool scroll" id="nv-tool"></div>
           </div>
         </div>
-        <p class="nv-credit">Positions, day lengths and places from the game files as collated by the Murphy Exploration Group (via VerseTime) and VerseGuide's planet data · services from UEX · lore from the Star Citizen Wiki · /showlocation and Game Telemetry as documented by VerseGuide (verseguide.com) · planet surface maps by VerseGuide, rendered with PlanetFab from the game (4.10.2). Unofficial Star Citizen fan creation, not endorsed by or affiliated with the Cloud Imperium or Roberts Space Industries group of companies; game content and materials © Cloud Imperium Rights LLC.</p>
+        <p class="nv-credit">Positions, day lengths and places from the game files as collated by the Murphy Exploration Group (via VerseTime) and VerseGuide's planet data · services from UEX · lore from the Star Citizen Wiki · /showlocation and Game Telemetry as documented by VerseGuide (verseguide.com) · Nyx I settlements, Nyx stations and more places from the Star Citizen game files (Data.p4k) · planet surface maps by VerseGuide, rendered with PlanetFab from the game (4.10.2). Unofficial Star Citizen fan creation, not endorsed by or affiliated with the Cloud Imperium or Roberts Space Industries group of companies; game content and materials © Cloud Imperium Rights LLC.</p>
       </div>`;
     root.addEventListener('click', onClick);
     root.addEventListener('input', onInput);
@@ -449,6 +449,13 @@ Views.locations = (() => {
       if (!root || !root.isConnected) return;
       const sp = game.loc;
       UI.toast('Your spot', sp && !sp.inSpace ? `${sp.body}: ${sp.lat.toFixed(3)}°, ${sp.lon.toFixed(3)}°` : 'In space' + (sp && sp.near ? ' near ' + sp.near.name : ''));
+      // show the system the spot is in (a /showlocation in Nyx while the page shows Stanton)
+      if (sp && sp.sys && sp.sys !== st.sys && D().systems.some((s) => s.n === sp.sys)) {
+        st.sys = sp.sys; st.body = sp.body || ''; st.q = ''; open = ''; more = 0;
+        root.querySelectorAll('[data-sys]').forEach((x) => x.classList.toggle('on', x.dataset.sys === st.sys));
+        paintAll();
+        return;
+      }
       if (st.tool === 'game') paintTool();
     });
   }
