@@ -157,3 +157,8 @@ body.ship-cursor [data-noshoot] { cursor: crosshair !important; }
 .nv-keys select { padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(var(--accent-rgb), 0.25); background: rgba(0, 0, 0, 0.25); color: var(--text); }
 .nv-here .nv-me { border-color: #3ce68c; color: #c9f7dd; }
 .nv-here .nv-me b { color: #3ce68c; }
+
+/* spots shared with the crew (Saved spots) */
+.nv-crew { margin-top: 14px; }
+.nv-crew .label small { opacity: .65; font-weight: 400; margin-left: 6px; text-transform: none; letter-spacing: 0; }
+.nv-crewrow .nv-name small { white-space: normal; }

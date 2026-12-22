@@ -102,6 +102,15 @@ window.ShipCursor = (() => {
       launch();
       return;
     }
+    // Middle-click: the capital ship's railgun.
+    if (e.button === 1 && model.rail) {
+      inside = true; m.x = e.clientX; m.y = e.clientY; classify(e.target);
+      if (textMode) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      swallowBtn = 1; swallowUntil = performance.now() + 800;
+      railgun();
+      return;
+    }
     if (e.button !== 0) return;
     // Shooting at an enemy ship: the click is for the ship, not the page under it.
     if (foeAt(e.clientX, e.clientY)) {
@@ -214,6 +223,59 @@ window.ShipCursor = (() => {
     if (window.FX && live.length) setTimeout(() => FX.sound('lock'), 90);
     ship.recoil = 0.8;
   }
+  // ---- the capital ship's railgun (middle-click) ----
+  // The rails charge for a moment, then one slug: a white-hot beam with a blue-violet glow from the
+  // nose to the reticle that destroys every enemy along it, and a small explosion where it lands.
+  const rails = [];
+  let lastRail = 0, railCharge = 0;
+  function railgun() {
+    const now = performance.now();
+    if (!model.rail || railCharge > 0 || now - lastRail < 1400) return;
+    lastRail = now; railCharge = 0.001;
+    if (window.FX) FX.sound('lock');
+    wake();
+    setTimeout(() => {
+      railCharge = 0;
+      if (!on || !model.rail) return;
+      const g = shipPoint(model.rail), tx = m.x, ty = m.y;
+      rails.push({ x0: g.x, y0: g.y, x1: tx, y1: ty, t: 0 });
+      for (const f of foes) if (f.hp > 0 && segDist(f.x, f.y, g.x, g.y, tx, ty) < FOE_R + 6) damage(f, 99);
+      const len = Math.hypot(tx - g.x, ty - g.y);
+      if (lively()) for (let d = 0; d < len && parts.length < 300; d += 14) { // sparks along the beam
+        const k = d / (len || 1), a = Math.random() * Math.PI * 2, v = 30 + Math.random() * 70;
+        parts.push({ x: g.x + (tx - g.x) * k, y: g.y + (ty - g.y) * k, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: 0.35 + Math.random() * 0.3, r: 0.8 + Math.random(), col: 'b' });
+      }
+      railBlast(tx, ty);
+      ship.recoil = 1.8;
+      ship.vx -= Math.cos(ship.hd) * 380; ship.vy -= Math.sin(ship.hd) * 380;
+      if (window.FX) { FX.sound('laser'); FX.sound('boom'); }
+      wake();
+    }, 230);
+  }
+  function railBlast(x, y) {
+    burst(x, y, 40, 300, 0.8, 'o');
+    burst(x, y, 30, 360, 0.55, 'b');
+    burst(x, y, 18, 170, 1, 'r');
+    rings.push({ x, y, t: 0, r: 95, life: 0.6, col: '150,170,255' });
+    rings.push({ x, y, t: 0, r: 55, life: 0.4, col: '255,170,80' });
+    flashes.push({ x, y, t: 0 });
+    for (const f of foes) if (f.hp > 0 && Math.hypot(f.x - x, f.y - y) < FOE_R + 55) damage(f, 99);
+  }
+  function drawRail(r) {
+    const a = Math.max(0, 1 - r.t / 0.42), dx = r.x1 - r.x0, dy = r.y1 - r.y0, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+    ctx.lineCap = 'round';
+    for (const [col, w] of [['150,90,255', 24], ['110,160,255', 11], ['200,225,255', 4.5], ['255,255,255', 1.8]]) {
+      ctx.strokeStyle = `rgba(${col},${(w > 20 ? 0.28 : w > 10 ? 0.6 : 0.95) * a})`; ctx.lineWidth = w * (0.55 + 0.45 * a);
+      ctx.beginPath(); ctx.moveTo(r.x0, r.y0); ctx.lineTo(r.x1, r.y1); ctx.stroke();
+    }
+    // a violet coil round the beam
+    ctx.strokeStyle = `rgba(190,140,255,${0.75 * a})`; ctx.lineWidth = 1.3; ctx.beginPath();
+    for (let d = 0; d <= len; d += 4) { const o = Math.sin(d / 7 - r.t * 60) * 5 * a, k = d / len; const x = r.x0 + dx * k + nx * o, y = r.y0 + dy * k + ny * o; d ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.stroke();
+    const g = ctx.createRadialGradient(r.x0, r.y0, 0, r.x0, r.y0, 22); // muzzle flash
+    g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(0.35, `rgba(120,160,255,${0.7 * a})`); g.addColorStop(1, 'rgba(140,90,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(r.x0, r.y0, 22, 0, Math.PI * 2); ctx.fill();
+  }
   function blast(x, y) {
     burst(x, y, 34, 250, 0.75, 'o');
     burst(x, y, 16, 150, 0.9, 'r');
@@ -280,6 +342,9 @@ window.ShipCursor = (() => {
       }
     }
 
+    if (railCharge > 0) railCharge = Math.min(1, railCharge + dt / 0.23);
+    for (const r of rails) r.t += dt;
+    prune(rails, (r) => r.t < 0.42);
     for (const l of lasers) {
       l.t += dt;
       if (!l.hit && l.t >= 0.06) {
@@ -401,7 +466,7 @@ window.ShipCursor = (() => {
 
   function busy(now) {
     if (foes.length || bolts.length || texts.length || rings.length || missiles.length) return true;
-    if (lasers.length || parts.length || flashes.length || ship.roll >= 0 || ship.recoil > 0) return true;
+    if (lasers.length || rails.length || railCharge > 0 || parts.length || flashes.length || ship.roll >= 0 || ship.recoil > 0) return true;
     if (now - lastMove < 1000) return true;
     if (inside && Math.abs(wrap(aim - HOME)) > 0.002) return true;
     const tx = m.x - Math.cos(aim) * D, ty = m.y - Math.sin(aim) * D;
@@ -417,10 +482,11 @@ window.ShipCursor = (() => {
       const a = 1 - p.t / p.life;
       ctx.fillStyle = p.col === 'r' ? `rgba(255,${120 + 100 * a | 0},90,${a})`
         : p.col === 'o' ? `rgba(255,${70 + 170 * a | 0},${40 * a | 0},${a})`
-        : p.col === 'e' ? `rgba(255,60,40,${a * 0.7})` : p.col === 's' ? `rgba(170,175,190,${a * 0.28})` : `rgba(${accent},${a * 0.8})`;
+        : p.col === 'e' ? `rgba(255,60,40,${a * 0.7})` : p.col === 's' ? `rgba(170,175,190,${a * 0.28})` : p.col === 'b' ? `rgba(${170 + 85 * a | 0},${180 + 60 * a | 0},255,${a})` : `rgba(${accent},${a * 0.8})`;
       ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (0.5 + a * 0.5), 0, Math.PI * 2); ctx.fill();
     }
     for (const l of lasers) drawLaser(l);
+    for (const r of rails) drawRail(r);
     for (const f of flashes) {
       const k = f.t / 0.3;
       ctx.strokeStyle = `rgba(255,90,110,${(1 - k) * 0.9})`;
@@ -571,53 +637,100 @@ window.ShipCursor = (() => {
         c.beginPath(); c.moveTo(12, 0); c.lineTo(-3, -12); c.moveTo(12, 0); c.lineTo(-3, 12); c.stroke();
         c.fillStyle = `rgba(${acc},0.85)`; c.beginPath(); c.moveTo(7, 0); c.lineTo(2, -2); c.lineTo(0, 0); c.lineTo(2, 2); c.closePath(); c.fill();
       } },
-    twinboom: { name: 'Twin boom', note: 'Two hulls, guns on each nose', S: 1.4, D: 48, guns: [[11, -7], [11, 7]], engines: [[-13, -7], [-13, 7]],
-      hull(c, acc) {
-        c.fillStyle = '#3d4655'; c.fillRect(-4, -7, 6, 14); // the wing between the booms
-        for (const y of [-7, 7]) {
-          poly(c, [12, y, 6, y - 2.6, -12, y - 2.6, -13, y, -12, y + 2.6, 6, y + 2.6]);
-          skin(c, acc, metal(c, '#eef2f8', '#b4bfcd', '#667386', y - 3, y + 3));
-          c.strokeStyle = `rgb(${acc})`; c.lineWidth = 1.1; c.beginPath(); c.moveTo(-2, y); c.lineTo(-9, y); c.stroke();
-        }
-        poly(c, [9, 0, 4, -2.6, -5, -2.6, -5, 2.6, 4, 2.6]);
-        skin(c, acc, metal(c, '#f2f6fb', '#b9c4d2', '#6d7a8c', -3, 3));
-        canopy(c, acc, 4, 3, 1.5);
-      } },
-    // For donors: a capital ship. Eight turrets fire a rippling broadside on every click (with two
-    // missiles), holding the button keeps three turrets firing, and right-click looses eight missiles.
-    capital: { name: 'Capital ship', note: 'Donors only: eight turrets and missile salvos', donor: true, big: true,
-      S: 1.6, D: 82, k: 150, kick: 12, volley: true, ripple: 22, spread: 26, perTick: 3, clickMissiles: 2, salvo: 8, beam: '255,205,90', glow: '255,190,90', flame: 1.5,
-      guns: [[16, -4.5], [16, 4.5], [8, -7.5], [8, 7.5], [-1, -9], [-1, 9], [-10, -8], [-10, 8]],
-      bays: [[2, -10.5], [2, 10.5], [-6, -10.5], [-6, 10.5]],
-      engines: [[-21, -6], [-21, -2], [-21, 2], [-21, 6]],
+    // For donors: a capital ship, charcoal with grey tiger stripes, tan trim and a shark mouth on the
+    // nose. Eight turrets fire a rippling broadside on every click (with two missiles), holding the
+    // button keeps three firing, right-click looses eight missiles, middle-click fires the railgun.
+    capital: { name: 'Capital ship', note: 'Donors only: turrets, missile salvos and a railgun (middle-click)', donor: true, big: true,
+      S: 1.6, D: 92, k: 150, kick: 12, volley: true, ripple: 22, spread: 26, perTick: 3, clickMissiles: 2, salvo: 8, beam: '255,205,90', glow: '150,190,255', flame: 1.5,
+      guns: [[12, -4.6], [12, 4.6], [5, -6.6], [5, 6.6], [-3, -7.6], [-3, 7.6], [-11, -8], [-11, 8]],
+      bays: [[11.5, -8.4], [11.5, 8.4], [-22, -16.6], [-22, 16.6]],
+      engines: [[-28, -3], [-28, 3], [-29, -16.6], [-29, 16.6]],
+      rail: [32, 0],
       hull(c, acc, now, tAim) {
-        // hull: a long armoured wedge
-        poly(c, mirror([28, 0, 20, -3.5, 10, -8, -2, -11, -16, -11, -21, -8, -21, 0]));
-        skin(c, '255,190,80', metal(c, '#e8ebf0', '#9aa3b1', '#4d5566', -11, 11), 0.9);
-        // gold trim and armour plates
-        c.strokeStyle = 'rgba(255,205,90,0.95)'; c.lineWidth = 0.8;
-        c.beginPath(); c.moveTo(26, 0); c.lineTo(-19, 0); c.moveTo(18, -3.2); c.lineTo(-2, -9.6); c.lineTo(-16, -9.6); c.moveTo(18, 3.2); c.lineTo(-2, 9.6); c.lineTo(-16, 9.6); c.stroke();
-        c.strokeStyle = 'rgba(10,14,20,0.55)'; c.lineWidth = 0.6;
-        for (const x of [12, 4, -4, -12]) { c.beginPath(); c.moveTo(x, -8.5 + Math.max(0, x - 4) * 0.5); c.lineTo(x, 8.5 - Math.max(0, x - 4) * 0.5); c.stroke(); }
-        // the bridge tower
-        poly(c, [-6, 0, -9, -3.2, -16, -3.2, -16, 3.2, -9, 3.2]);
-        skin(c, '255,190,80', metal(c, '#f4f6f9', '#b3bcc9', '#606a7b', -3.2, 3.2), 0.6);
-        c.fillStyle = `rgb(${acc})`; c.fillRect(-9.5, -1.8, 1.2, 3.6);
-        // lit windows along the sides, twinkling
-        for (let i = 0; i < 9; i++) {
-          const x = 14 - i * 3.4, a = 0.55 + 0.45 * Math.sin(now / 300 + i * 1.7);
-          c.fillStyle = `rgba(255,225,150,${a})`; c.fillRect(x, -6.6 + Math.max(0, x - 6) * 0.35, 1, 0.8); c.fillRect(x, 5.8 - Math.max(0, x - 6) * 0.35, 1, 0.8);
+        const TAN = '#b9a987', HULL = mirror([32, 0, 17, -5.6, 5, -8, -9, -9.4, -12, -10.2, -20, -15.4, -26.5, -15.4, -26.5, -12.8, -22, -9.2, -28, -5.6, -28, 0]);
+        // wing engine pods and the forward weapon pods, under the hull's edge
+        for (const sy of [-1, 1]) {
+          poly(c, [-17, sy * 15, -18.5, sy * 18.2, -29, sy * 18.2, -29, sy * 15]);
+          skin(c, '255,190,80', metal(c, '#3a3f44', '#26292d', '#16181b', sy * 15, sy * 18.2), 0.5);
+          c.fillStyle = TAN; c.fillRect(-27, sy > 0 ? 15.6 : -16.4, 7, 0.8);
+          poly(c, [16, sy * 5.6, 14.5, sy * 9.4, 7, sy * 9.4, 6, sy * 7.6]);
+          skin(c, '255,190,80', metal(c, '#3a3f44', '#26292d', '#16181b', sy * 5.6, sy * 9.4), 0.5);
+          c.fillStyle = TAN; c.fillRect(8, sy > 0 ? 8.5 : -9.1, 5.5, 0.6);
+        }
+        // the hull: charcoal, with a soft gold glow (the donor ship)
+        poly(c, HULL);
+        skin(c, '255,190,80', metal(c, '#3d4247', '#2a2e32', '#17191c', -15, 15), 0.75);
+        c.save(); poly(c, HULL); c.clip();
+        // grey tiger stripes, slanted and jagged
+        for (let i = 0; i < 24; i++) {
+          const x0 = -30 + i * 2.6 + (i % 2) * 0.9, L = 6 + ((i * 5) % 7), w = 0.9 + ((i * 3) % 4) * 0.25;
+          c.fillStyle = i % 4 === 3 ? 'rgba(8,9,11,0.75)' : 'rgba(112,120,128,0.62)';
+          for (const sy of [-1, 1]) {
+            const x = x0 + (sy > 0 ? 1.3 : 0), L2 = sy > 0 ? 13 - L * 0.6 : L;
+            c.beginPath(); c.moveTo(x, sy * 17); c.lineTo(x + w, sy * 17); c.lineTo(x + w * 0.2 - 4.2 * L2 / 10, sy * (17 - L2)); c.closePath(); c.fill();
+          }
+        }
+        // panel seams
+        c.strokeStyle = 'rgba(5,6,8,0.7)'; c.lineWidth = 0.45;
+        for (const x of [14, 6, -3, -12, -20]) { c.beginPath(); c.moveTo(x, -16); c.lineTo(x, 16); c.stroke(); }
+        c.restore();
+        // the raised spine, with tan trim
+        poly(c, [22, 0, 20, -2.6, -16, -2.6, -18, -1.6, -18, 1.6, -16, 2.6, 20, 2.6]);
+        skin(c, '255,190,80', metal(c, '#4b5157', '#33373c', '#202326', -2.6, 2.6), 0.3);
+        c.strokeStyle = TAN; c.lineWidth = 0.5;
+        c.beginPath(); c.moveTo(19, -2.2); c.lineTo(-15, -2.2); c.moveTo(19, 2.2); c.lineTo(-15, 2.2); c.stroke();
+        c.strokeStyle = 'rgba(8,9,11,0.8)'; c.lineWidth = 0.4;
+        for (let x = 16; x > -15; x -= 3.2) { c.beginPath(); c.moveTo(x, -2.6); c.lineTo(x, 2.6); c.stroke(); }
+        // the railgun: twin rails down the nose, glowing blue between them (brighter while charging)
+        const ch = railCharge, pulse = 0.35 + 0.15 * Math.sin(now / 260) + ch * 0.65;
+        c.fillStyle = '#121416'; c.fillRect(16, -1.7, 15, 1.1); c.fillRect(16, 0.6, 15, 1.1);
+        c.globalCompositeOperation = 'lighter';
+        c.fillStyle = `rgba(120,160,255,${pulse})`; c.fillRect(16.5, -0.6, 14 * (0.4 + 0.6 * Math.max(ch, 0.6)), 1.2);
+        if (ch > 0) {
+          const gl = c.createRadialGradient(31, 0, 0, 31, 0, 3 + ch * 7);
+          gl.addColorStop(0, `rgba(255,255,255,${ch})`); gl.addColorStop(0.4, `rgba(120,160,255,${0.8 * ch})`); gl.addColorStop(1, 'rgba(150,90,255,0)');
+          c.fillStyle = gl; c.beginPath(); c.arc(31, 0, 3 + ch * 7, 0, Math.PI * 2); c.fill();
+        }
+        c.globalCompositeOperation = 'source-over';
+        // the shark mouth on the nose: red, with white teeth, and an eye behind it
+        for (const sy of [-1, 1]) {
+          // the jaw runs along the nose's edge; the red gums curve in toward the middle
+          c.beginPath(); c.moveTo(31.6, 0); c.lineTo(17.6, sy * 5.5); c.quadraticCurveTo(19.5, sy * 1.6, 28.5, sy * 0.15); c.closePath();
+          c.fillStyle = '#c62630'; c.fill();
+          c.strokeStyle = '#0b0c0e'; c.lineWidth = 0.35; c.stroke();
+          c.fillStyle = '#f6f3ec';
+          for (let k = 0; k < 7; k++) { // teeth along the jaw, pointing in
+            const t = (k + 0.5) / 7, x = 31.2 - t * 13.4, y = sy * (0.15 + t * 5.25), ix = x - 0.3, iy = y - sy * (1.25 - t * 0.35);
+            c.beginPath(); c.moveTo(x + 0.9, y - sy * 0.35); c.lineTo(x - 0.9, y + sy * 0.35); c.lineTo(ix, iy); c.closePath(); c.fill();
+          }
+          c.fillStyle = '#e9e4d6'; c.beginPath(); c.ellipse(16.4, sy * 3.7, 1.1, 0.75, 0, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#0b0c0e'; c.beginPath(); c.arc(16.6, sy * 3.7, 0.5, 0, Math.PI * 2); c.fill();
+        }
+        // the landing pad aft
+        c.fillStyle = '#2c3034'; c.beginPath(); c.arc(-21.5, 0, 3.6, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = TAN; c.lineWidth = 0.55; c.stroke();
+        c.beginPath(); c.arc(-21.5, 0, 2.3, 0, Math.PI * 2); c.strokeStyle = 'rgba(185,169,135,0.55)'; c.lineWidth = 0.35; c.stroke();
+        // the bridge, with lit windows
+        poly(c, [-7, 0, -8.5, -2, -13.5, -2, -13.5, 2, -8.5, 2]);
+        skin(c, '255,190,80', metal(c, '#555b62', '#3a3f44', '#24272b', -2, 2), 0.3);
+        c.fillStyle = `rgb(${acc})`; c.fillRect(-8.9, -1.3, 0.9, 2.6);
+        for (let i = 0; i < 8; i++) {
+          const x = 12 - i * 3.3, a = 0.5 + 0.45 * Math.sin(now / 300 + i * 1.7), y = 5.2 + Math.max(0, 6 - x) * 0.18;
+          c.fillStyle = `rgba(255,220,150,${a})`; c.fillRect(x, -y - 0.4, 0.9, 0.7); c.fillRect(x, y - 0.3, 0.9, 0.7);
         }
         // turrets that swing toward the target
         for (const [gx, gy] of this.guns) {
-          c.save(); c.translate(gx, gy * 0.82);
-          c.fillStyle = '#2f3644'; c.beginPath(); c.arc(0, 0, 1.9, 0, Math.PI * 2); c.fill();
-          c.strokeStyle = 'rgba(255,205,90,0.9)'; c.lineWidth = 0.5; c.stroke();
-          c.rotate(tAim || 0); c.fillStyle = '#c9ced8'; c.fillRect(0, -0.5, 3.6, 1);
+          c.save(); c.translate(gx, gy);
+          c.fillStyle = '#1d2023'; c.beginPath(); c.arc(0, 0, 1.8, 0, Math.PI * 2); c.fill();
+          c.strokeStyle = TAN; c.lineWidth = 0.45; c.stroke();
+          c.rotate(tAim || 0); c.fillStyle = '#b8bec8'; c.fillRect(0, -0.45, 3.5, 0.9);
           c.restore();
         }
-        // missile bay doors
-        c.fillStyle = 'rgba(255,90,70,0.9)'; for (const [bx, by] of this.bays) c.fillRect(bx - 1.2, by * 0.88 - 0.4, 2.4, 0.8);
+        // missile bay lights, and red/green running lights on the wing pods
+        c.fillStyle = 'rgba(255,90,70,0.9)'; for (const [bx, by] of this.bays) c.fillRect(bx - 1.2, by - 0.35, 2.4, 0.7);
+        const blink = Math.sin(now / 420) > 0.2 ? 1 : 0.25;
+        c.fillStyle = `rgba(255,60,60,${blink})`; c.beginPath(); c.arc(-18, -18, 0.7, 0, Math.PI * 2); c.fill();
+        c.fillStyle = `rgba(70,255,120,${blink})`; c.beginPath(); c.arc(-18, 18, 0.7, 0, Math.PI * 2); c.fill();
       } },
   };
   const MODEL_IDS = Object.keys(MODELS);
@@ -632,8 +745,8 @@ window.ShipCursor = (() => {
     const w = canvas.clientWidth || canvas.width, h = canvas.clientHeight || canvas.height;
     canvas.width = w * r; canvas.height = h * r;
     c.setTransform(r, 0, 0, r, 0, 0); c.clearRect(0, 0, w, h);
-    const span = md.big ? 52 : 34, k = Math.min(w, h) / span;
-    c.save(); c.translate(w / 2 + (md.big ? 4 : 2) * k, h / 2); c.rotate(-0.5); c.scale(k, k);
+    const span = md.big ? 60 : 34, k = Math.min(w, h) / span;
+    c.save(); c.translate(w / 2 + (md.big ? 3 : 2) * k, h / 2); c.rotate(-0.5); c.scale(k, k);
     flames(c, md, md.big ? 9 : 6);
     md.hull(c, accent, performance.now(), 0);
     c.restore();
@@ -780,7 +893,7 @@ window.ShipCursor = (() => {
       if (next && !on) scanHot();
       on = next;
       document.body.classList.toggle('ship-cursor', on);
-      if (!on) { stopAuto(); clearTimeout(spawnT); missiles.length = 0; lasers.length = parts.length = flashes.length = foes.length = bolts.length = texts.length = rings.length = 0; ctx.clearRect(0, 0, W, H); }
+      if (!on) { stopAuto(); clearTimeout(spawnT); missiles.length = 0; rails.length = 0; railCharge = 0; lasers.length = parts.length = flashes.length = foes.length = bolts.length = texts.length = rings.length = 0; ctx.clearRect(0, 0, W, H); }
       else { lastTarget = null; draw(performance.now()); wake(); planSpawn(true); }
     },
     tint(rgb) { accent = rgb; }, // Rainbow RGB theme

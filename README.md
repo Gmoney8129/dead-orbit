@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.42.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.43.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 
 **Contents**
 
+- [What's new in 1.43](#whats-new-in-143): share saved spots and HUD pins with the crew, the capital ship's new look and railgun
 - [What's new in 1.42](#whats-new-in-142): pick your starship cursor, a capital ship for donors, 5.0 data refresh, Wikelo checked against the game files
 - [What's new in 1.41](#whats-new-in-141): pin cheat sheet rows to the HUD (Shift+click in Mining › Cheat sheet); the on-screen scan reader is removed
 - [What's new in 1.40](#whats-new-in-140): a Scanner on/off switch, the Scan card stays up, type a bare number into the helper, a You pin on the planet map, bookmarks with directions over the game
@@ -62,6 +63,15 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.43
+
+- **Share spots with the crew.** In **Locations › Saved spots**, press **⇪** on a saved spot and everyone in the crew sees it under **Shared with the crew**, and as a gold pin on the planet map. Each one has **➤** for directions over the game and **★** to save it to your own spots, so it also works with the in-game bookmark keys. Use it to agree where to meet, or to mark a cave, a wreck or a good rock.
+- **Share pins.** In **Mining › Cheat sheet**, pin rows with Shift+click, then press **Share with the crew**. Others see them under **Pins shared with the crew** and press **Pin these** to put the same ones over their game.
+- The **✕** takes a share down: your own, or anyone's if you can moderate Comms. Shares travel with the crew's chat, so they work online and over LAN. No crew server SQL is needed.
+- **The capital ship has a new look and a railgun.** It's a charcoal warship with grey tiger stripes, tan trim and a shark mouth on the nose. **Middle-click** charges the twin rails down its nose and fires one big shot: a white-hot, blue-violet beam that destroys every enemy along it and explodes where you point.
+- **Twin boom is gone** from the starship cursors. If you picked it, you fly the Fighter now.
+- Dead Orbit 1.13 and later on Windows update themselves to 1.43.
 
 ## What's new in 1.42
 

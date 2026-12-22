@@ -60,6 +60,8 @@ Views.locations = (() => {
   function render(el, params = {}) {
     root = el;
     if (params.q != null) { const p = N.place(params.q); if (p) { st.sys = p.sys; st.body = p.b; open = p.n; st.tool = 'places'; st.q = ''; } else { const b = N.body(params.q); if (b) { st.sys = b.sys; st.body = b.n; st.q = ''; } else st.q = String(params.q); } }
+    if (params.tool) st.tool = params.tool;
+    if (!crewLoaded) setTimeout(loadCrew, 0); // gold pins on the map: spots shared with the crew
     if (params.place) { const p = N.place(params.place); if (p) { st.sys = p.sys; st.body = p.b; open = p.n; st.tool = 'places'; } }
     if (!D().systems.some((s) => s.n === st.sys)) st.sys = 'Stanton';
     more = 0;
@@ -163,6 +165,7 @@ Views.locations = (() => {
       out.push({ n: p.n, t: p.t, lat: ll.lat, lon: ll.lon, color: COLOR[k], rank: rank[k] });
     }
     if (!st.hide.includes('spots')) for (const s of spots) if (s.body === b.n && !s.place) { const ll = N.latLon(b, s.p); out.push({ n: s.name, t: 'Your spot', lat: ll.lat, lon: ll.lon, color: '#ffffff', rank: 9, spot: true }); }
+    if (!st.hide.includes('spots')) for (const s of crew) if (s.body === b.n && !s.place && !(s.mine && spots.some((x) => x.body === s.body && x.name === s.name))) { const ll = N.latLon(b, s.p); out.push({ n: s.name, t: `Shared by ${s.fromName}`, lat: ll.lat, lon: ll.lon, color: '#ffd36b', rank: 9, spot: true }); }
     return out;
   }
   function paintBody() {
@@ -354,8 +357,32 @@ Views.locations = (() => {
   }
 
   // ---- saved spots ----
+  // ---- spots shared with the crew (src/logic/shares): everyone sees them, under Saved spots and on the map ----
+  let crew = [], crewCan = false, crewLoaded = false;
+  async function loadCrew() {
+    try { const r = await App.call('shares.list'); crew = (r.list || []).filter((x) => x.kind === 'spot'); crewCan = !!r.canShare; } catch { crew = []; }
+    crewLoaded = true;
+    if (!root || !root.isConnected) return;
+    paintFlat();
+    if (st.tool === 'saved') paintTool();
+  }
+  window.addEventListener('crew-share', () => { if (root && root.isConnected) loadCrew(); else crewLoaded = false; });
+  const ago = (t) => { const m = Math.round((Date.now() - t) / 60e3); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' }); };
+  function crewHtml() {
+    if (!crewLoaded) { loadCrew(); return ''; }
+    const navOk = (s) => (s.place ? N.place(s.place) && navable(N.place(s.place)) : s.p && N.body(s.body));
+    return `<div class="nv-crew"><div class="label">Shared with the crew <small>spots anyone in the crew shared · gold pins on the map</small></div>
+      ${crew.length ? `<div class="nv-list">${crew.map((s) => { const p = s.place ? N.place(s.place) : null; return `<div class="nv-row nv-crewrow"><div class="nv-main" ${p ? `data-open="${esc(p.n)}"` : ''}>
+        <i class="nv-k" style="background:#ffd36b"></i>
+        <div class="nv-name"><b>${esc(s.name)}</b><small>${esc(s.mine ? 'You' : s.fromName)} · ${ago(s.created_at)} · ${bodyLine(s.body)}${s.note ? ' · ' + esc(s.note) : ''}</small></div>
+        <div class="nv-time">${p ? timeCell(p) : N.body(s.body) ? timeCell(s.body, s.p) : ''}</div>
+        ${navOk(s) ? `<button class="nv-star" data-navshare="${esc(s.id)}" title="Directions over the game">➤</button>` : ''}
+        ${spots.some((x) => x.share === s.id || (x.body === s.body && x.name === s.name)) ? '' : `<button class="nv-star" data-saveshare="${esc(s.id)}" title="Save it to my spots">★</button>`}
+        ${s.canRemove ? `<button class="nv-star on" data-unshare="${esc(s.id)}" title="${s.mine ? 'Stop sharing' : 'Take it down'}">✕</button>` : ''}</div></div>`; }).join('')}</div>`
+        : '<p class="hint">Nothing shared yet. Press <b>⇪</b> on one of your saved spots to share it with everyone in the crew.</p>'}</div>`;
+  }
   function savedHtml() {
-    if (!spots.length) return '<p class="hint">Star a place (★) or save your own coordinates to keep them here, with their local time and day or night.</p>';
+    if (!spots.length) return '<p class="hint">Star a place (★) or save your own coordinates to keep them here, with their local time and day or night.</p>' + crewHtml();
     return `<div class="nv-list">${spots.map((s) => {
       const p = s.place ? N.place(s.place) : null;
       return `<div class="nv-row"><div class="nv-main" ${p ? `data-open="${esc(p.n)}"` : ''}>
@@ -363,8 +390,9 @@ Views.locations = (() => {
         <div class="nv-name"><b>${esc(s.name)}</b><small>${p ? esc(p.t) + ' · ' : 'Your spot · '}${bodyLine(s.body)}</small></div>
         <div class="nv-time" data-stime="${esc(s.id)}">${p ? timeCell(p) : timeCell(s.body, s.p)}</div>
         ${(p ? navable(p) : s.p && N.body(s.body)) ? `<button class="nv-star" data-navspot="${esc(s.id)}" title="Directions over the game">➤</button>` : ''}
+        ${crewCan && s.p && s.body ? `<button class="nv-star" data-sharespot="${esc(s.id)}" title="Share with the crew">⇪</button>` : ''}
         <button class="nv-star on" data-unsave="${esc(s.id)}" title="Remove">✕</button></div></div>`;
-    }).join('')}</div>`;
+    }).join('')}</div>${crewHtml()}`;
   }
 
   // ---- distance between two places ----
@@ -626,7 +654,7 @@ Views.locations = (() => {
 
   // ---- events ----
   function onClick(e) {
-    const t = e.target.closest('[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords],[data-navto],[data-navspot],[data-navpick],[data-navclear],[data-gpastego],[data-gshow],[data-gme],[data-gsave],[data-oon],[data-ocard],[data-oall],[data-mfdon],[data-mfdkey],[data-mfdbtn],[data-gkey],[data-gkeyreset],[data-copy]');
+    const t = e.target.closest('[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords],[data-navto],[data-navspot],[data-navpick],[data-navclear],[data-gpastego],[data-gshow],[data-gme],[data-gsave],[data-oon],[data-ocard],[data-oall],[data-mfdon],[data-mfdkey],[data-mfdbtn],[data-gkey],[data-gkeyreset],[data-copy],[data-sharespot],[data-navshare],[data-saveshare],[data-unshare]');
     if (!t) return;
     const d = t.dataset;
     if (d.save != null) {
@@ -745,6 +773,27 @@ Views.locations = (() => {
     else if (d.find) App.go('finder', { q: d.find });
     else if (d.here != null && here && here.body) { const b = N.body(here.body); if (b) { st.sys = b.sys; st.body = b.n; root.querySelectorAll('[data-sys]').forEach((x) => x.classList.toggle('on', x.dataset.sys === st.sys)); paintAll(); } }
     if (d.unsave) { spots = spots.filter((s) => s.id !== d.unsave); saveSpots(); paintTool(); paintFlat(); }
+    if (d.sharespot) {
+      e.stopPropagation();
+      const sp = spots.find((x) => x.id === d.sharespot);
+      if (sp) App.call('shares.add', { kind: 'spot', name: sp.name, body: sp.body, p: sp.p, place: sp.place || '' })
+        .then(() => { UI.toast('Shared with the crew', `${sp.name} shows for everyone under Locations › Saved spots, with directions.`); loadCrew(); })
+        .catch((err) => UI.toast('Share', err.message, 'error'));
+      return;
+    }
+    if (d.navshare) { e.stopPropagation(); const s = crew.find((x) => x.id === d.navshare), p = s && s.place && N.place(s.place), b = s && N.body(s.body); if (p) setTarget({ name: p.n, body: p.b, sys: p.sys, p: p.p }); else if (s && b) setTarget({ name: s.name, body: b.n, sys: b.sys, p: s.p }); return; }
+    if (d.saveshare) {
+      e.stopPropagation();
+      const s = crew.find((x) => x.id === d.saveshare);
+      if (s) { spots.push({ id: 'c' + Date.now().toString(36), name: s.name, body: s.body, p: s.p, ...(s.place ? { place: s.place } : {}), share: s.id }); saveSpots(); paintTool(); paintFlat(); UI.toast('Spot saved', `${s.name} is in your Saved spots (and the in-game bookmark keys).`); }
+      return;
+    }
+    if (d.unshare) {
+      e.stopPropagation();
+      App.call('shares.remove', d.unshare).then(() => { crew = crew.filter((x) => x.id !== d.unshare); paintTool(); paintFlat(); UI.toast('Share removed', 'It no longer shows for the crew.'); })
+        .catch((err) => UI.toast('Share', err.message, 'error'));
+      return;
+    }
     saveOpt();
   }
 

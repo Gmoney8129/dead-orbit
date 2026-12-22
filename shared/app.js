@@ -519,6 +519,11 @@ window.App = (() => {
       refreshBugBadge();
       toast(b.title, b.body, 'alert', () => go('bugs', { bug: b.id }), 8000);
     });
+    // a saved spot or HUD pins shared with the crew (src/logic/shares): screens showing the crew lists refresh
+    window.orbit.on('share', (x) => {
+      window.dispatchEvent(new CustomEvent('crew-share', { detail: x }));
+      if (x && x.title) toast(x.title, x.body, 'info', () => go(x.kind === 'spot' ? 'locations' : 'mining', x.kind === 'spot' ? { tool: 'saved' } : {}), 8000);
+    });
     window.orbit.on('challenge', (c) => {
       if (S.view === 'challenges' && Views.challenges.refresh) Views.challenges.refresh();
       toast(c.title, c.body, 'alert', () => go('challenges'), 8000);

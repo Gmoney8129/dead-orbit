@@ -366,6 +366,7 @@ Views.mining = (() => {
     const roc = D.ores.filter((o) => groupOf(o) === 'vehicle');
     body.innerHTML = `<section class="panel mn-sheet" style="--i:0">
       ${deskPins() ? '<p class="hint mn-pinhint">📌 <b>Shift+click</b> any row to pin it over the game, on the right side of the screen, so it\'s always there while you look (again to unpin; <b>Ctrl+Shift+P</b> hides or shows them in game). <span data-pincount></span></p>' : ''}
+      <div class="mn-crewpins" data-crewpins></div>
       <div class="mn-sec"><div class="mn-sec-h">Ship ore radar signatures <span class="count">signature × number of rocks · crack and scoop · per SCU</span></div>
         <div class="mn-tw"><table class="mn-table sheet"><thead><tr><th>Mineral</th>${[1, 2, 3, 4, 5, 6].map((n) => `<th>${n}</th>`).join('')}<th>Rarity</th><th class="l">Hotspots</th><th>Levski</th></tr></thead><tbody>
           ${ship.map((o) => `<tr class="mn-tr" data-ore="${esc(o.name)}" style="--tc:${TIER_C[o.tier]}"><th class="tc">${esc(o.name)}</th>${[1, 2, 3, 4, 5, 6].map((n) => `<td>${n0(o.rs * n)}</td>`).join('')}
@@ -406,10 +407,33 @@ Views.mining = (() => {
     const ids = new Set(pinned.map((p) => p.id));
     root.querySelectorAll('.mn-sheet [data-ore], .mn-sheet [data-pin]').forEach((r) => r.classList.toggle('pinned', ids.has(pinId(r))));
     const c = root.querySelector('[data-pincount]');
-    if (c) c.innerHTML = pinned.length ? `${pinned.length} pinned · <button class="btn-ghost mn-copy" data-pinclear>Clear pins</button>` : 'Nothing pinned yet';
+    if (c) c.innerHTML = pinned.length ? `${pinned.length} pinned · <button class="btn-ghost mn-copy" data-pinshare title="Everyone in the crew sees them here and can pin them too">Share with the crew</button> · <button class="btn-ghost mn-copy" data-pinclear>Clear pins</button>` : 'Nothing pinned yet';
+    paintCrewPins();
+  }
+  // ---------- pins shared with the crew (src/logic/shares): everyone sees them; Pin these adds them to yours ----------
+  let crewPins = [], crewPinsLoaded = false;
+  async function loadCrewPins() {
+    try { crewPins = ((await App.call('shares.list')).list || []).filter((x) => x.kind === 'pins'); } catch { crewPins = []; }
+    crewPinsLoaded = true;
+    paintCrewPins();
+  }
+  window.addEventListener('crew-share', () => { if (root && root.isConnected) loadCrewPins(); else crewPinsLoaded = false; });
+  const ago = (t) => { const m = Math.round((Date.now() - t) / 60e3); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' }); };
+  function paintCrewPins() {
+    const el = root && root.querySelector('[data-crewpins]');
+    if (!el) return;
+    if (!crewPinsLoaded) { loadCrewPins(); return; }
+    if (!crewPins.length) { el.innerHTML = ''; return; }
+    const have = new Set(pinned.map((p) => p.id));
+    el.innerHTML = `<div class="mn-sec-h">Pins shared with the crew <span class="count">what people are looking for</span></div>
+      ${crewPins.map((x) => `<div class="mn-crewpin"><div><b>${esc(x.mine ? 'You' : x.fromName)}</b> <small>${ago(x.created_at)}${x.note ? ' · ' + esc(x.note) : ''}</small>
+        <div class="mn-crewpin-l">${x.pins.map((p) => `<span class="mn-chip${have.has(p.id) ? ' on' : ''}">📌 ${esc(p.title)}</span>`).join('')}</div></div>
+        <span class="grow"></span>
+        ${deskPins() && x.pins.some((p) => !have.has(p.id)) ? `<button class="btn-secondary" data-pinthese="${esc(x.id)}">Pin these</button>` : ''}
+        ${x.canRemove ? `<button class="btn-ghost" data-unsharepins="${esc(x.id)}" title="${x.mine ? 'Stop sharing' : 'Take it down'}">✕</button>` : ''}</div>`).join('')}`;
   }
   async function loadPins() {
-    if (!deskPins()) return;
+    if (!deskPins()) { paintCrewPins(); return; }
     try { pinned = ((await App.call('game.overlayPrefs')) || {}).pins || []; } catch { pinned = []; }
     markPins();
   }
@@ -429,6 +453,28 @@ Views.mining = (() => {
     const t = e.target;
     // shift+click a cheat sheet row: pin it over the game
     if (e.shiftKey && deskPins() && t.closest('.mn-sheet')) { const row = t.closest('[data-ore],[data-pin]'); if (row) { e.preventDefault(); return togglePin(row); } }
+    if (t.closest('[data-pinshare]')) {
+      try { await App.call('shares.add', { kind: 'pins', pins: pinned }); UI.toast('Shared with the crew', `Your ${pinned.length} pin${pinned.length === 1 ? '' : 's'} show for everyone in Mining › Cheat sheet.`); loadCrewPins(); }
+      catch (err) { UI.toast('Share', err.message, 'error'); }
+      return;
+    }
+    const pt = t.closest('[data-pinthese]');
+    if (pt) {
+      const x = crewPins.find((c) => c.id === pt.dataset.pinthese);
+      if (!x) return;
+      const ids = new Set(pinned.map((p) => p.id)), add = x.pins.filter((p) => !ids.has(p.id));
+      const next = [...pinned, ...add].slice(0, 10);
+      try { pinned = ((await App.call('game.overlayPrefs', { pins: next })) || {}).pins || next; } catch (err) { UI.toast('Pins', err.message, 'error'); return; }
+      markPins();
+      UI.toast('Pinned over the game', pinned.length >= 10 && next.length < pinned.length + add.length ? 'Up to 10 pins: some didn\'t fit.' : `${add.map((p) => p.title).join(', ')} show on the right side of Star Citizen.`);
+      return;
+    }
+    const us = t.closest('[data-unsharepins]');
+    if (us) {
+      try { await App.call('shares.remove', us.dataset.unsharepins); crewPins = crewPins.filter((c) => c.id !== us.dataset.unsharepins); paintCrewPins(); UI.toast('Share removed', 'It no longer shows for the crew.'); }
+      catch (err) { UI.toast('Share', err.message, 'error'); }
+      return;
+    }
     if (t.closest('[data-pinclear]')) { try { pinned = ((await App.call('game.overlayPrefs', { pins: [] })) || {}).pins || []; } catch {} markPins(); UI.toast('Pins', 'Cleared: nothing pinned over the game.'); return; }
     const sys = t.closest('[data-sys]');
     if (sys) { st.sys = sys.dataset.sys; return paint(); }

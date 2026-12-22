@@ -129,3 +129,11 @@
 .mn-sheet tr.pinned { outline: 1px solid rgba(60, 230, 140, 0.55); outline-offset: -1px; background: rgba(60, 230, 140, 0.07); }
 .mn-pinhint { margin: 0 0 10px; }
 .mn-pinhint [data-pincount] { margin-left: 6px; color: var(--accent, #7fd8ff); }
+
+/* pins shared with the crew (Cheat sheet) */
+.mn-crewpins:empty { display: none; }
+.mn-crewpins { margin: 4px 0 14px; }
+.mn-crewpin { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-top: 6px; border: 1px solid rgba(var(--accent-rgb), .18); border-radius: 10px; background: rgba(var(--accent-rgb), .04); }
+.mn-crewpin small { opacity: .7; }
+.mn-crewpin-l { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.mn-crewpin .grow { flex: 1; }
