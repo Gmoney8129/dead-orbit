@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.41.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.42.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 
 **Contents**
 
+- [What's new in 1.42](#whats-new-in-142): pick your starship cursor, a capital ship for donors, 5.0 data refresh, Wikelo checked against the game files
 - [What's new in 1.41](#whats-new-in-141): pin cheat sheet rows to the HUD (Shift+click in Mining › Cheat sheet); the on-screen scan reader is removed
 - [What's new in 1.40](#whats-new-in-140): a Scanner on/off switch, the Scan card stays up, type a bare number into the helper, a You pin on the planet map, bookmarks with directions over the game
 - [What's new in 1.39](#whats-new-in-139): the game link on any PC (game in any folder, Linux Wine setups, scaled displays), scan numbers on pale rocks, scan numbers in the Discord bot
@@ -61,6 +62,14 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.42
+
+- **Pick your starship cursor.** **Settings → Display & Controls → Starship** has a picture of each ship: **Fighter**, **Interceptor** (needle nose, fast nose guns), **Heavy fighter** (four cannons fire together), **Stealth wing** and **Twin boom**.
+- **A capital ship for donors.** Eight turrets that swing toward the target fire a rippling broadside on every click, along with two missiles. Holding the button keeps three turrets firing, and right-click looses a salvo of eight missiles, each locking onto a different enemy. It comes with the donor themes (an Administrator turns them on in Crew Roster).
+- **Star Citizen 5.0 data refreshed.** Every source was checked again; ships, parts, DPS, mining and crafting were already on the installed game build (5.0.0, 13468618). Prices and stock are new, and the wiki ship list works again (263 vehicles).
+- **Wikelo checked against the game files.** Dead Orbit reads Wikelo's contracts from your own Star Citizen files. 68 of Citadel's trades match the game exactly, and 4 are corrected: Clipper Fight Now wants Metamaterial Test #146 and gives +100 reputation, Extra Special Wolf wants #152, and two titles were renamed. 5 trades new in 5.0 are added: **Pitbull No Bark**, **Ironclad Work Harder**, **Ironclad Fight Better**, **Tiburon? You want?** and **Starlite Shine Brighter**.
+- Dead Orbit 1.13 and later on Windows update themselves to 1.42. No crew server SQL this time.
 
 ## What's new in 1.41
 

@@ -1195,6 +1195,9 @@ window.Assistant = (function AssistantModule() {
     // The AI itself: the chat, asking out loud, where answers come from, Discord
     const aiWord = /\b(ai|assistant|bot|chat ?bot)\b/.test(t);
     // the donors' themes
+    // The cursor's ships (Settings → Starship), and the donor capital ship
+    if (/\b(capital ship|dreadnought)\b.{0,30}\b(cursor|donor|unlock|get|settings)\b|\b(cursor|mouse)\b.{0,25}\b(ships?|ship (models?|types?|skins?)|starships?|spaceships?)\b|\b(change|pick|choose|switch|different|other|new|more)\b.{0,20}\b(cursor|starship|spaceship) (ships?|models?|designs?|skins?)\b|\b(ships?|starships?|spaceships?)\b.{0,25}\b(cursor|mouse)\b|\bstarship picker\b/.test(t))
+      return say('settings', 'Pick the ship your cursor flies in <b>Settings → Display &amp; Controls → Starship</b>: <b>Fighter</b> (twin wing guns), <b>Interceptor</b> (needle nose, fast nose guns), <b>Heavy fighter</b> (four cannons fire together), <b>Stealth wing</b> and <b>Twin boom</b>. The <b>Capital ship</b> is for people who donated: eight turrets fire a broadside on every click with two missiles, holding the button keeps three turrets firing, and right-click looses a salvo of eight lock-on missiles. Donate, then tell an Administrator; it comes with the donor themes.');
     if (/\brainbow rgb\b|\bdonor gold\b|\b(rainbow|rgb|gold|golden|donor'?s?|donators?'?) (colou?r )?themes?\b|\bthemes? (for|if|when|after) .{0,20}\bdonat/.test(t))
       return say('settings', 'The <b>Rainbow RGB</b> and <b>Donor Gold</b> themes are for people who donated to Dead Orbit. Donate with the button under <b>Support Dead Orbit</b> in Settings, then tell an Administrator. <b>Administrators:</b> open <b>Crew Roster → Rank &amp; permissions</b> on the person’s card and tick <b>Donor themes</b>. They then pick one under <b>Theme Selection</b> in Settings.');
     // chipping in for the app

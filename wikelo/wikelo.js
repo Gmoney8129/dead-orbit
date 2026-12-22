@@ -43,7 +43,7 @@ Views.wikelo = (() => {
           ${DataSync.button('wikelo')}
         </div>
         <div class="wk-main" id="wk-main"></div>
-        <div class="mn-credit">Trades and items: <b>Citadel</b> (citadelsc.com/en/wikelo), dated ${esc(D.at ? new Date(D.at).toLocaleDateString() : '—')}. Wikelo's recipes change between patches: check in game.</div>
+        <div class="mn-credit">Trades and items: <b>Citadel</b> (citadelsc.com/en/wikelo), dated ${esc(D.at ? new Date(D.at).toLocaleDateString() : '—')}${D.game ? `, checked against the Star Citizen game files (${esc(D.game)}): where they differ the game wins, and trades the game has that Citadel doesn't list yet are added` : ''}. Wikelo's recipes change between patches: check in game.</div>
       </div>`;
     const box = root.querySelector('.wk');
     box.addEventListener('click', onClick);
@@ -124,7 +124,7 @@ Views.wikelo = (() => {
     const p = progress(t), on = tracked.has(t.slug);
     box.innerHTML = `
       <div class="mn-ore-head"><span class="wk-cat big c-${esc(t.cat.toLowerCase())}">${esc(t.cat.slice(0, 1))}</span>
-        <div class="grow"><h2>${esc(t.name)}</h2><div class="mn-tags"><span class="mn-tag">“${esc(t.contract)}” contract</span><span class="mn-tag">${esc(t.cat)}</span>${t.rank ? `<span class="mn-tag haz">Rank: ${esc(t.rank)}</span>` : ''}</div></div>
+        <div class="grow"><h2>${esc(t.name)}</h2><div class="mn-tags"><span class="mn-tag">“${esc(t.contract)}” contract</span><span class="mn-tag">${esc(t.cat)}</span>${t.rank ? `<span class="mn-tag haz">Rank: ${esc(t.rank)}</span>` : ''}${t.game === 'added' ? '<span class="mn-tag">New in the game files</span>' : t.game === 'fixed' ? '<span class="mn-tag">Corrected from the game files</span>' : ''}</div></div>
         <button class="btn-secondary wk-track ${on ? 'on' : ''}" data-track="${esc(t.slug)}">${on ? '★ Tracking' : '☆ Track this trade'}</button>
       </div>
       <div class="mn-stats">
@@ -137,7 +137,7 @@ Views.wikelo = (() => {
       ${t.prereq.length ? `<div class="mn-hint">Needs first: ${t.prereq.map(esc).join(', ')}</div>` : ''}
       <div class="wk-prog"><div class="wk-bar"><i style="width:${Math.round(p.pct * 100)}%"></i></div><span><b>${Math.round(p.pct * 100)}%</b> · ${p.done}/${p.total} items gathered</span></div>
       <div class="mn-sec"><div class="mn-sec-h">To bring back <span class="count">counts are shared across trades: set what you're holding</span>
-        <button class="btn-secondary mn-copy" data-open="${esc('https://www.citadelsc.com/en/wikelo/' + t.slug)}">Open on Citadel ↗</button></div>
+        ${t.game === 'added' ? '' : `<button class="btn-secondary mn-copy" data-open="${esc('https://www.citadelsc.com/en/wikelo/' + t.slug)}">Open on Citadel ↗</button>`}</div>
         ${t.items.map(([k, q]) => {
           const it = D.items[k] || { name: k, how: [], where: [], spots: [], src: [] };
           const h = have(k), left = Math.max(0, q - h), others = (USED[k] || []).filter((x) => x.slug !== t.slug);

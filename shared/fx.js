@@ -317,7 +317,7 @@ window.FX = (() => {
   }
 
   addEventListener('pointerdown', (e) => {
-    const t = e.target.closest('button, .day, .card, .crew-card, .hsel-opt');
+    const t = e.target && e.target.closest ? e.target.closest('button, .day, .card, .crew-card, .hsel-opt') : null;
     if (!t || t.disabled) return;
     const r = document.createElement('i');
     r.className = 'ripple';

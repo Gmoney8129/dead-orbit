@@ -17,8 +17,9 @@ window.ShipCursor = (() => {
   const ship = { x: -200, y: -200, vx: 0, vy: 0, hd: -2.356, bank: 0, roll: -1, recoil: 0 };
   let aim = -2.356; // angle from the ship to the pointer
   const HOME = -2.356; // parked below-right of the pointer, nose up-left like an arrow
-  const S = 1.35; // ship size
-  const D = 44; // how far behind the pointer the ship flies
+  // The ship you fly (Settings → Starship): its size S, how far behind the pointer it flies (D),
+  // its guns and engines (ship units, nose along +x) and how it shoots. See MODELS below.
+  let model = null, S = 1.35, D = 44;
   let lastMove = 0, raf = 0, last = 0, spin = 0, gun = 1;
   const lasers = [], parts = [], flashes = [];
 
@@ -132,21 +133,34 @@ window.ShipCursor = (() => {
   addEventListener('dblclick', () => { if (on && !textMode) { ship.roll = 0; wake(); } });
   function stopAuto() { clearTimeout(autoT); clearInterval(auto); auto = 0; downAt = null; }
 
-  // The guns sit on the wing roots; with the ship banked they close in.
-  function gunAt(side) {
-    const c = Math.cos(ship.hd), s = Math.sin(ship.hd), y = side * 8.5 * S * Math.cos(bankAngle());
-    return { x: ship.x + c * 3 * S - s * y, y: ship.y + s * 3 * S + c * y };
+  // Where a gun (or engine) of the ship is on screen; with the ship banked they close in.
+  function shipPoint([gx, gy]) {
+    const c = Math.cos(ship.hd), s = Math.sin(ship.hd), y = gy * S * Math.cos(bankAngle());
+    return { x: ship.x + c * gx * S - s * y, y: ship.y + s * gx * S + c * y };
   }
+  const gunAt = (i) => shipPoint(model.guns[((i % model.guns.length) + model.guns.length) % model.guns.length]);
+  // A click fires the model's volley (two guns, or every gun); holding fires one gun after another
+  // (the capital ship: three at a time). The capital ship's broadside ripples down its turrets,
+  // spread round the reticle, and a click also sends a pair of missiles.
   function fire(n) {
-    const sides = n === 2 ? [-1, 1] : [(gun = -gun)];
-    for (const side of sides) {
-      const g = gunAt(side);
-      const tx = m.x + (n === 1 ? (Math.random() - 0.5) * 6 : 0), ty = m.y + (n === 1 ? (Math.random() - 0.5) * 6 : 0);
-      lasers.push({ x0: g.x, y0: g.y, x1: tx, y1: ty, t: 0, hit: false, side });
-    }
+    const G = model.guns.length;
+    const list = n === 2 ? (model.volley ? [...Array(G).keys()] : [0, G - 1]) : [...Array(model.perTick || 1)].map(() => (gun = (gun + 1) % G));
+    const spread = model.spread || (n === 1 ? 6 : 0);
+    list.forEach((i, k) => {
+      const shoot = () => {
+        if (!on) return;
+        const g = gunAt(i);
+        const tx = m.x + (spread ? (Math.random() - 0.5) * spread : 0), ty = m.y + (spread ? (Math.random() - 0.5) * spread : 0);
+        lasers.push({ x0: g.x, y0: g.y, x1: tx, y1: ty, t: 0, hit: false, col: model.beam });
+        wake();
+      };
+      if (model.ripple && k) setTimeout(shoot, k * model.ripple); else shoot();
+    });
     ship.recoil = 1;
-    ship.vx -= Math.cos(ship.hd) * 70; ship.vy -= Math.sin(ship.hd) * 70;
+    const kick = model.kick ?? 70;
+    ship.vx -= Math.cos(ship.hd) * kick; ship.vy -= Math.sin(ship.hd) * kick;
     if (window.FX) FX.sound('laser');
+    if (n === 2 && model.clickMissiles) salvo(model.clickMissiles, false);
     wake();
   }
 
@@ -167,14 +181,38 @@ window.ShipCursor = (() => {
   }
   function launch() {
     const now = performance.now();
-    if (now - lastMissile < 400) return;
+    if (now - lastMissile < (model.salvo ? 900 : 400)) return;
     lastMissile = now;
+    if (model.salvo) { salvo(model.salvo, true); return; }
     const tgt = pickTarget(m.x, m.y);
-    const g = gunAt(pod = -pod), a = ship.hd + pod * 0.9;
+    pod = -pod;
+    const g = gunAt(pod < 0 ? 0 : model.guns.length - 1), a = ship.hd + pod * 0.9;
     missiles.push({ x: g.x, y: g.y, hd: a, speed: 170, t: 0, tgt, aimX: m.x, aimY: m.y, done: false });
     ship.recoil = 0.6;
     if (window.FX) { FX.sound('missile'); if (tgt) setTimeout(() => FX.sound('lock'), 70); }
     wake();
+  }
+  // Several missiles from the capital ship's launch bays, one after another: each locks onto a
+  // different enemy (nearest the reticle first) or, with none about, bursts round the reticle.
+  function salvo(n, loud) {
+    const live = foes.filter((f) => f.hp > 0 && f.x > -30 && f.x < W + 30 && f.y > -30 && f.y < H + 30)
+      .sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y));
+    const bays = model.bays || [model.guns[0], model.guns[model.guns.length - 1]];
+    const ax = m.x, ay = m.y;
+    for (let i = 0; i < n; i++) {
+      setTimeout(() => {
+        if (!on) return;
+        const side = i % 2 ? 1 : -1;
+        const g = shipPoint(bays[i % bays.length]);
+        const tgt = live.length ? live[i % live.length] : null;
+        const r = n > 2 ? 26 + (i % 3) * 12 : 10, a0 = (i / n) * Math.PI * 2;
+        missiles.push({ x: g.x, y: g.y, hd: ship.hd + side * (1.2 + Math.random() * 0.5), speed: 150, t: 0, tgt, aimX: ax + Math.cos(a0) * r, aimY: ay + Math.sin(a0) * r, done: false });
+        if (window.FX && (loud || i === 0)) FX.sound('missile');
+        wake();
+      }, i * 70);
+    }
+    if (window.FX && live.length) setTimeout(() => FX.sound('lock'), 90);
+    ship.recoil = 0.8;
   }
   function blast(x, y) {
     burst(x, y, 34, 250, 0.75, 'o');
@@ -219,7 +257,7 @@ window.ShipCursor = (() => {
     // what you were pointing at.
     if (now - lastMove > 900 && inside) aim = toward(aim, HOME, 2.4 * dt);
     const tx = m.x - Math.cos(aim) * D, ty = m.y - Math.sin(aim) * D;
-    const k = 330, c = 2 * Math.sqrt(k) * 0.72;
+    const k = model.k || 330, c = 2 * Math.sqrt(k) * 0.72;
     ship.vx += ((tx - ship.x) * k - ship.vx * c) * dt;
     ship.vy += ((ty - ship.y) * k - ship.vy * c) * dt;
     ship.x += ship.vx * dt; ship.y += ship.vy * dt;
@@ -236,9 +274,9 @@ window.ShipCursor = (() => {
     const sp = Math.hypot(ship.vx, ship.vy);
     if (sp > 140 && inside && lively() && parts.length < 260) {
       const c2 = Math.cos(ship.hd), s2 = Math.sin(ship.hd);
-      for (const side of [-1, 1]) {
-        const y = side * 2.6 * S * Math.cos(bankAngle());
-        parts.push({ x: ship.x - c2 * 11 * S - s2 * y, y: ship.y - s2 * 11 * S + c2 * y, vx: -c2 * 60 + (Math.random() - 0.5) * 30, vy: -s2 * 60 + (Math.random() - 0.5) * 30, t: 0, life: 0.28 + Math.random() * 0.15, r: 1 + Math.random(), col: 'a' });
+      for (const e of model.engines) {
+        const p = shipPoint(e);
+        parts.push({ x: p.x, y: p.y, vx: -c2 * 60 + (Math.random() - 0.5) * 30, vy: -s2 * 60 + (Math.random() - 0.5) * 30, t: 0, life: 0.28 + Math.random() * 0.15, r: (1 + Math.random()) * (model.big ? 1.6 : 1), col: 'a' });
       }
     }
 
@@ -430,9 +468,9 @@ window.ShipCursor = (() => {
     const ux = (l.x1 - l.x0) / len, uy = (l.y1 - l.y0) / len;
     if (!l.hit) { // the bolt on its way
       const head = Math.min(1, l.t / 0.06) * len, tail = Math.max(0, head - 22);
-      seg(l.x0 + ux * tail, l.y0 + uy * tail, l.x0 + ux * head, l.y0 + uy * head, 1);
+      seg(l.x0 + ux * tail, l.y0 + uy * tail, l.x0 + ux * head, l.y0 + uy * head, 1, l.col);
     } else { // the beam it leaves behind, fading
-      seg(l.x0, l.y0, l.x1, l.y1, Math.max(0, 1 - (l.t - 0.06) / 0.1) * 0.55);
+      seg(l.x0, l.y0, l.x1, l.y1, Math.max(0, 1 - (l.t - 0.06) / 0.1) * 0.55, l.col);
     }
     if (l.t < 0.05) { // muzzle flash
       const a = 1 - l.t / 0.05;
@@ -440,12 +478,13 @@ window.ShipCursor = (() => {
       ctx.beginPath(); ctx.arc(l.x0, l.y0, 3.5 * a + 1, 0, Math.PI * 2); ctx.fill();
     }
   }
-  function seg(x0, y0, x1, y1, a) {
+  function seg(x0, y0, x1, y1, a, col) {
     if (a <= 0) return;
+    const c = col || '255,55,90'; // a model's own beam colour, else red
     ctx.lineCap = 'round';
-    ctx.strokeStyle = `rgba(255,40,80,${0.35 * a})`; ctx.lineWidth = 7;
+    ctx.strokeStyle = `rgba(${c},${0.35 * a})`; ctx.lineWidth = 7;
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-    ctx.strokeStyle = `rgba(255,70,100,${0.9 * a})`; ctx.lineWidth = 3;
+    ctx.strokeStyle = `rgba(${c},${0.9 * a})`; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
     ctx.strokeStyle = `rgba(255,235,240,${a})`; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
@@ -461,43 +500,143 @@ window.ShipCursor = (() => {
     ctx.scale(S, S * (roll === 0 ? 0.001 : roll));
 
     // Engine flames, longer with speed, flickering.
-    const fl = 5 + Math.min(14, sp * 0.03) + (Math.sin(now / 37) + Math.sin(now / 23)) * 1.2;
-    ctx.globalCompositeOperation = 'lighter';
-    for (const y of [-2.6, 2.6]) {
-      const g = ctx.createLinearGradient(-11, 0, -11 - fl, 0);
-      g.addColorStop(0, 'rgba(255,255,255,0.95)');
-      g.addColorStop(0.3, `rgba(${accent},0.85)`);
-      g.addColorStop(1, `rgba(${accent},0)`);
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.moveTo(-10.5, y - 1.7); ctx.lineTo(-11 - fl, y); ctx.lineTo(-10.5, y + 1.7); ctx.closePath(); ctx.fill();
-    }
-    ctx.globalCompositeOperation = 'source-over';
-
-    // Hull: a swept-wing fighter, nose along +x.
-    ctx.beginPath();
-    ctx.moveTo(15, 0);
-    ctx.lineTo(5, -3); ctx.lineTo(-1, -11.5); ctx.lineTo(-7, -11.5); ctx.lineTo(-4.5, -4.5);
-    ctx.lineTo(-11, -4.5); ctx.lineTo(-11, 4.5); ctx.lineTo(-4.5, 4.5);
-    ctx.lineTo(-7, 11.5); ctx.lineTo(-1, 11.5); ctx.lineTo(5, 3);
-    ctx.closePath();
-    const hull = ctx.createLinearGradient(0, -12, 0, 12);
-    hull.addColorStop(0, '#f2f6fb'); hull.addColorStop(0.5, '#b9c4d2'); hull.addColorStop(1, '#6d7a8c');
-    ctx.fillStyle = hull;
-    ctx.shadowColor = `rgba(${accent},0.7)`; ctx.shadowBlur = 8;
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(5,8,14,0.85)'; ctx.stroke();
-    // Wing stripes and guns.
-    ctx.strokeStyle = `rgb(${accent})`; ctx.lineWidth = 1.3;
-    ctx.beginPath(); ctx.moveTo(-1.5, -9.5); ctx.lineTo(-5.5, -9.5); ctx.moveTo(-1.5, 9.5); ctx.lineTo(-5.5, 9.5); ctx.stroke();
-    ctx.fillStyle = '#3a4352';
-    ctx.fillRect(-2, -9.3, 6, 1.4); ctx.fillRect(-2, 7.9, 6, 1.4);
-    // Cockpit.
-    ctx.fillStyle = `rgb(${accent})`;
-    ctx.beginPath(); ctx.ellipse(4.5, 0, 3.6, 1.7, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    ctx.beginPath(); ctx.ellipse(5.6, -0.5, 1.3, 0.6, 0, 0, Math.PI * 2); ctx.fill();
+    const fl = (5 + Math.min(14, sp * 0.03) + (Math.sin(now / 37) + Math.sin(now / 23)) * 1.2) * (model.flame || 1);
+    flames(ctx, model, fl);
+    model.hull(ctx, accent, now, turretAim());
     ctx.restore();
+  }
+  function flames(c, md, fl) {
+    c.globalCompositeOperation = 'lighter';
+    const w = md.big ? 2.6 : 1.7;
+    for (const [ex, ey] of md.engines) {
+      const g = c.createLinearGradient(ex, 0, ex - fl, 0);
+      g.addColorStop(0, 'rgba(255,255,255,0.95)');
+      g.addColorStop(0.3, `rgba(${md.glow || accent},0.85)`);
+      g.addColorStop(1, `rgba(${md.glow || accent},0)`);
+      c.fillStyle = g;
+      c.beginPath(); c.moveTo(ex + 0.5, ey - w); c.lineTo(ex - fl, ey); c.lineTo(ex + 0.5, ey + w); c.closePath(); c.fill();
+    }
+    c.globalCompositeOperation = 'source-over';
+  }
+  // The capital ship's turrets swing toward the enemy nearest the reticle, else the reticle.
+  function turretAim() {
+    const f = pickTarget(m.x, m.y), tx = f ? f.x : m.x, ty = f ? f.y : m.y;
+    return wrap(Math.atan2(ty - ship.y, tx - ship.x) - ship.hd);
+  }
+
+  // ---- the ships (Settings → Starship); hulls drawn nose along +x, in ship units ----
+  const metal = (c, top, mid, bot, y0 = -12, y1 = 12) => { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, top); g.addColorStop(0.5, mid); g.addColorStop(1, bot); return g; };
+  function skin(c, acc, fill, glowA = 0.7) {
+    c.fillStyle = fill; c.shadowColor = `rgba(${acc},${glowA})`; c.shadowBlur = 8; c.fill(); c.shadowBlur = 0;
+    c.lineWidth = 1; c.strokeStyle = 'rgba(5,8,14,0.85)'; c.stroke();
+  }
+  function canopy(c, acc, x, rx, ry) {
+    c.fillStyle = `rgb(${acc})`; c.beginPath(); c.ellipse(x, 0, rx, ry, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.75)'; c.beginPath(); c.ellipse(x + rx * 0.3, -ry * 0.3, rx * 0.36, ry * 0.36, 0, 0, Math.PI * 2); c.fill();
+  }
+  const poly = (c, pts) => { c.beginPath(); c.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.closePath(); };
+  const mirror = (half) => { const out = [...half]; for (let i = half.length - 2; i >= 0; i -= 2) if (half[i + 1] !== 0) out.push(half[i], -half[i + 1]); return out; };
+  const MODELS = {
+    fighter: { name: 'Fighter', note: 'Swept wings, twin wing guns', S: 1.35, D: 44, guns: [[3, -8.5], [3, 8.5]], engines: [[-11, -2.6], [-11, 2.6]],
+      hull(c, acc) {
+        poly(c, [15, 0, 5, -3, -1, -11.5, -7, -11.5, -4.5, -4.5, -11, -4.5, -11, 4.5, -4.5, 4.5, -7, 11.5, -1, 11.5, 5, 3]);
+        skin(c, acc, metal(c, '#f2f6fb', '#b9c4d2', '#6d7a8c'));
+        c.strokeStyle = `rgb(${acc})`; c.lineWidth = 1.3;
+        c.beginPath(); c.moveTo(-1.5, -9.5); c.lineTo(-5.5, -9.5); c.moveTo(-1.5, 9.5); c.lineTo(-5.5, 9.5); c.stroke();
+        c.fillStyle = '#3a4352'; c.fillRect(-2, -9.3, 6, 1.4); c.fillRect(-2, 7.9, 6, 1.4);
+        canopy(c, acc, 4.5, 3.6, 1.7);
+      } },
+    interceptor: { name: 'Interceptor', note: 'A needle nose, fast nose guns', S: 1.35, D: 46, guns: [[15, -1.4], [15, 1.4]], engines: [[-13, 0]], flame: 1.4, perTick: 1, k: 420,
+      hull(c, acc) {
+        poly(c, mirror([19, 0, 8, -2, 0, -3, -6, -9, -9, -9, -8, -3, -13, -2.5, -13, 0]));
+        skin(c, acc, metal(c, '#e9eef6', '#a9b6c8', '#5b6778', -9, 9));
+        c.fillStyle = '#2c3442'; c.fillRect(12, -1.9, 6, 1); c.fillRect(12, 0.9, 6, 1);
+        c.strokeStyle = `rgb(${acc})`; c.lineWidth = 1.1; c.beginPath(); c.moveTo(-4, -6.5); c.lineTo(-8, -7.5); c.moveTo(-4, 6.5); c.lineTo(-8, 7.5); c.stroke();
+        canopy(c, acc, 5, 3.4, 1.4);
+      } },
+    heavy: { name: 'Heavy fighter', note: 'Broad wings, four cannons fire together', S: 1.4, D: 50, guns: [[5, -13], [7, -6.5], [7, 6.5], [5, 13]], engines: [[-12, -4], [-12, 0], [-12, 4]], volley: true, kick: 90, k: 280,
+      hull(c, acc) {
+        poly(c, mirror([14, 0, 8, -4, 4, -7, 2, -15, -4, -15, -6, -7, -12, -6, -12, 0]));
+        skin(c, acc, metal(c, '#dfe5ec', '#9aa6b5', '#566173', -15, 15));
+        c.fillStyle = '#353d4a'; for (const y of [-13.6, -7.1, 5.9, 12.4]) c.fillRect(1, y, 7, 1.3);
+        c.strokeStyle = `rgb(${acc})`; c.lineWidth = 1.4; c.beginPath(); c.moveTo(0, -11); c.lineTo(-3.5, -11); c.moveTo(0, 11); c.lineTo(-3.5, 11); c.stroke();
+        c.fillStyle = '#4a5466'; c.fillRect(-9, -2.2, 7, 4.4);
+        canopy(c, acc, 6, 3.4, 2);
+      } },
+    stealth: { name: 'Stealth wing', note: 'A dark flying wing with a faint glow', S: 1.4, D: 46, guns: [[2, -9], [2, 9]], engines: [[-8, -3.2], [-8, 3.2]], flame: 0.8,
+      hull(c, acc) {
+        poly(c, mirror([14, 0, -4, -14, -8, -13, -6, -7, -9, -4, -7, 0]));
+        skin(c, acc, metal(c, '#4b5363', '#2a303b', '#14181f', -14, 14), 0.9);
+        c.strokeStyle = `rgba(${acc},0.9)`; c.lineWidth = 0.9;
+        c.beginPath(); c.moveTo(12, 0); c.lineTo(-3, -12); c.moveTo(12, 0); c.lineTo(-3, 12); c.stroke();
+        c.fillStyle = `rgba(${acc},0.85)`; c.beginPath(); c.moveTo(7, 0); c.lineTo(2, -2); c.lineTo(0, 0); c.lineTo(2, 2); c.closePath(); c.fill();
+      } },
+    twinboom: { name: 'Twin boom', note: 'Two hulls, guns on each nose', S: 1.4, D: 48, guns: [[11, -7], [11, 7]], engines: [[-13, -7], [-13, 7]],
+      hull(c, acc) {
+        c.fillStyle = '#3d4655'; c.fillRect(-4, -7, 6, 14); // the wing between the booms
+        for (const y of [-7, 7]) {
+          poly(c, [12, y, 6, y - 2.6, -12, y - 2.6, -13, y, -12, y + 2.6, 6, y + 2.6]);
+          skin(c, acc, metal(c, '#eef2f8', '#b4bfcd', '#667386', y - 3, y + 3));
+          c.strokeStyle = `rgb(${acc})`; c.lineWidth = 1.1; c.beginPath(); c.moveTo(-2, y); c.lineTo(-9, y); c.stroke();
+        }
+        poly(c, [9, 0, 4, -2.6, -5, -2.6, -5, 2.6, 4, 2.6]);
+        skin(c, acc, metal(c, '#f2f6fb', '#b9c4d2', '#6d7a8c', -3, 3));
+        canopy(c, acc, 4, 3, 1.5);
+      } },
+    // For donors: a capital ship. Eight turrets fire a rippling broadside on every click (with two
+    // missiles), holding the button keeps three turrets firing, and right-click looses eight missiles.
+    capital: { name: 'Capital ship', note: 'Donors only: eight turrets and missile salvos', donor: true, big: true,
+      S: 1.6, D: 82, k: 150, kick: 12, volley: true, ripple: 22, spread: 26, perTick: 3, clickMissiles: 2, salvo: 8, beam: '255,205,90', glow: '255,190,90', flame: 1.5,
+      guns: [[16, -4.5], [16, 4.5], [8, -7.5], [8, 7.5], [-1, -9], [-1, 9], [-10, -8], [-10, 8]],
+      bays: [[2, -10.5], [2, 10.5], [-6, -10.5], [-6, 10.5]],
+      engines: [[-21, -6], [-21, -2], [-21, 2], [-21, 6]],
+      hull(c, acc, now, tAim) {
+        // hull: a long armoured wedge
+        poly(c, mirror([28, 0, 20, -3.5, 10, -8, -2, -11, -16, -11, -21, -8, -21, 0]));
+        skin(c, '255,190,80', metal(c, '#e8ebf0', '#9aa3b1', '#4d5566', -11, 11), 0.9);
+        // gold trim and armour plates
+        c.strokeStyle = 'rgba(255,205,90,0.95)'; c.lineWidth = 0.8;
+        c.beginPath(); c.moveTo(26, 0); c.lineTo(-19, 0); c.moveTo(18, -3.2); c.lineTo(-2, -9.6); c.lineTo(-16, -9.6); c.moveTo(18, 3.2); c.lineTo(-2, 9.6); c.lineTo(-16, 9.6); c.stroke();
+        c.strokeStyle = 'rgba(10,14,20,0.55)'; c.lineWidth = 0.6;
+        for (const x of [12, 4, -4, -12]) { c.beginPath(); c.moveTo(x, -8.5 + Math.max(0, x - 4) * 0.5); c.lineTo(x, 8.5 - Math.max(0, x - 4) * 0.5); c.stroke(); }
+        // the bridge tower
+        poly(c, [-6, 0, -9, -3.2, -16, -3.2, -16, 3.2, -9, 3.2]);
+        skin(c, '255,190,80', metal(c, '#f4f6f9', '#b3bcc9', '#606a7b', -3.2, 3.2), 0.6);
+        c.fillStyle = `rgb(${acc})`; c.fillRect(-9.5, -1.8, 1.2, 3.6);
+        // lit windows along the sides, twinkling
+        for (let i = 0; i < 9; i++) {
+          const x = 14 - i * 3.4, a = 0.55 + 0.45 * Math.sin(now / 300 + i * 1.7);
+          c.fillStyle = `rgba(255,225,150,${a})`; c.fillRect(x, -6.6 + Math.max(0, x - 6) * 0.35, 1, 0.8); c.fillRect(x, 5.8 - Math.max(0, x - 6) * 0.35, 1, 0.8);
+        }
+        // turrets that swing toward the target
+        for (const [gx, gy] of this.guns) {
+          c.save(); c.translate(gx, gy * 0.82);
+          c.fillStyle = '#2f3644'; c.beginPath(); c.arc(0, 0, 1.9, 0, Math.PI * 2); c.fill();
+          c.strokeStyle = 'rgba(255,205,90,0.9)'; c.lineWidth = 0.5; c.stroke();
+          c.rotate(tAim || 0); c.fillStyle = '#c9ced8'; c.fillRect(0, -0.5, 3.6, 1);
+          c.restore();
+        }
+        // missile bay doors
+        c.fillStyle = 'rgba(255,90,70,0.9)'; for (const [bx, by] of this.bays) c.fillRect(bx - 1.2, by * 0.88 - 0.4, 2.4, 0.8);
+      } },
+  };
+  const MODEL_IDS = Object.keys(MODELS);
+  function useModel(id) {
+    model = MODELS[id] || MODELS.fighter;
+    S = model.S; D = model.D; gun = 0;
+  }
+  useModel('fighter');
+  // A still picture of a ship, for the Settings picker.
+  function preview(canvas, id) {
+    const md = MODELS[id] || MODELS.fighter, c = canvas.getContext('2d'), r = Math.min(2, window.devicePixelRatio || 1);
+    const w = canvas.clientWidth || canvas.width, h = canvas.clientHeight || canvas.height;
+    canvas.width = w * r; canvas.height = h * r;
+    c.setTransform(r, 0, 0, r, 0, 0); c.clearRect(0, 0, w, h);
+    const span = md.big ? 52 : 34, k = Math.min(w, h) / span;
+    c.save(); c.translate(w / 2 + (md.big ? 4 : 2) * k, h / 2); c.rotate(-0.5); c.scale(k, k);
+    flames(c, md, md.big ? 9 : 6);
+    md.hull(c, accent, performance.now(), 0);
+    c.restore();
   }
 
   // A raider: dark crimson hull with forward claws, a red eye and red engines.
@@ -645,6 +784,10 @@ window.ShipCursor = (() => {
       else { lastTarget = null; draw(performance.now()); wake(); planSpawn(true); }
     },
     tint(rgb) { accent = rgb; }, // Rainbow RGB theme
+    // Settings → Starship: which ship you fly ('capital' is for donors; the caller checks).
+    model(id) { const was = model; useModel(id); if (model !== was && on) { lasers.length = 0; draw(performance.now()); wake(); } },
+    get models() { return MODEL_IDS.map((id) => ({ id, name: MODELS[id].name, note: MODELS[id].note, donor: !!MODELS[id].donor })); },
+    preview,
     get on() { return on; },
     // Settings → Enemy ships.
     enemies(want) { const v = want !== false; if (v === enemiesOn) return; enemiesOn = v; if (!v) { clearTimeout(spawnT); foes.length = bolts.length = 0; } else planSpawn(true); },

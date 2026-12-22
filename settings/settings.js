@@ -64,6 +64,13 @@ Views.settings = (() => {
               ${tog('p-foes', p.enemies !== false, `Enemy ships to shoot down: click for lasers, right-click for a lock-on missile (${(window.ShipCursor && ShipCursor.kills) || 0} kills so far)`)}
               ${tog('p-clock', !!p.clock24, '24-hour clock (13:00 instead of 1:00 PM)')}
             </div>
+            ${window.ShipCursor && ShipCursor.models ? `<div class="label ship-pick-h">Starship <small>the ship your cursor flies</small></div>
+            <div class="ship-grid">${ShipCursor.models.map((s) => (s.donor && !App.S.me.rainbow ? `
+              <button type="button" class="ship-card locked" data-shiplocked="${esc(s.name)}" title="For people who donated to Dead Orbit">
+                <canvas data-shipprev="${s.id}"></canvas><b>${esc(s.name)} ${icons.lock}</b><small>${esc(s.note)}</small></button>` : `
+              <label class="ship-card ${(p.shipModel || 'fighter') === s.id ? 'on' : ''} ${s.donor ? 'donor' : ''}" title="${esc(s.note)}">
+                <input type="radio" name="shipmodel" value="${s.id}" ${(p.shipModel || 'fighter') === s.id ? 'checked' : ''}>
+                <canvas data-shipprev="${s.id}"></canvas><b>${esc(s.name)}</b><small>${esc(s.note)}</small></label>`)).join('')}</div>` : ''}
             <button class="btn-ghost" id="disp-reset" style="margin-top:14px">Reset display to defaults</button>
           </section>
 
@@ -167,7 +174,7 @@ Views.settings = (() => {
           <section class="panel" style="--i:5">
             <div class="panel-title">Support Dead Orbit</div>
             <p class="hint">Dead Orbit is free. If you want to chip in, donations go through PayPal, in your browser: <b>${esc(App.DONATE_URL.replace('https://www.', ''))}</b></p>
-            <p class="hint">${App.S.me.rainbow ? 'You have the donor themes, <b>Rainbow RGB</b> and <b>Donor Gold</b>. Thank you!' : 'People who donate get two themes, <b>Rainbow RGB</b> and <b>Donor Gold</b>. Tell an Administrator after you donate, and they turn it on for you.'}</p>
+            <p class="hint">${App.S.me.rainbow ? 'You have the donor themes, <b>Rainbow RGB</b> and <b>Donor Gold</b>, and the <b>capital ship</b> cursor. Thank you!' : 'People who donate get two themes, <b>Rainbow RGB</b> and <b>Donor Gold</b>, and the <b>capital ship</b> cursor (eight turrets and missile salvos). Tell an Administrator after you donate, and they turn it on for you.'}</p>
             <div class="console-actions"><button class="btn-secondary" id="donate">Donate with PayPal</button></div>
           </section>
 
@@ -252,6 +259,18 @@ Views.settings = (() => {
     root.querySelector('#p-motion').addEventListener('change', (e) => savePrefs({ motion: e.target.checked }));
     root.querySelector('#p-sound').addEventListener('change', (e) => savePrefs({ sound: e.target.checked }));
     root.querySelector('#p-ship').addEventListener('change', (e) => savePrefs({ shipCursor: e.target.checked }));
+    // Starship picker: a picture of each ship; the capital ship is for donors.
+    UI.$$('[data-shipprev]', root).forEach((cv) => requestAnimationFrame(() => ShipCursor.preview(cv, cv.dataset.shipprev)));
+    UI.$$('input[name="shipmodel"]', root).forEach((r) => r.addEventListener('change', async () => {
+      UI.$$('.ship-card', root).forEach((c) => c.classList.toggle('on', c.contains(r)));
+      await savePrefs({ shipModel: r.value, ...(App.S.prefs.shipCursor === false ? { shipCursor: true } : {}) });
+      if (App.S.prefs.shipCursor !== false) root.querySelector('#p-ship').checked = true;
+      FX.sound('confirm');
+    }));
+    UI.$$('[data-shiplocked]', root).forEach((b) => b.addEventListener('click', () => {
+      UI.toast(`The ${b.dataset.shiplocked.toLowerCase()} is for donors`, App.S.me.role === 'Administrator' ? 'Turn it on for yourself or anyone who donated: Crew Roster, Rank & permissions, Donor themes (it comes with them).' : 'Donate, then tell an Administrator. They turn it on for you, with the donor themes.', 'info', null, 9000);
+      root.querySelector('#donate').closest('.panel').scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }));
     root.querySelector('#p-foes').addEventListener('change', (e) => savePrefs({ enemies: e.target.checked }));
     root.querySelector('#p-clock').addEventListener('change', async (e) => {
       await savePrefs({ clock24: e.target.checked });

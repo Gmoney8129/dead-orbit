@@ -138,3 +138,19 @@ button.theme-card { font: inherit; color: inherit; text-align: left; }
 .gd-prev { background: radial-gradient(circle at 80% 20%, rgba(255, 200, 60, 0.35), transparent 60%), #060403; }
 .gd-prev i { background: linear-gradient(180deg, rgba(255, 236, 170, 0.18), rgba(34, 25, 6, 0.9)); border: 1px solid #ffd863; }
 .gd-prev b { display: none !important; }
+
+/* Starship picker (the cursor's ship) */
+.ship-pick-h { margin: 16px 0 8px; display: block; }
+.ship-pick-h small { opacity: 0.6; font-weight: 400; margin-left: 6px; text-transform: none; letter-spacing: 0; }
+.ship-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.ship-card { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 12px; cursor: pointer; text-align: left;
+  background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); color: inherit; font: inherit; transition: transform 0.15s, border-color 0.15s; }
+.ship-card:hover { border-color: rgba(var(--accent-rgb), 0.35); transform: translateY(-2px); }
+.ship-card.on { border-color: rgba(var(--accent-rgb), 0.9); box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.25); }
+.ship-card input { position: absolute; opacity: 0; pointer-events: none; }
+.ship-card canvas { width: 100%; height: 64px; display: block; }
+.ship-card b { font-size: 12px; display: flex; align-items: center; gap: 5px; }
+.ship-card b svg { width: 12px; height: 12px; }
+.ship-card small { font-size: 10.5px; opacity: 0.65; line-height: 1.3; }
+.ship-card.donor { border-color: rgba(255, 205, 90, 0.45); background: linear-gradient(160deg, rgba(255, 205, 90, 0.10), rgba(255, 255, 255, 0.02)); }
+.ship-card.locked { opacity: 0.75; border-style: dashed; border-color: rgba(255, 205, 90, 0.4); }
