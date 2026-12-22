@@ -1222,7 +1222,7 @@ window.Assistant = (function AssistantModule() {
       return say('locations', 'Yes: tell me where to go, like “take me to Lorville”, “navigate to Jumptown” or “set a course for New Babbage”. I give the route (quantum markers, the jump point if it’s in another system, and the heading and distance for the last stretch) and, in the desktop app, turn on <b>directions over the game</b>: the overlay shows the distance, which way to turn and the ETA while you fly. Type <b>/showlocation</b> in the game’s chat first so I know where you are. “How do I get to …” gives the route without setting it, and “clear directions” stops them.');
     // the overlay's card hotkeys and Show all
     if (/\b(hotkeys?|keys?|shortcuts?|keybinds?|show all|hide (the|a|one)|show (the|a|one))\b/.test(t) && /\b(cards?|hud|overlay|heading tape|show all)\b/.test(t) && !/\b(helper|exec|hangar|caps ?lock|key ?cards?|access cards?)\b/.test(t))
-      return say('locations', 'Each overlay card has its own show / hide key: <b>Ctrl+Shift+1</b> your spot, <b>2</b> directions, <b>3</b> heading tape, <b>4</b> quantum, <b>5</b> ground warnings, <b>6</b> low oxygen, health and fuel, <b>7</b> the diamond, <b>8</b> the Scan card (<b>Ctrl+Shift+9</b> reads a scan’s signature numbers off the screen once), and <b>Ctrl+Shift+0</b> shows them all again (it also turns the overlay back on). <b>Ctrl+Shift+N</b> hides the whole overlay. They work while Star Citizen is in front. Change them in <b>Locations › Game link › Hotkeys for each card</b>, where <b>Show all</b> is a button too.');
+      return say('locations', 'Each overlay card has its own show / hide key: <b>Ctrl+Shift+1</b> your spot, <b>2</b> directions, <b>3</b> heading tape, <b>4</b> quantum, <b>5</b> ground warnings, <b>6</b> low oxygen, health and fuel, <b>7</b> the diamond, <b>8</b> the Scan card (<b>Ctrl+Shift+9</b> turns the scanner on or off), and <b>Ctrl+Shift+0</b> shows them all again (it also turns the overlay back on). <b>Ctrl+Shift+N</b> hides the whole overlay. They work while Star Citizen is in front. Change them in <b>Locations › Game link › Hotkeys for each card</b>, where <b>Show all</b> is a button too.');
     // Locations > Game link: /showlocation, Game Telemetry, the overlay over the game and the second screen
     if (/\b(show ?location|telemetry|in.?game directions|directions (in|over|on) (the )?game|heading (guide|tape)|second (screen|monitor)|mfds?|verse ?mfd|cockpit screens?|on my (phone|tablet) while (i )?(play|fly)|power pips?|pips|stream ?deck|button box)\b/.test(t) || (/\b(overlay|over the game|on top of the game)\b/.test(t) && /\b(directions?|heading|where i am|my (spot|location|position)|waypoints?|navigat\w*|route|pull up|altitude)\b/.test(t))) {
       if (/\b(power pips?|pips|buttons?|stream ?deck|button box|press (keys?|buttons?))\b/.test(t))
@@ -2126,11 +2126,13 @@ window.Assistant = (function AssistantModule() {
     if (!window.ScanMatch) return null;
     const raw = String(q || '').toLowerCase(), t = plain(q);
     const page = { kind: 'Page', name: 'Mining', go: ['go', 'mining', { tab: 'scan' }], alt: [] };
-    const cue = /\b(scann?ed|scans?|scanning|scanner|ping(ed|s)?|signatures?|sig|rs|radar|blips?|contacts?)\b/.test(t);
-    const num = (raw.match(/\b\d{1,3}(?:[,\s]\d{3})+\b|\b\d{4,7}\b/) || [])[0];
+    const cue = /\b(scann?ed|scans?|scanning|scanner|ping(ed|s)?|signatures?|sig|rs|radar|blips?|contacts?)\b/.test(t)
+      // a number on its own (typed straight into the in-game helper) is a scan number
+      || /^\s*\d{1,3}(?:[,.\s]\d{3})+\s*$|^\s*\d{4,7}\s*$/.test(raw);
+    const num = (raw.match(/\b\d{1,3}(?:[,.\s]\d{3})+\b|\b\d{4,7}\b/) || [])[0];
     if (!num) {
       if (/\b(what (did|have) i (just )?(scan|ping)\w*|what (is|was) (it|that) i (scan|ping)\w*|(tell|know|find out|work out|identify) what i (scan|ping)\w*|(read|decode|identify)( the)? (scan|radar|signature)s?( numbers?)?|signature numbers?|scan numbers?)\b/.test(t))
-        return done('Ping, then look at the number next to an unknown contact: it is one kind of rock or gem\'s <b>radar signature</b> times how many there are, so <b>7,770</b> is 2 Agricium rocks (3,885 each). Tell me the number (“I scanned 7770”) or type it in <b>Mining › What did I scan?</b>. In the Windows desktop app, Dead Orbit also reads the numbers off the game screen by itself while you\'re in Scanning or Mining mode and shows what they are over the game (<b>Ctrl+Shift+9</b> reads once).', ['From the app’s own Mining tab (signatures from SC Miner).'], page, 'about');
+        return done('Ping, then look at the number next to an unknown contact: it is one kind of rock or gem\'s <b>radar signature</b> times how many there are, so <b>7,770</b> is 2 Agricium rocks (3,885 each). Tell me the number (“I scanned 7770”) or type it in <b>Mining › What did I scan?</b>. In the Windows desktop app, Dead Orbit can also read the numbers off the game screen and show what they are over the game: turn on the <b>Scanner</b> in Locations › Game link, or press <b>Ctrl+Shift+9</b> in game (press it again to turn it off). That is best effort, since the game\'s numbers are small; typing the number into the in-game helper on its own (just <b>3385</b>) always works.', ['From the app’s own Mining tab (signatures from SC Miner).'], page, 'about');
       return null;
     }
     if (!cue || /\b(under|over|below|above|less than|more than|at least|at most|cheaper|cheapest|price|cost|auec|uec|scu|dps|ships? with)\b/.test(t)) return null;
@@ -2145,6 +2147,47 @@ window.Assistant = (function AssistantModule() {
       html = `<b>${fmt(n)}</b> isn't a rock or gem signature in the Mining data.${near.length ? ' Closest: ' + near.map((x) => `${fmt(x.n)} = ${x.count} × ${esc(x.name)}`).join(', ') + '. Check the number again.' : ' It may be a ship, salvage or something else the data doesn\'t cover.'}`;
     }
     return done(html, ['From the app’s own Mining tab (signatures from SC Miner).'], page, 'about');
+  }
+
+  // Bookmarks (Locations › Saved spots) from the helper: "bookmark this spot", "bookmark this as Cave",
+  // "take me to Cave" / "my last bookmark", "my bookmarks". Desktop only (it needs your /showlocation).
+  async function bookmarkQ(q, ctx = {}, q0 = q) {
+    const BM = window.NavGuide && NavGuide.bookmarks, N = window.NavTime;
+    if (ctx.public || !BM || !N || !(window.orbit && window.App && App.call)) return null;
+    const t = plain(q0);
+    const page = { kind: 'Page', name: 'Locations', go: ['go', 'locations', { tool: 'saved' }], alt: [] };
+    const src = ['Your bookmarks: Locations › Saved spots.'];
+    const where = (s) => { const b = N.body(s.body), ll = b && N.latLon(b, s.p); return `${esc(s.body)}${ll ? ` (${ll.lat.toFixed(2)}°, ${ll.lon.toFixed(2)}°)` : ''}`; };
+    if (new RegExp('^' + NAV_LEAD + '(?:show |list |what are |where are |open )?(?:all )?(?:my |the )?(?:bookmarks|bookmarked (?:spots|places|locations)|saved (?:spots|locations|places))$').test(t)) {
+      const own = BM.list().filter((x) => x.p && x.body);
+      return done(own.length ? `Your bookmarks:<br>${own.slice(-12).reverse().map((s) => `<b>${esc(s.name)}</b> · ${where(s)}`).join('<br>')}<br>Say “take me to …” with a name for directions over the game.` : 'No bookmarks yet. In game, type /showlocation, then say “bookmark this spot” or press <b>Ctrl+Shift+B</b>.', src, page, 'about');
+    }
+    const save = t.match(new RegExp('^' + NAV_LEAD + '(bookmark|save|mark|remember|pin|waypoint|add a waypoint|add a bookmark|make a bookmark|drop a pin|drop a waypoint)(?: (?:at|for|of))?(?: (this|my|the current|current|where i am|here|it))?(?: (spot|location|place|position|point|coords|coordinates|landing zone))?(?: (?:here|where i am|right now|now))?(?: (?:as|called|named) .+)?$'));
+    if (save && (/bookmark|waypoint|pin/.test(save[1]) || save[2] || save[3])) {
+      const name = (String(q0).match(/\b(?:as|called|named)\s+(.+?)\s*[.!?]*$/i) || [])[1] || '';
+      let fix = null;
+      try { const st = await App.call('game.status'); const l = st && st.location; if (l && l.text) fix = N.fromGame(l.text, l.at, l.system || undefined); } catch {}
+      if (!fix) return done('No spot yet: type <b>/showlocation</b> in Star Citizen’s chat first, then ask again.', src, page, 'about');
+      if (fix.inSpace) return done(`You’re in space${fix.near ? ` near ${esc(fix.near.name)}` : ''}: bookmarks are spots on planets and moons. Type /showlocation on the ground, then ask again.`, src, page, 'about');
+      const s = BM.add(fix, name);
+      if (!s) return done('That spot could not be saved.', src, page, 'about');
+      return done(`★ Saved <b>${esc(s.name)}</b> on ${where(s)}. Say “take me to ${esc(name || 'my last bookmark')}” or press <b>Ctrl+Shift+G</b> in game for directions over the game.`, src, page, 'about');
+    }
+    const m = t.match(NAV_GO);
+    if (!m) return null;
+    const s = BM.find(m[1]);
+    if (!s) return null; // not a bookmark: a place (navGo)
+    let x;
+    try { x = await App.call('game.setTarget', BM.target(s)); } catch (e) { return done(esc(e.message), src, page, 'about'); }
+    let how = '';
+    try {
+      const st = await App.call('game.status'); const l = st && st.location;
+      const here = l && l.text ? N.fromGame(l.text, l.at, l.system || undefined) : null;
+      const b = N.body(s.body);
+      if (here && !here.inSpace && b && N.norm(here.body) === N.norm(b.n) && window.NavGuide) { const ll = N.latLon(b, s.p); const r = NavGuide.route(b.r, here.lat, here.lon, ll.lat, ll.lon); how = ` It’s <b>${r.km < 10 ? r.km.toFixed(1) : Math.round(r.km).toLocaleString('en-US')} km</b> away, heading <b>${Math.round(r.bearing)}° (${NavGuide.compass(r.bearing)})</b>.`; }
+      else if (b) how = here && !here.inSpace ? ` It’s on ${esc(b.n)}; your last /showlocation was on ${esc(here.body)}, so get to ${esc(b.n)} first.` : ` It’s on ${esc(b.n)}: get there, then /showlocation so the overlay knows where you are.`;
+    } catch {}
+    return done(`➤ Directions to <b>${esc(x ? x.name : s.name)}</b> show over the game now.${how}`, src, page, 'about');
   }
 
   async function navGo(q, ctx = {}, q0 = q) {
@@ -2694,9 +2737,9 @@ window.Assistant = (function AssistantModule() {
     // a place of two or more words asked on its own ("rod's fuel 'n supplies") is that place, not the crew's supplies
     { const pq = plain(q), pn = window.SC_NAV && navIn(pq);
       if (pn && pn.w === pq && pq.includes(' ') && !Search.query(q, 8).some((h) => h.kind !== 'Location' && plain(h.name) === pq)) { const r = await navQ('where is ' + pq); if (r) return r; } }
-    for (const f of [scanQ, navGo, ...first, arithmetic, aboutApp, appGuide, execHangar, navQ, crewData, craftQ, blueprintRep, myFleet, shipDps, partQuery, gearQuery, fuelQ, oreQ, shipsAt, placeTrade, wikeloTrade, wikeloAbout, wikeloShips, trips, cargoWhere, tradeRuns, tradeMath, shopMath, compare, shipFact, shipQuery]) {
+    for (const f of [scanQ, bookmarkQ, navGo, ...first, arithmetic, aboutApp, appGuide, execHangar, navQ, crewData, craftQ, blueprintRep, myFleet, shipDps, partQuery, gearQuery, fuelQ, oreQ, shipsAt, placeTrade, wikeloTrade, wikeloAbout, wikeloShips, trips, cargoWhere, tradeRuns, tradeMath, shopMath, compare, shipFact, shipQuery]) {
       if (ctx.public && (f === crewData || f === myFleet)) continue; // Discord: game data only, never the crew's own
-      const r = await (f === navGo ? navGo(q, ctx, q0) : f(q, ctx));
+      const r = await (f === navGo || f === bookmarkQ ? f(q, ctx, q0) : f(q, ctx));
       if (r) return r;
     }
     let { intent, by } = await intentOf(q);

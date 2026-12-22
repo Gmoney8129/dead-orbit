@@ -197,7 +197,7 @@ Views.locations = (() => {
       onPick: (x) => { pick = x.place ? { place: x.place } : { lat: x.lat, lon: x.lon }; if (x.place && N.place(x.place)) { open = x.place; if (st.tool !== 'places') st.tool = 'places'; paintTool(); const row = root.querySelector(`[data-row="${CSS.escape(open)}"]`); if (row) row.scrollIntoView({ block: 'nearest' }); } paintSpot(); },
       onChange: (o) => { Object.assign(st.pv, o); saveOpt(); },
     });
-    pv.set({ mode: st.pv.mode, shadow: st.pv.shadow, labels: st.pv.labels });
+    pv.set({ mode: st.pv.mode, shadow: st.pv.shadow, labels: st.pv.labels, me: meSpot() });
     pv.show(b);
     pv.top.innerHTML = pvBar();
     pick = null;
@@ -417,6 +417,15 @@ Views.locations = (() => {
   function paintHere() {
     const el = root && root.querySelector('#nv-here');
     if (!el) return;
+    // your /showlocation spot comes first: it says exactly where you are
+    const me = meSpot(), sp = game.loc;
+    if (me) {
+      let ph = '';
+      try { const a = N.at(me.body, Date.now(), N.fromLatLon(me.body, me.lat, me.lon, 0)); ph = a && !a.inSpace && a.phase ? ' · ' + a.phase : ''; } catch {}
+      el.innerHTML = `<button class="mn-chip nv-sm on nv-me" data-gme title="From /showlocation${track && track.moved > 0.05 ? ', moved on as you fly' : ''}. Click to show it on the map.">📍 You: <b>${esc(me.body)}</b> · ${me.lat.toFixed(3)}°, ${me.lon.toFixed(3)}°${esc(ph)}</button><button class="mn-chip nv-sm" data-gsave title="Save where you are to Saved spots (in game: Ctrl+Shift+B)">★ Bookmark</button>`;
+      return;
+    }
+    if (sp && sp.inSpace) { el.innerHTML = `<span class="mn-chip nv-sm on nv-me" title="From /showlocation">📍 You: in space${sp.near ? ' · ' + esc(fmtKm(sp.near.km)) + ' from ' + esc(sp.near.name) : ''}</span>`; return; }
     el.innerHTML = here ? `<button class="mn-chip nv-sm" data-here title="From the Star Citizen Game Log">📍 ${esc(here.body || here.jur)}${here.body && here.jur && here.body !== here.jur ? ` <small>(${esc(here.jur)})</small>` : ''}</button>` : '';
   }
 
@@ -426,9 +435,12 @@ Views.locations = (() => {
   function setTarget(t) {
     App.call('game.setTarget', t).then((x) => { game.target = x; UI.toast(x ? 'Directions set' : 'Directions cleared', x ? `${x.name} on ${x.body}. They show over the game while you fly (Borderless or Windowed mode).` : ''); if (st.tool === 'game') paintTool(); }).catch((e) => UI.toast('Directions', e.message, 'error'));
   }
+  // where you are on a planet or moon (the /showlocation fix, moved on as you fly), for the map's "You" pin
+  const meSpot = () => { const s = track && track.spot; return s && !s.inSpace && s.body && Number.isFinite(s.lat) ? { body: s.body, lat: s.lat, lon: s.lon } : null; };
   function fixFrom(l) {
     game.loc = l ? N.fromGame(l.text, l.at, l.system || undefined) : null;
     if (track) track.fix(game.loc);
+    paintHere();
   }
   function listenGame() {
     if (!desktop()) return;
@@ -441,7 +453,7 @@ Views.locations = (() => {
     if (game.listening) return;
     game.listening = true;
     const live = () => root && root.isConnected && st.tool === 'game';
-    window.orbit.on('telemetry', (f) => { game.frame = f; if (track) track.frame(f); if (live() && Date.now() - game.paintAt > 500) paintGameLive(); });
+    window.orbit.on('telemetry', (f) => { game.frame = f; if (track) track.frame(f); if (pv && root && root.isConnected && Date.now() - (game.meAt || 0) > 1000) { game.meAt = Date.now(); pv.set({ me: meSpot() }); paintHere(); } if (live() && Date.now() - game.paintAt > 500) paintGameLive(); });
     window.orbit.on('telemetry-status', (x) => { game.status = { ...(game.status || {}), ...x }; if (x.state !== 'connected') game.frame = null; if (live()) paintGameLive(); });
     window.orbit.on('nav-target', (t) => { game.target = t; if (live()) paintGameLive(); });
     // a card key pressed in game: show the new state here too
@@ -456,9 +468,14 @@ Views.locations = (() => {
         st.sys = sp.sys; st.body = sp.body || ''; st.q = ''; open = ''; more = 0;
         root.querySelectorAll('[data-sys]').forEach((x) => x.classList.toggle('on', x.dataset.sys === st.sys));
         paintAll();
-        return;
-      }
-      if (st.tool === 'game') paintTool();
+      } else if (sp && !sp.inSpace && sp.body && sp.body !== st.body) {
+        // on a planet or moon: open its map
+        st.body = sp.body; paintSub(); paintSysMap(); paintBody();
+        if (st.tool === 'game') paintTool();
+      } else if (st.tool === 'game') paintTool();
+      // and put the "You" pin there, centred
+      const me = meSpot();
+      if (pv) { pv.set({ me }); if (me && me.body === st.body) pv.focus(me.lat, me.lon, false); }
     });
   }
   const fmtKm = (k) => (k == null ? '—' : k < 1 ? Math.round(k * 1000) + ' m' : k < 100 ? k.toFixed(1) + ' km' : Math.round(k).toLocaleString() + ' km');
@@ -474,23 +491,24 @@ Views.locations = (() => {
     return `<div id="nv-game-live"></div>
       <div class="nv-cbox">
         <b>Your spot from the game</b>
-        <p class="hint">In Star Citizen's chat type <b>/showlocation</b>. The game copies your coordinates, and Dead Orbit picks them up by itself: the spot shows here and over the game. Or paste a line someone sent you:</p>
+        <p class="hint">In Star Citizen's chat type <b>/showlocation</b>. The game copies your coordinates, and Dead Orbit picks them up by itself: the spot shows here and over the game. <b>Bookmarks</b> for places with no quantum marker: in game press <b>${esc(keyName(ck.mark) || 'Ctrl+Shift+B')}</b> to bookmark where you are, and <b>${esc(keyName(ck.goto) || 'Ctrl+Shift+G')}</b> for directions to your bookmarks over the game (press again for the next one), or ask the helper "bookmark this as Cave" and "take me to Cave". Or paste a line someone sent you:</p>
         <div class="nv-acts"><input data-gpaste placeholder="Coordinates: x:… y:… z:…"/><button class="btn-secondary" data-gpastego>Use</button></div>
         <div id="nv-game-spot"></div>
       </div>
       ${App.S.boot && App.S.boot.platform !== 'win32' ? `<div class="nv-cbox"><b>Overlay over the game</b><p class="hint">The cards over the game, its hotkeys and the scan reader need Windows: they follow the game's window and read the screen with Windows' own tools. On Linux everything else here works: your spot from /showlocation, directions and distances, the game link readings and the second screen's readings below (its buttons press keys, which needs Windows too).</p></div>` : `<div class="nv-cbox">
         <b>Overlay over the game</b>
-        <p class="hint">Small cards over Star Citizen: your spot, directions to the place you picked with a diamond in the direction to fly, what a scan's signature numbers are (read off the screen while you're in Scanning or Mining mode) (➤ or "Directions over the game" on any place), a heading tape, quantum travel and warnings (PULL UP, SINK RATE, TOO LOW, low oxygen). Clicks go straight through to the game, and it only shows while the game is in front. Play in Borderless or Windowed mode.</p>
+        <p class="hint">Small cards over Star Citizen: your spot, directions to the place you picked with a diamond in the direction to fly, what a scan's signature numbers are (with the Scanner on, read off the screen) (➤ or "Directions over the game" on any place), a heading tape, quantum travel and warnings (PULL UP, SINK RATE, TOO LOW, low oxygen). Clicks go straight through to the game, and it only shows while the game is in front. Play in Borderless or Windowed mode.</p>
         <div class="nv-acts">
           <button class="mn-chip ${o.on !== false ? 'on' : ''}" data-oon>${o.on !== false ? 'On' : 'Off'}</button>
           <label><small>Corner</small> <select data-opref="corner">${['top-right', 'top-left', 'bottom-right', 'bottom-left'].map((c) => `<option ${o.corner === c ? 'selected' : ''} value="${c}">${c.replace('-', ' ')}</option>`).join('')}</select></label>
           <label><small>Size</small> <select data-opref="scale">${[[0.8, 'Small'], [1, 'Normal'], [1.25, 'Large'], [1.5, 'Huge']].map(([v, l]) => `<option ${Math.abs((o.scale || 1) - v) < 0.01 ? 'selected' : ''} value="${v}">${l}</option>`).join('')}</select></label>
           <label><small>Hide / show key</small> <select data-opref="hideKey">${(o.keys || ['Control+Shift+N']).map((k) => `<option ${o.hideKey === k ? 'selected' : ''} value="${esc(k)}">${k ? esc(k.replace('Control', 'Ctrl')) : 'None'}</option>`).join('')}</select></label>
         </div>
+        <div class="nv-acts nv-scanrow"><button class="mn-chip ${o.scanOn ? 'on' : ''}" data-oscan title="Read signature numbers off the game screen every 2 seconds${ck.scannow ? ' (in game: ' + esc(keyName(ck.scannow)) + ')' : ''}">Scanner: ${o.scanOn ? 'On' : 'Off'}${ck.scannow ? ` <small>${esc(keyName(ck.scannow))}</small>` : ''}</button><small class="hint">${o.scanOn ? 'Reading the game screen for signature numbers while the game is in front. The Scan card stays up until you turn it off. Best effort: the game\'s small numbers don\'t always read, so if the card stays empty, open the helper in game and type the number.' : 'Turn it on before you ping: the Scan card says what each signature number is (best effort: the game\'s small numbers don\'t always read).'}</small></div>
         <div class="mn-chips">${card('location', 'Your spot')}${card('nav', 'Directions')}${card('diamond', 'Diamond')}${card('scan', 'Scan numbers')}${card('guide', 'Heading tape')}${card('quantum', 'Quantum')}${card('alerts', 'Ground warnings')}${card('vitals', 'Low oxygen, health, fuel')}<button class="btn-secondary nv-sm" data-oall title="Turn the overlay and every card on${ck.all ? ' (in game: ' + esc(keyName(ck.all)) + ')' : ''}">Show all${ck.all ? ` <small>${esc(keyName(ck.all))}</small>` : ''}</button></div>
         <details class="nv-keys"><summary>Hotkeys for each card</summary>
           <p class="hint">Press a card's key in game to show or hide it; <b>Show all</b> brings the overlay and every card back. They work while Star Citizen is in front too. Pick keys your game controls don't use.</p>
-          <div class="nv-acts">${['location', 'nav', 'diamond', 'scan', 'scannow', 'guide', 'quantum', 'alerts', 'vitals', 'all'].map(keySel).join('')}</div>
+          <div class="nv-acts">${['location', 'nav', 'diamond', 'scan', 'scannow', 'mark', 'goto', 'guide', 'quantum', 'alerts', 'vitals', 'all'].map(keySel).join('')}</div>
         </details>
       </div>`}
       <div class="nv-cbox">
@@ -609,7 +627,7 @@ Views.locations = (() => {
 
   // ---- events ----
   function onClick(e) {
-    const t = e.target.closest('[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords],[data-navto],[data-navspot],[data-navpick],[data-navclear],[data-gpastego],[data-gshow],[data-gsave],[data-oon],[data-ocard],[data-oall],[data-mfdon],[data-mfdkey],[data-mfdbtn],[data-gkey],[data-gkeyreset],[data-copy]');
+    const t = e.target.closest('[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords],[data-navto],[data-navspot],[data-navpick],[data-navclear],[data-gpastego],[data-gshow],[data-gme],[data-gsave],[data-oon],[data-oscan],[data-ocard],[data-oall],[data-mfdon],[data-mfdkey],[data-mfdbtn],[data-gkey],[data-gkeyreset],[data-copy]');
     if (!t) return;
     const d = t.dataset;
     if (d.save != null) {
@@ -656,13 +674,13 @@ Views.locations = (() => {
       App.call('game.pasteLocation', v).then((l) => { fixFrom(l); paintGameLive(); }).catch((err) => UI.toast('Coordinates', err.message, 'error'));
       return;
     }
-    if (d.gshow != null || d.gsave != null) {
+    if (d.gshow != null || d.gme != null || d.gsave != null) {
       const l = track && track.spot && !track.spot.inSpace ? track.spot : null;
       const b = l && N.body(l.body);
       if (!b) return;
       if (d.gsave != null) {
-        spots.push({ id: 'c' + Date.now().toString(36), name: `My spot on ${b.n} (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`, body: b.n, p: N.fromLatLon(b, l.lat, l.lon, 0).map((v) => Math.round(v * 1000) / 1000) });
-        saveSpots(); UI.toast('Spot saved', `${spots[spots.length - 1].name} is in Saved spots.`); paintFlat();
+        const sv = BM ? BM.add(l) : null;
+        if (sv) { refreshSpots(); UI.toast('Bookmark saved', `${sv.name} is in Saved spots.`); }
       } else {
         st.sys = b.sys; st.body = b.n; root.querySelectorAll('[data-sys]').forEach((x) => x.classList.toggle('on', x.dataset.sys === st.sys));
         paintSub(); paintSysMap(); paintBody();
@@ -675,9 +693,9 @@ Views.locations = (() => {
       App.call('game.overlayPrefs', { showAll: true }).then((x) => { game.status = { ...(game.status || {}), overlay: { ...((game.status || {}).overlay || {}), prefs: x } }; paintTool(); UI.toast('Overlay', 'Every card is on.', 'success'); }).catch((err) => UI.toast('Overlay', err.message, 'error'));
       return;
     }
-    if (d.oon != null || d.ocard) {
+    if (d.oon != null || d.oscan != null || d.ocard) {
       const o = (game.status && game.status.overlay && game.status.overlay.prefs) || {};
-      const p = d.oon != null ? { on: o.on === false } : { cards: { [d.ocard]: !((o.cards || {})[d.ocard] !== false) } };
+      const p = d.oon != null ? { on: o.on === false } : d.oscan != null ? { scanOn: !o.scanOn } : { cards: { [d.ocard]: !((o.cards || {})[d.ocard] !== false) } };
       App.call('game.overlayPrefs', p).then((x) => { game.status = { ...(game.status || {}), overlay: { ...((game.status || {}).overlay || {}), prefs: x } }; paintTool(); }).catch((err) => UI.toast('Overlay', err.message, 'error'));
       return;
     }
@@ -763,6 +781,48 @@ Views.locations = (() => {
       paintRoute();
     }
   }
+
+  // ---- bookmarks from the game (main.js cardKey): Ctrl+Shift+B saves where you are, Ctrl+Shift+G
+  // cycles the overlay's directions through your bookmarks (newest first, on the body you're on) ----
+  const BM = window.NavGuide && NavGuide.bookmarks;
+  const refreshSpots = () => { spots = load('nav.spots', []); if (!root || !root.isConnected) return; paintFlat(); if (st.tool === 'saved') paintTool(); };
+  async function myFix() {
+    const s = meSpot();
+    if (s) return s;
+    try { const x = await App.call('game.status'); const l = x && x.location; if (l && l.text) { fixFrom(l); return meSpot() || game.loc; } } catch {}
+    return null;
+  }
+  async function bookmarkKey(id) {
+    if (!BM) return;
+    const note = (t) => App.call('game.note', t).catch(() => {});
+    let keys = {};
+    try { keys = ((await App.call('game.overlayPrefs')) || {}).cardKeys || {}; } catch {}
+    const kn = (k) => (k ? k.replace('Control', 'Ctrl') : '');
+    const f = await myFix();
+    if (id === 'mark') {
+      if (!f) return note('No spot yet: type /showlocation in chat, then press it again.');
+      if (f.inSpace) return note('You’re in space: bookmarks are spots on planets and moons. /showlocation on the ground, then press it again.');
+      const s = BM.add(f);
+      if (!s) return note('That spot could not be saved.');
+      refreshSpots();
+      UI.toast('Bookmark saved', `${s.name} is in Locations › Saved spots.`);
+      return note(`★ Bookmarked: ${s.name}${keys.goto ? `. ${kn(keys.goto)} gives directions to it.` : ''}`);
+    }
+    let cur = null;
+    try { cur = ((await App.call('game.status')) || {}).target; } catch {}
+    const s = BM.next(cur && cur.name, f && !f.inSpace ? f.body : '');
+    if (!s) return note(`No bookmarks yet${keys.mark ? `: ${kn(keys.mark)} saves where you are` : ''}.`);
+    try { game.target = await App.call('game.setTarget', BM.target(s)); } catch (e) { return note(e.message); }
+    let how = '';
+    const b = N.body(s.body);
+    if (f && !f.inSpace && b && N.norm(f.body) === N.norm(b.n) && window.NavGuide) { const ll = N.latLon(b, s.p); const r = NavGuide.route(b.r, f.lat, f.lon, ll.lat, ll.lon); how = ` · ${fmtKm(r.km)}, heading ${Math.round(r.bearing)}°`; }
+    else if (b) how = ` · on ${b.n}`;
+    if (root && root.isConnected && st.tool === 'game') paintTool();
+    note(`➤ Directions to ${s.name}${how}`);
+  }
+  if (window.orbit && window.orbit.on) window.orbit.on('bookmark-key', (x) => { bookmarkKey(x && x.id).catch(() => {}); });
+  // the in-game helper saves bookmarks too (another window): keep Saved spots in step
+  window.addEventListener('storage', (e) => { if (e.key === 'nav.spots') refreshSpots(); });
 
   return { render, kindOf, KINDS };
 })();

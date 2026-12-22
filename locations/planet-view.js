@@ -92,7 +92,7 @@ window.PlanetView = (() => {
         <button data-pv="labels" title="Names on or off">Aa</button><button data-pv="full" title="Full screen (Esc to leave)">⛶</button>
       </div><div class="pv-tip" hidden></div></div><div class="pv-bottom"></div></div>`;
     const wrapEl = host.querySelector('.pv'), stage = host.querySelector('.pv-stage'), cv = host.querySelector('canvas'), ctx = cv.getContext('2d'), tip = host.querySelector('.pv-tip');
-    const S = { b: null, mode: 'map', shadow: 1, labels: true, zoom: 1, cLon: 0, cLat: 0, gLon: 0, gLat: 15, gZoom: 1, spot: null, pins: [], w: 0, h: 0, fast: false };
+    const S = { b: null, mode: 'map', shadow: 1, labels: true, zoom: 1, cLon: 0, cLat: 0, gLon: 0, gLat: 15, gZoom: 1, spot: null, me: null, pins: [], w: 0, h: 0, fast: false };
     const off = document.createElement('canvas'), shade = document.createElement('canvas');
     shade.width = 360; shade.height = 180;
     const font = getComputedStyle(document.body).fontFamily || 'sans-serif';
@@ -247,6 +247,19 @@ window.PlanetView = (() => {
         ctx.fillStyle = '#eef3fb'; ctx.fillText(p.n, bx + 4, by + 12);
       }
       S.pins = pins;
+      // where you are (from /showlocation, moved on as you fly): a green pin marked "You"
+      if (S.me && S.me.body === S.b.n && Number.isFinite(S.me.lat) && Number.isFinite(S.me.lon)) {
+        let x, y, c = 1;
+        if (globe) [x, y, c] = globeXY(S.me.lat, S.me.lon); else [x, y] = mapXY(S.me.lat, S.me.lon);
+        if (c > 0) {
+          ctx.fillStyle = 'rgba(60,230,140,0.25)'; ctx.beginPath(); ctx.arc(x, y, 13, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#3ce68c'; ctx.strokeStyle = '#04140b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.font = 'bold 12px system-ui, sans-serif'; const tw = ctx.measureText('You').width;
+          ctx.fillStyle = 'rgba(4,20,11,0.85)'; ctx.strokeStyle = '#3ce68c'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x + 10, y - 22, tw + 10, 17, 3) : ctx.rect(x + 10, y - 22, tw + 10, 17); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#3ce68c'; ctx.fillText('You', x + 15, y - 9);
+        }
+      }
       if (S.spot) {
         let x, y, c = 1;
         if (globe) [x, y, c] = globeXY(S.spot.lat, S.spot.lon); else [x, y] = mapXY(S.spot.lat, S.spot.lon);

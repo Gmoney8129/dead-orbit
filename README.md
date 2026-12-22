@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.39.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.40.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 
 **Contents**
 
+- [What's new in 1.40](#whats-new-in-140): a Scanner on/off switch, the Scan card stays up, type a bare number into the helper, a You pin on the planet map, bookmarks with directions over the game
 - [What's new in 1.39](#whats-new-in-139): the game link on any PC (game in any folder, Linux Wine setups, scaled displays), scan numbers on pale rocks, scan numbers in the Discord bot
 - [What's new in 1.38](#whats-new-in-138): what did I scan? Radar signature numbers read off the game screen and named over the game, in the Mining tab and by the AI
 - [What's new in 1.37](#whats-new-in-137): a diamond over the game in the direction to fly, a hotkey for each overlay card, Show all, the overlay says how to get directions
@@ -59,6 +60,15 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.40
+
+- **A Scanner switch.** Turn the scanner on in **Locations › Game link** (or press **Ctrl+Shift+9** in game, again to turn it off). While it's on, Dead Orbit reads the game screen every 2 seconds for signature numbers, in any mode, and the overlay's **Scan card stays up** until you turn it off. The card shows the last numbers it found (they stay until new ones are found) and how long ago, so it no longer vanishes after a few seconds.
+- **Just type the number.** Open the in-game helper and type the number on its own, like **3385** or **3,385**, and it answers **1 × Riccite rock**. The same works in the app's AI and the Discord bot.
+- **Screen reading is best effort.** Tested in game: Star Citizen's ping tag (like **📍 3,385**) has digits only about 5 × 9 pixels, blurred by the HUD's colour fringing, so Windows' text reader often misses them. When it gets close, a misread like "c.770" is now read as 6,770, and a reading is kept only when it's a real rock or gem signature, so the rest of the HUD never shows up as a scan. When the card stays empty, type the number.
+- **/showlocation on a planet puts you on the map.** A /showlocation shows where you are at the top of Locations (**📍 You: Nyx I · lat, long · Afternoon**, or in space and how far from what), and on a planet or moon it opens its map with a green **You** pin where you are. The pin moves as you fly; click the 📍 chip to go back to it. Fixed: on Nyx I (and anywhere the game names the system differently), your spot could read as "In space".
+- **Bookmarks for places with no quantum marker.** After a /showlocation, click **★ Bookmark** next to the 📍 You chip, or press **Ctrl+Shift+B** in game, and your spot is saved to Locations › Saved spots. Press **Ctrl+Shift+G** in game for directions to your bookmarks over the game (newest first, on the planet you're on; press again for the next one), or ask the helper: "bookmark this as Cave", "take me to Cave", "take me to my last bookmark", "my bookmarks". The keys can be changed in Locations › Game link › Hotkeys.
+- Dead Orbit 1.13 and later on Windows update themselves to 1.40. No crew server SQL this time.
 
 ## What's new in 1.39
 

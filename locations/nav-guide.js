@@ -104,5 +104,48 @@
     return '';
   }
 
-  window.NavGuide = { route, travel, compass, readings, tracker, directions, warning };
+  // ---- bookmarks: the Locations tab's Saved spots (localStorage 'nav.spots'), shared by the
+  // app, the in-game helper and the in-game keys. A spot: { id, name, body, p: [x,y,z] (km, on
+  // the body), place? }.
+  const KEY = 'nav.spots';
+  const bookmarks = {
+    list() { try { const v = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } },
+    save(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {} },
+    // where you are on a planet or moon from a fix { body, lat, lon } (a tracker spot or fromGame)
+    add(fix, name) {
+      const NT = window.NavTime, b = NT && fix && !fix.inSpace && fix.body && NT.body(fix.body);
+      if (!b || !b.r || !Number.isFinite(fix.lat) || !Number.isFinite(fix.lon)) return null;
+      const list = bookmarks.list();
+      const n = list.filter((x) => !x.place).length + 1;
+      const t = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      const spot = { id: 'c' + Date.now().toString(36), name: String(name || '').trim().slice(0, 60) || `Bookmark ${n} on ${b.n} (${t})`, body: b.n, p: NT.fromLatLon(b, fix.lat, fix.lon, 0).map((v) => Math.round(v * 1000) / 1000) };
+      list.push(spot); bookmarks.save(list);
+      return spot;
+    },
+    // a bookmark by name: exact, then the words in it, then "bookmark 2", "last bookmark", "my spot"
+    find(q) {
+      const NT = window.NavTime, norm = (x) => NT.norm(x), list = bookmarks.list().filter((x) => x.p && x.body);
+      const t = String(q || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(my|the) /, '');
+      if (!t) return null;
+      const own = list.filter((x) => !x.place);
+      if (/^(last|latest|newest|recent|saved|last saved) ?(bookmark|spot|saved spot|location|waypoint)?$|^(bookmark|spot|saved spot|waypoint|bookmarked spot|bookmarked location)$/.test(t)) return own[own.length - 1] || list[list.length - 1] || null;
+      const k = t.match(/^(?:bookmark|spot|waypoint) ?(\d+)$/);
+      if (k) return own[+k[1] - 1] || own.find((x) => new RegExp('^bookmark ' + k[1] + '\\b', 'i').test(x.name)) || null;
+      const c = norm(t);
+      return list.find((x) => norm(x.name) === c) || (c.length >= 3 && list.find((x) => norm(x.name).startsWith(c))) || null;
+    },
+    // the bookmark after `current` (a name), on `body` when you have some there; nearest-first order is not
+    // needed: newest first, so the one you just saved comes up first
+    next(current, body) {
+      const NT = window.NavTime, list = bookmarks.list().filter((x) => x.p && NT.body(x.body)).reverse();
+      const here = body ? list.filter((x) => NT.norm(x.body) === NT.norm(body)) : [];
+      const pool = here.length ? here : list;
+      if (!pool.length) return null;
+      const i = pool.findIndex((x) => x.name === current);
+      return pool[(i + 1) % pool.length];
+    },
+    target(spot) { const NT = window.NavTime, b = spot && NT.body(spot.body); return b ? { name: spot.name, body: b.n, sys: b.sys, p: spot.p } : null; },
+  };
+
+  window.NavGuide = { route, travel, compass, readings, tracker, directions, warning, bookmarks };
 })();

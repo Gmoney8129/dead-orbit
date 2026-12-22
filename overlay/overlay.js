@@ -10,7 +10,8 @@
 
   let prefs = { on: true, cards: {}, scale: 1, corner: 'top-right', hideKey: 'Control+Shift+N' };
   let frame = null, status = {}, target = null, fixText = null;
-  let scan = null; // the last signatures read off the screen (src/core/scan-reader.js)
+  let scan = null; // the last signatures found on the screen (src/core/scan-reader.js)
+  let scanSeen = 0; // when the scanner last read the screen
   const track = NG.tracker();
 
   function fix(l) {
@@ -67,12 +68,16 @@
         (spot ? '' : '<div class="dim">Then type /showlocation in chat so it knows where you are.</div>')));
     }
     // radar signatures read off the screen while scanning: what each number is
-    if (c.scan !== false && scan && Date.now() - scan.at < (scan.items.length ? 30000 : 5000)) {
-      const age = Math.round((Date.now() - scan.at) / 1000);
-      const body = scan.items.length
-        ? scan.items.slice(0, 4).map((i) => `<div class="scan"><b>${i.n.toLocaleString()}</b><span>${i.lines.slice(0, 2).map(esc).join('<br>')}${i.lines.length > 2 ? '<br>…' : ''}</span></div>`).join('')
-        : '<div class="dim">No signature numbers on the screen. Ping first, then look at the contacts.</div>';
-      out.push(card('scan', 'Scan', age < 3 ? 'just now' : age + ' s ago', body));
+    // While the scanner is on the card stays, with the last numbers found (they stay until new
+    // ones are found); with it off, a find still shows for 30 s.
+    const scanOn = !!prefs.scanOn;
+    if (c.scan !== false && (scanOn || (scan && Date.now() - scan.at < 30000))) {
+      const age = scan ? Math.round((Date.now() - scan.at) / 1000) : 0;
+      const looking = scanOn && Date.now() - scanSeen < 6000;
+      const rows = scan ? scan.items.slice(0, 4).map((i) => `<div class="scan"><b>${i.n.toLocaleString()}</b><span>${i.lines.slice(0, 2).map(esc).join('<br>')}${i.lines.length > 2 ? '<br>…' : ''}</span></div>`).join('') : '';
+      const body = (rows || `<div class="dim">${scanOn ? 'Looking for signature numbers. Ping, then look at the contact. Nothing found? Open the helper and type the number.' : ''}</div>`)
+        + (scanOn ? `<div class="dim scan-foot">${looking ? '● Scanner on' : 'Scanner on · waiting for the game'}${scan ? ' · found ' + (age < 3 ? 'just now' : age < 120 ? age + ' s ago' : Math.round(age / 60) + ' min ago') : ''}</div>` : '');
+      out.push(card('scan', 'Scan', scanOn ? 'on' : (age < 3 ? 'just now' : age + ' s ago'), body));
     }
     // quantum travel
     const v = frame && frame.vehicle && frame.vehicle.state;
@@ -169,7 +174,7 @@
   o.on('nav-target', (t) => { target = t; soon(); });
   // a card key was pressed: say what it did for two seconds
   let noteT = null;
-  o.on('scan-result', (r) => { if (r && (r.items.length || r.why === 'key')) { scan = r; soon(); setTimeout(soon, 30500); } });
+  o.on('scan-result', (r) => { if (!r) return; scanSeen = Date.now(); if (r.items.length) { scan = r; setTimeout(soon, 30500); } soon(); });
   o.on('overlay-note', (n) => {
     const el = $('note');
     el.textContent = (n && n.text) || '';

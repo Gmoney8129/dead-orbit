@@ -155,3 +155,5 @@ body.ship-cursor [data-noshoot] { cursor: crosshair !important; }
 .nv-keys summary { cursor: pointer; font-size: 12px; color: var(--muted, #9ab); }
 .nv-keys .nv-acts label { display: flex; flex-direction: column; gap: 2px; }
 .nv-keys select { padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(var(--accent-rgb), 0.25); background: rgba(0, 0, 0, 0.25); color: var(--text); }
+.nv-here .nv-me { border-color: #3ce68c; color: #c9f7dd; }
+.nv-here .nv-me b { color: #3ce68c; }

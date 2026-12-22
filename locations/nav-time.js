@@ -184,6 +184,16 @@
   const unrotate = (q, v) => rotate([q[0], -q[1], -q[2], -q[3]], v);
   // Which body a point in a system belongs to: the closest one (by how many radii away) within
   // its orbital markers' reach. sys narrows it (the game's telemetry says which system you're in).
+  // The game's name for where you are (telemetry's location names, e.g. "Nyx", "Nyx I",
+  // "Stanton / Crusader / Daymar") turned into one of our systems, or '' when none match.
+  function systemFrom(sys) {
+    const names = (Array.isArray(sys) ? sys : String(sys || '').split(/\s*[\/›>|]\s*/)).map(norm).filter(Boolean);
+    const systems = D().systems.map((s) => s.n);
+    for (const n of names) { const s = systems.find((x) => norm(x) === n); if (s) return s; }
+    for (const n of names) { const b = D().bodies.find((x) => norm(x.n) === n); if (b && b.sys) return b.sys; }
+    for (const n of names) { const s = systems.find((x) => n.startsWith(norm(x)) || n.includes(norm(x))); if (s) return s; }
+    return '';
+  }
   function bodyAt(km, sys) {
     let best = null;
     for (const b of D().bodies) {
@@ -197,7 +207,9 @@
   function fromGame(text, t = Date.now(), sys) {
     const km = Array.isArray(text) ? text : parseShowLocation(text);
     if (!km) return null;
-    const b = bodyAt(km, sys);
+    // the system narrows it; a name we can't place (or a stale one) never puts you in space
+    sys = systemFrom(sys);
+    const b = (sys && bodyAt(km, sys)) || bodyAt(km);
     if (!b) {
       // out in space: the closest station, Lagrange point or other marker in open space (they don't turn)
       let near = null;
@@ -234,5 +246,5 @@
     return [b.p[0] + g[0], b.p[1] + g[1], b.p[2] + g[2]];
   }
 
-  window.NavTime = { parseShowLocation, fromGame, toGame, bodyAt, body, place, starOf, starOver, latLon, fromLatLon, at, offGround, subStar, starAlt, isDay, clock, between, nearest, services, SERVICES, PHASES, norm };
+  window.NavTime = { parseShowLocation, fromGame, toGame, bodyAt, systemFrom, body, place, starOf, starOver, latLon, fromLatLon, at, offGround, subStar, starAlt, isDay, clock, between, nearest, services, SERVICES, PHASES, norm };
 })();

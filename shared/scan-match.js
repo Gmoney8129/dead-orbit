@@ -58,18 +58,39 @@
 
   // Numbers in OCR words: only ones that are a real signature (keeps distances, speeds and
   // other HUD numbers out).
+  // The game's signature tags are small and soft, so the screen reader can see a digit as a
+  // letter that looks like it ("6,770" read as "c.770"). A word that is mostly digits is also
+  // tried with those letters read as digits; only a number that is a real signature is kept.
+  const LOOK = { c: '6', C: '6', G: '6', b: '6', o: '0', O: '0', D: '0', Q: '0', U: '0', l: '1', I: '1', i: '1', '|': '1', '!': '1', j: '1', J: '1', s: '5', S: '5', B: '8', z: '2', Z: '2', g: '9', q: '9', A: '4', T: '7', '?': '7' };
+  function readings(t) {
+    const raw = String(t == null ? '' : t).trim().replace(/^[^0-9A-Za-z|!?]+|[^0-9A-Za-z|!?]+$/g, '');
+    const out = [raw];
+    const digits = (raw.match(/\d/g) || []).length, odd = raw.replace(/[\d,.\s]/g, '');
+    if (digits >= 2 && odd.length && odd.length <= 2 && [...odd].every((ch) => LOOK[ch])) out.push([...raw].map((ch) => LOOK[ch] || ch).join(''));
+    return out;
+  }
   function fromWords(words, list) {
     const seen = new Map();
-    for (const w of words || []) {
-      const n = parse(w.text);
-      if (!n || seen.has(n)) continue;
-      const m = match(n, list);
-      if (m.length) seen.set(n, { n, x: w.x, y: w.y, matches: m });
+    const ws = (words || []).filter((w) => w && w.text != null);
+    // a number split in two by the reader ("6" ",770") is tried joined too
+    const tries = [];
+    ws.forEach((w, i) => {
+      tries.push([w.text, w]);
+      const v = ws[i + 1];
+      if (v && w.h && Math.abs(v.y - w.y) <= w.h / 2 && v.x - (w.x + (w.w || 0)) <= w.h) tries.push([w.text + v.text, w]);
+    });
+    for (const [text, w] of tries) {
+      for (const r of readings(text)) {
+        const n = parse(r);
+        if (!n || seen.has(n)) continue;
+        const m = match(n, list);
+        if (m.length) { seen.set(n, { n, x: w.x, y: w.y, matches: m }); break; }
+      }
     }
     return [...seen.values()];
   }
 
-  const api = { parse, match, near, say, fromWords, MAX_COUNT };
+  const api = { parse, match, near, say, fromWords, readings, MAX_COUNT };
   root.ScanMatch = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

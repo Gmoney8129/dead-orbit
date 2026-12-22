@@ -359,7 +359,7 @@ Views.mining = (() => {
         <p class="hint">Ping (scan), then look at the number next to an unknown contact: it's one kind of rock or gem's radar signature times how many there are. Type it here, or ask the AI "I scanned 7770".</p>
         <input class="holo" id="mn-scan-q" inputmode="numeric" placeholder="e.g. 7770" value="${esc(st.scanQ || '')}" autocomplete="off"/>
         <div id="mn-scan-a">${scanAnswer(st.scanQ)}</div>
-        ${desk ? '<p class="hint">On Windows, Dead Orbit also reads the numbers off the game screen by itself while you\'re in Scanning or Mining mode and shows what they are over the game (Locations › Game link › overlay, <b>Scan numbers</b>; <b>Ctrl+Shift+9</b> reads once).</p>' : ''}
+        ${desk ? '<p class="hint">On Windows, Dead Orbit can also read the numbers off the game screen and show what they are over the game: turn on the <b>Scanner</b> in Locations › Game link (or press <b>Ctrl+Shift+9</b> in game). It stays on until you turn it off. This is best effort: the game\'s numbers are small and don\'t always read, so typing the number here (or into the in-game helper) always works.</p>' : ''}
         <div id="mn-scan-auto"></div>
       </div>
       <div class="mn-sec"><div class="mn-sec-h">Signatures</div><div class="mn-scan-table">${D.ores.filter((o) => o.rs).sort((a, b) => a.rs - b.rs).map((o) => `<span><small>${esc(o.name)}</small>${n0(o.rs)}</span>`).join('')}</div>
