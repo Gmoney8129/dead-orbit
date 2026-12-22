@@ -4,7 +4,7 @@ Views.crew = (() => {
   let root = null;
   let openId = null; // card whose rank/permission editor is open
   let tab = null;
-  let inviteCode = '';
+  let inviteCode = '', inviteUntil = 0; // codes last 24 hours (inviteUntil: when this one stops working)
   let follow = false; // after a rank change the open card moves: keep it in view
   let linked = null; // profiles with a login linked on the crew server (Generals/Administrators; null = unknown)
   let linkedAt = 0;
@@ -376,9 +376,11 @@ Views.crew = (() => {
       return `<div class="empty"><span class="orb">Internet link offline</span>Set up internet sync and create your crew first. It takes a free Supabase project.</div>
         <div style="text-align:center">${primary(`${icons.link} Open Command Console`, 'data-go="settings"')}</div>`;
     }
+    if (inviteCode && inviteUntil && inviteUntil <= Date.now()) inviteCode = '';
     return `<p class="side-note">Send this code to the person you're inviting, along with <b>DeadOrbit.exe</b>. Dead Orbit asks them for the code, an email and password of their choice, and their name. They start as a <b>Recruit</b>.</p>
       ${inviteCode
         ? `<div class="field"><label>Invite code · ${esc(c.crewName || 'Dead Orbit crew')}</label><textarea class="holo invite-code" id="inv-code" readonly rows="5">${esc(inviteCode)}</textarea></div>
+           ${inviteUntil ? `<p class="side-note">Works until <b>${esc(new Date(inviteUntil).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }))}</b>. Codes last 24 hours, then a new one is made.</p>` : ''}
            ${primary(`${icons.copy} Copy code`, 'id="inv-copy"')}`
         : primary(`${icons.invite} Generate invite code`, 'id="inv-make"')}
       <p class="side-warn">Anyone with this code can join your crew. Share it only with people you trust.</p>`;
@@ -386,7 +388,7 @@ Views.crew = (() => {
   function wireInvite(side) {
     const make = side.querySelector('#inv-make');
     if (make) make.addEventListener('click', async () => {
-      try { inviteCode = (await App.call('cloud.invite')).code; paintSide(); } catch {}
+      try { const r = await App.call('cloud.invite'); inviteCode = r.code; inviteUntil = r.until || 0; paintSide(); } catch {}
     });
     const copy = side.querySelector('#inv-copy');
     if (copy) copy.addEventListener('click', async () => {

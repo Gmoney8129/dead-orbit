@@ -2,14 +2,15 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.44.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.45.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
-Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
+Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
 It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a phone app on iPhone and Android. Each copy keeps its data encrypted on its own computer. Crews share data over the local network or over the internet with an invite code.
 
 **Contents**
 
+- [What's new in 1.45](#whats-new-in-145): the crew code from the Discord bot (`/code`), invite codes that last 24 hours
 - [What's new in 1.44](#whats-new-in-144): the donor Gunship with a heavy cannon, an alien capital ship enemy, no missiles on the capital ship's left click
 - [What's new in 1.43](#whats-new-in-143): share saved spots and HUD pins with the crew, the capital ship's new look and railgun
 - [What's new in 1.42](#whats-new-in-142): pick your starship cursor, a capital ship for donors, 5.0 data refresh, Wikelo checked against the game files
@@ -64,6 +65,12 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.45
+
+- **Get the crew code from Discord.** In the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda), type **`/code`** (or `/ask invite code`) and the Dead Orbit bot gives you the code to join the crew in the app. Only you see the reply, and it's only given out in the Dead Orbit server.
+- **Invite codes last 24 hours.** After that the crew server makes a new one by itself, and an old code is refused with a note to ask for a new one. Crew members already on the crew are never affected, and their apps pick up the new code by themselves. **Crew Roster → Generate invite code** now shows when the code stops working; a code with less than an hour left is replaced when you hand it out.
+- Dead Orbit 1.13 and later on Windows update themselves to 1.45. **Crew server SQL:** already run on the Dead Orbit crew server. Other crews run the setup SQL again (Settings → Internet Crew Link → **Copy setup SQL**, then paste it in Supabase's SQL Editor) to get 24-hour codes.
 
 ## What's new in 1.44
 
