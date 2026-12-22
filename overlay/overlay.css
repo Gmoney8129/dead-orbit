@@ -38,3 +38,15 @@ body { font-family: 'Exo 2', system-ui, sans-serif; color: #e8f6ff; --s: 1; }
   text-shadow: 0 0 12px rgba(255, 40, 40, 0.7), 0 2px 3px #000; letter-spacing: 0.1em; animation: blink 0.6s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0.35; } }
 .foot { font-size: calc(10px * var(--s)); color: #7d93a3; text-align: right; text-shadow: 0 1px 2px #000; }
+
+/* the "no destination" hint: quieter than a real card */
+.card.hint { opacity: 0.82; }
+.card.hint b { color: #fff; font-weight: 600; }
+/* what a card key just did */
+.note { position: absolute; left: 50%; bottom: calc(160px * var(--s)); transform: translateX(-50%); padding: calc(6px * var(--s)) calc(14px * var(--s)); border-radius: 6px; background: rgba(8, 16, 28, 0.78); border: 1px solid rgba(127, 216, 255, 0.5); color: #fff; font: 600 calc(13px * var(--s)) 'Exo 2', sans-serif; }
+/* the diamond in the direction to fly */
+.diamond { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; text-shadow: 0 1px 2px #000, 0 0 6px #000; }
+.diamond svg { width: calc(30px * var(--s)); height: calc(30px * var(--s)); fill: #ffb547; filter: drop-shadow(0 0 4px rgba(255, 181, 71, 0.7)) drop-shadow(0 1px 1px #000); }
+.diamond b { font: 600 calc(11px * var(--s)) Orbitron, sans-serif; color: #ffd690; white-space: nowrap; }
+.diamond i { font-style: normal; font-size: calc(12px * var(--s)); color: #fff; white-space: nowrap; }
+.diamond.off svg { width: calc(26px * var(--s)); height: calc(26px * var(--s)); animation: blink 0.9s steps(2) infinite; }

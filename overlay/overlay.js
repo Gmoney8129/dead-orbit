@@ -50,11 +50,20 @@
       else if (d.arrived) body = `<div class="big">${esc(target.name)}</div><div>You're there.</div>`;
       else {
         const turn = d.turn == null ? '' : Math.abs(d.turn) < 3 ? 'straight on' : `turn ${d.turn > 0 ? 'right' : 'left'} ${Math.round(Math.abs(d.turn))}°`;
-        body = `<div class="row"><span class="big">${km(d.km)}</span><span class="arrow" style="transform:rotate(${d.turn == null ? 0 : Math.round(d.turn)}deg)"><svg viewBox="0 0 20 20"><path d="M10 1 L18 18 L10 13.5 L2 18 Z"/></svg></span></div>` +
+        body = `<div class="row"><span class="big">${km(d.km)}</span>${d.turn == null ? '' : `<span class="arrow" style="transform:rotate(${Math.round(d.turn)}deg)"><svg viewBox="0 0 20 20"><path d="M10 1 L18 18 L10 13.5 L2 18 Z"/></svg></span>`}</div>` +
           `<div class="row"><span>Head ${Math.round(d.bearing)}° ${d.compass}</span><span>${esc(turn)}</span></div>` +
-          `<div class="row dim"><span>${esc(target.name)}</span><span>${d.eta != null ? 'ETA ' + time(d.eta) : ''}</span></div>`;
+          `<div class="row dim"><span>${esc(target.name)}</span><span>${d.eta != null ? 'ETA ' + time(d.eta) : ''}</span></div>` +
+          // on foot the game sends no heading: say how to follow it with the visor's compass
+          (!r.inVehicle ? `<div class="dim">On foot: face <b>${Math.round(d.bearing)}° ${d.compass}</b> on your visor's compass. Type /showlocation again to update the distance.</div>` : '');
       }
       out.push(card('nav', 'Directions', target.body, body));
+    }
+    // no destination yet: say how to get directions, so the overlay never looks dead
+    if (c.nav !== false && !target && (status.state === 'connected' || spot)) {
+      const hk = String(prefs.helperKey || '').replace(/Control/g, 'Ctrl').replace(/CapsLock|Capslock/g, 'Caps Lock');
+      out.push(card('hint', 'Directions', 'no destination',
+        `<div>${hk ? `Press <b>${esc(hk)}</b> for Dead Orbit's helper and say` : "Ask Dead Orbit's AI (Ctrl+J in the app)"} <b>"take me to …"</b> a place on a planet or moon.</div>` +
+        (spot ? '' : '<div class="dim">Then type /showlocation in chat so it knows where you are.</div>')));
     }
     // quantum travel
     const v = frame && frame.vehicle && frame.vehicle.state;
@@ -104,9 +113,42 @@
       tape.innerHTML = h;
     } else tape.hidden = true;
 
+    // the diamond: where the place is on screen, from the heading and the game's field of view
+    paintDiamond(c.diamond !== false && d && d.state === 'route' && !d.arrived && d.turn != null && r.inVehicle ? d : null, r);
+
     const warn = c.alerts !== false ? NG.warning(frame) : '';
     $('warn').hidden = !warn;
     $('warn').textContent = warn;
+  }
+
+  // The game sends the ship's heading but not its pitch, roll or the camera, so the diamond goes
+  // left or right by the turn (spread by the field of view in the game's settings) and up or down
+  // as the place looks from a ship flying level. Behind you, or off screen, it waits at the edge
+  // as an arrow pointing the way to turn.
+  function paintDiamond(d, r) {
+    const el = $('diamond');
+    if (!d) { el.hidden = true; return; }
+    const W = window.innerWidth, H = window.innerHeight;
+    const hf = ((status.fov || 90) * Math.PI) / 180 / 2;            // half the horizontal field of view
+    const vf = Math.atan(Math.tan(hf) * (H / W));                    // half the vertical one
+    const t = (d.turn * Math.PI) / 180;
+    const tb = NT.body(d.body);
+    const dist = Math.max(1, d.km * 1000);
+    const R = ((tb && tb.r) || 1000) * 1000;
+    const drop = (r.altitude != null ? r.altitude : 0) - (d.targetAlt || 0) * 1000 + (dist * dist) / (2 * R); // metres below a level line
+    const elev = -Math.atan2(drop, dist);
+    const m = 46 * (prefs.scale || 1);                                  // keep clear of the edges
+    let x, y, off = '';
+    if (Math.abs(t) < hf * 1.02) x = W / 2 + (Math.tan(t) / Math.tan(hf)) * (W / 2);
+    else { x = t > 0 ? W - m : m; off = t > 0 ? 'right' : 'left'; }
+    y = H / 2 - (Math.tan(Math.max(-vf * 1.5, Math.min(vf * 1.5, elev))) / Math.tan(vf)) * (H / 2);
+    x = Math.max(m, Math.min(W - m, x)); y = Math.max(m, Math.min(H - m * 1.6, y));
+    const turn = Math.abs(d.turn) < 3 ? '' : ` · ${d.turn > 0 ? 'right' : 'left'} ${Math.round(Math.abs(d.turn))}°`;
+    el.className = 'diamond' + (off ? ' off ' + off : '');
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+    el.innerHTML = (off ? `<svg viewBox="0 0 20 20"><path d="${off === 'right' ? 'M4 2 L18 10 L4 18 L8 10 Z' : 'M16 2 L2 10 L16 18 L12 10 Z'}"/></svg>` : '<svg viewBox="0 0 20 20"><path d="M10 1 L19 10 L10 19 L1 10 Z M10 5.5 L14.5 10 L10 14.5 L5.5 10 Z" fill-rule="evenodd"/></svg>') +
+      `<b>${esc(target.name)}</b><i>${km(d.km)}${d.eta != null ? ' · ' + time(d.eta) : ''}${off ? turn : ''}</i>`;
+    el.hidden = false;
   }
 
   let drawT = null;
@@ -116,6 +158,15 @@
   o.on('telemetry-status', (s) => { status = s || {}; if (status.state !== 'connected') frame = null; soon(); });
   o.on('showlocation', (l) => { fix(l); soon(); });
   o.on('nav-target', (t) => { target = t; soon(); });
+  // a card key was pressed: say what it did for two seconds
+  let noteT = null;
+  o.on('overlay-note', (n) => {
+    const el = $('note');
+    el.textContent = (n && n.text) || '';
+    el.hidden = !el.textContent;
+    clearTimeout(noteT);
+    noteT = setTimeout(() => { el.hidden = true; }, 2200);
+  });
   o.on('overlay', (p) => { prefs = p || prefs; document.body.style.setProperty('--s', prefs.scale || 1); soon(); });
   o.call('game.status').then((s) => {
     if (!s) return;

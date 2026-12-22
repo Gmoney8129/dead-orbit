@@ -444,6 +444,8 @@ Views.locations = (() => {
     window.orbit.on('telemetry', (f) => { game.frame = f; if (track) track.frame(f); if (live() && Date.now() - game.paintAt > 500) paintGameLive(); });
     window.orbit.on('telemetry-status', (x) => { game.status = { ...(game.status || {}), ...x }; if (x.state !== 'connected') game.frame = null; if (live()) paintGameLive(); });
     window.orbit.on('nav-target', (t) => { game.target = t; if (live()) paintGameLive(); });
+    // a card key pressed in game: show the new state here too
+    window.orbit.on('overlay-prefs', (p) => { game.status = { ...(game.status || {}), overlay: { ...((game.status || {}).overlay || {}), prefs: p } }; if (live()) paintTool(); });
     window.orbit.on('showlocation', (l) => {
       fixFrom(l);
       if (!root || !root.isConnected) return;
@@ -465,7 +467,10 @@ Views.locations = (() => {
     if (!desktop()) return '<p class="hint">The game link reads Star Citizen on this PC, so it needs the Dead Orbit desktop app.</p>';
     const o = (game.status && game.status.overlay && game.status.overlay.prefs) || {};
     const cards = o.cards || {};
-    const card = (k, l) => `<button class="mn-chip nv-sm ${cards[k] !== false ? 'on' : ''}" data-ocard="${k}">${l}</button>`;
+    const ck = o.cardKeys || {};
+    const keyName = (k) => (k ? k.replace('Control', 'Ctrl') : 'None');
+    const card = (k, l) => `<button class="mn-chip nv-sm ${cards[k] !== false ? 'on' : ''}" data-ocard="${k}" title="Show or hide it (in game: ${esc(keyName(ck[k]))})">${l}${ck[k] ? ` <small>${esc(keyName(ck[k]))}</small>` : ''}</button>`;
+    const keySel = (k) => `<label><small>${esc((o.cardNames || {})[k] || k)}</small> <select data-ockey="${k}">${(o.cardKeyChoices || ['']).map((v) => `<option ${ck[k] === v ? 'selected' : ''} value="${esc(v)}">${esc(keyName(v))}</option>`).join('')}</select></label>`;
     return `<div id="nv-game-live"></div>
       <div class="nv-cbox">
         <b>Your spot from the game</b>
@@ -475,14 +480,18 @@ Views.locations = (() => {
       </div>
       <div class="nv-cbox">
         <b>Overlay over the game</b>
-        <p class="hint">Small cards over Star Citizen: your spot, directions to the place you picked (➤ or "Directions over the game" on any place), a heading tape, quantum travel and warnings (PULL UP, SINK RATE, TOO LOW, low oxygen). Clicks go straight through to the game, and it only shows while the game is in front. Play in Borderless or Windowed mode.</p>
+        <p class="hint">Small cards over Star Citizen: your spot, directions to the place you picked with a diamond in the direction to fly (➤ or "Directions over the game" on any place), a heading tape, quantum travel and warnings (PULL UP, SINK RATE, TOO LOW, low oxygen). Clicks go straight through to the game, and it only shows while the game is in front. Play in Borderless or Windowed mode.</p>
         <div class="nv-acts">
           <button class="mn-chip ${o.on !== false ? 'on' : ''}" data-oon>${o.on !== false ? 'On' : 'Off'}</button>
           <label><small>Corner</small> <select data-opref="corner">${['top-right', 'top-left', 'bottom-right', 'bottom-left'].map((c) => `<option ${o.corner === c ? 'selected' : ''} value="${c}">${c.replace('-', ' ')}</option>`).join('')}</select></label>
           <label><small>Size</small> <select data-opref="scale">${[[0.8, 'Small'], [1, 'Normal'], [1.25, 'Large'], [1.5, 'Huge']].map(([v, l]) => `<option ${Math.abs((o.scale || 1) - v) < 0.01 ? 'selected' : ''} value="${v}">${l}</option>`).join('')}</select></label>
           <label><small>Hide / show key</small> <select data-opref="hideKey">${(o.keys || ['Control+Shift+N']).map((k) => `<option ${o.hideKey === k ? 'selected' : ''} value="${esc(k)}">${k ? esc(k.replace('Control', 'Ctrl')) : 'None'}</option>`).join('')}</select></label>
         </div>
-        <div class="mn-chips">${card('location', 'Your spot')}${card('nav', 'Directions')}${card('guide', 'Heading tape')}${card('quantum', 'Quantum')}${card('alerts', 'Ground warnings')}${card('vitals', 'Low oxygen, health, fuel')}</div>
+        <div class="mn-chips">${card('location', 'Your spot')}${card('nav', 'Directions')}${card('diamond', 'Diamond')}${card('guide', 'Heading tape')}${card('quantum', 'Quantum')}${card('alerts', 'Ground warnings')}${card('vitals', 'Low oxygen, health, fuel')}<button class="btn-secondary nv-sm" data-oall title="Turn the overlay and every card on${ck.all ? ' (in game: ' + esc(keyName(ck.all)) + ')' : ''}">Show all${ck.all ? ` <small>${esc(keyName(ck.all))}</small>` : ''}</button></div>
+        <details class="nv-keys"><summary>Hotkeys for each card</summary>
+          <p class="hint">Press a card's key in game to show or hide it; <b>Show all</b> brings the overlay and every card back. They work while Star Citizen is in front too. Pick keys your game controls don't use.</p>
+          <div class="nv-acts">${['location', 'nav', 'diamond', 'guide', 'quantum', 'alerts', 'vitals', 'all'].map(keySel).join('')}</div>
+        </details>
       </div>
       <div class="nv-cbox">
         <b>Second screen (phone, tablet or another PC)</b>
@@ -600,7 +609,7 @@ Views.locations = (() => {
 
   // ---- events ----
   function onClick(e) {
-    const t = e.target.closest('[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords],[data-navto],[data-navspot],[data-navpick],[data-navclear],[data-gpastego],[data-gshow],[data-gsave],[data-oon],[data-ocard],[data-mfdon],[data-mfdkey],[data-mfdbtn],[data-gkey],[data-gkeyreset],[data-copy]');
+    const t = e.target.closest('[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords],[data-navto],[data-navspot],[data-navpick],[data-navclear],[data-gpastego],[data-gshow],[data-gsave],[data-oon],[data-ocard],[data-oall],[data-mfdon],[data-mfdkey],[data-mfdbtn],[data-gkey],[data-gkeyreset],[data-copy]');
     if (!t) return;
     const d = t.dataset;
     if (d.save != null) {
@@ -660,6 +669,10 @@ Views.locations = (() => {
         if (pv) { pick = { lat: l.lat, lon: l.lon }; pv.focus(l.lat, l.lon, false); pv.set({ spot: { lat: l.lat, lon: l.lon } }); paintSpot(); }
       }
       saveOpt();
+      return;
+    }
+    if (d.oall != null) {
+      App.call('game.overlayPrefs', { showAll: true }).then((x) => { game.status = { ...(game.status || {}), overlay: { ...((game.status || {}).overlay || {}), prefs: x } }; paintTool(); UI.toast('Overlay', 'Every card is on.', 'success'); }).catch((err) => UI.toast('Overlay', err.message, 'error'));
       return;
     }
     if (d.oon != null || d.ocard) {
@@ -728,6 +741,10 @@ Views.locations = (() => {
       when = isFinite(ms) ? ms : null;
       if (pv) { pv.top.innerHTML = pvBar(); pv.draw(); paintSpot(); }
       paintSub(); paintTool();
+      return;
+    }
+    if (t.dataset.ockey && e.type === 'change') {
+      App.call('game.overlayPrefs', { cardKeys: { [t.dataset.ockey]: t.value } }).then((x) => { game.status = { ...(game.status || {}), overlay: { ...((game.status || {}).overlay || {}), prefs: x } }; paintTool(); }).catch((err) => UI.toast('Overlay', err.message, 'error'));
       return;
     }
     if (t.dataset.opref && e.type === 'change') {
