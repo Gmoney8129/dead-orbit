@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.38.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.39.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 
 **Contents**
 
+- [What's new in 1.39](#whats-new-in-139): the game link on any PC (game in any folder, Linux Wine setups, scaled displays), scan numbers on pale rocks, scan numbers in the Discord bot
 - [What's new in 1.38](#whats-new-in-138): what did I scan? Radar signature numbers read off the game screen and named over the game, in the Mining tab and by the AI
 - [What's new in 1.37](#whats-new-in-137): a diamond over the game in the direction to fly, a hotkey for each overlay card, Show all, the overlay says how to get directions
 - [What's new in 1.36](#whats-new-in-136): every place on the game's star map, all of Nyx mapped, /showlocation in Nyx
@@ -58,6 +59,17 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.39
+
+- **The game link works on more PCs.**
+  - **Star Citizen installed anywhere:** Dead Orbit reads the RSI Launcher's own log to see which folder it installed and launches the game from, so a game on any drive or in any folder is found by itself. The Game Log tab's folder box still works for anything unusual.
+  - **Linux:** the game is found in every usual setup: the LUG helper / Lutris (~/Games), Lutris prefixes, Bottles (including Flatpak), Steam (Proton), Heroic and a WINEPREFIX of your own, including a custom game folder inside one. Telemetry, /showlocation, directions, distances and the second screen's readings work there.
+    - The overlay over the game, its hotkeys, the scan reader and the second screen's buttons need Windows: they follow the game's window and read the screen with Windows' own tools. On Linux, Locations › Game link says so instead of showing controls that do nothing.
+  - **Scaled displays:** the overlay and the scan reader now line up with the game when Windows display scaling is 125 %, 150 % or more, and in Windowed mode they cover the game's picture, not its title bar.
+- **The scan reader sees blue numbers on pale rocks.** It looks at how blue the text is as well as how bright, so a signature over a light-coloured rock or a bright patch is read too.
+- **The Discord bot knows scan numbers:** ask `/ask I scanned 7770` and it says 2 Agricium rocks.
+- Dead Orbit 1.13 and later on Windows update themselves to 1.39. No crew server SQL this time.
 
 ## What's new in 1.38
 

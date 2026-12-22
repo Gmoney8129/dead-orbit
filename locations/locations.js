@@ -478,7 +478,7 @@ Views.locations = (() => {
         <div class="nv-acts"><input data-gpaste placeholder="Coordinates: x:… y:… z:…"/><button class="btn-secondary" data-gpastego>Use</button></div>
         <div id="nv-game-spot"></div>
       </div>
-      <div class="nv-cbox">
+      ${App.S.boot && App.S.boot.platform !== 'win32' ? `<div class="nv-cbox"><b>Overlay over the game</b><p class="hint">The cards over the game, its hotkeys and the scan reader need Windows: they follow the game's window and read the screen with Windows' own tools. On Linux everything else here works: your spot from /showlocation, directions and distances, the game link readings and the second screen's readings below (its buttons press keys, which needs Windows too).</p></div>` : `<div class="nv-cbox">
         <b>Overlay over the game</b>
         <p class="hint">Small cards over Star Citizen: your spot, directions to the place you picked with a diamond in the direction to fly, what a scan's signature numbers are (read off the screen while you're in Scanning or Mining mode) (➤ or "Directions over the game" on any place), a heading tape, quantum travel and warnings (PULL UP, SINK RATE, TOO LOW, low oxygen). Clicks go straight through to the game, and it only shows while the game is in front. Play in Borderless or Windowed mode.</p>
         <div class="nv-acts">
@@ -492,7 +492,7 @@ Views.locations = (() => {
           <p class="hint">Press a card's key in game to show or hide it; <b>Show all</b> brings the overlay and every card back. They work while Star Citizen is in front too. Pick keys your game controls don't use.</p>
           <div class="nv-acts">${['location', 'nav', 'diamond', 'scan', 'scannow', 'guide', 'quantum', 'alerts', 'vitals', 'all'].map(keySel).join('')}</div>
         </details>
-      </div>
+      </div>`}
       <div class="nv-cbox">
         <b>Second screen (phone, tablet or another PC)</b>
         <p class="hint">Cockpit screens with the game's readings (flight, ship, combat, vitals, route, contract) on any device on your home Wi-Fi: open the link in its browser. Only someone with the link can see it. The first time, Windows may ask whether Dead Orbit may use the network: allow it on private networks.</p>

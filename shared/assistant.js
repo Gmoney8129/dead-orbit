@@ -2130,7 +2130,7 @@ window.Assistant = (function AssistantModule() {
     const num = (raw.match(/\b\d{1,3}(?:[,\s]\d{3})+\b|\b\d{4,7}\b/) || [])[0];
     if (!num) {
       if (/\b(what (did|have) i (just )?(scan|ping)\w*|what (is|was) (it|that) i (scan|ping)\w*|(tell|know|find out|work out|identify) what i (scan|ping)\w*|(read|decode|identify)( the)? (scan|radar|signature)s?( numbers?)?|signature numbers?|scan numbers?)\b/.test(t))
-        return done('Ping, then look at the number next to an unknown contact: it is one kind of rock or gem\'s <b>radar signature</b> times how many there are, so <b>7,770</b> is 2 Agricium rocks (3,885 each). Tell me the number (“I scanned 7770”) or type it in <b>Mining › What did I scan?</b>. On the desktop, Dead Orbit also reads the numbers off the game screen by itself while you\'re in Scanning or Mining mode and shows what they are over the game (<b>Ctrl+Shift+9</b> reads once).', ['From the app’s own Mining tab (signatures from SC Miner).'], page, 'about');
+        return done('Ping, then look at the number next to an unknown contact: it is one kind of rock or gem\'s <b>radar signature</b> times how many there are, so <b>7,770</b> is 2 Agricium rocks (3,885 each). Tell me the number (“I scanned 7770”) or type it in <b>Mining › What did I scan?</b>. In the Windows desktop app, Dead Orbit also reads the numbers off the game screen by itself while you\'re in Scanning or Mining mode and shows what they are over the game (<b>Ctrl+Shift+9</b> reads once).', ['From the app’s own Mining tab (signatures from SC Miner).'], page, 'about');
       return null;
     }
     if (!cue || /\b(under|over|below|above|less than|more than|at least|at most|cheaper|cheapest|price|cost|auec|uec|scu|dps|ships? with)\b/.test(t)) return null;
