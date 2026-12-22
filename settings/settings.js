@@ -174,7 +174,7 @@ Views.settings = (() => {
           <section class="panel" style="--i:5">
             <div class="panel-title">Support Dead Orbit</div>
             <p class="hint">Dead Orbit is free. If you want to chip in, donations go through PayPal, in your browser: <b>${esc(App.DONATE_URL.replace('https://www.', ''))}</b></p>
-            <p class="hint">${App.S.me.rainbow ? 'You have the donor themes, <b>Rainbow RGB</b> and <b>Donor Gold</b>, and the <b>capital ship</b> cursor. Thank you!' : 'People who donate get two themes, <b>Rainbow RGB</b> and <b>Donor Gold</b>, and the <b>capital ship</b> cursor (eight turrets and missile salvos). Tell an Administrator after you donate, and they turn it on for you.'}</p>
+            <p class="hint">${App.S.me.rainbow ? 'You have the donor themes, <b>Rainbow RGB</b> and <b>Donor Gold</b>, and the <b>gunship</b> and <b>capital ship</b> cursors. Thank you!' : 'People who donate get two themes, <b>Rainbow RGB</b> and <b>Donor Gold</b>, and the <b>capital ship</b> cursor (eight turrets and missile salvos). Tell an Administrator after you donate, and they turn it on for you.'}</p>
             <div class="console-actions"><button class="btn-secondary" id="donate">Donate with PayPal</button></div>
           </section>
 
@@ -259,7 +259,7 @@ Views.settings = (() => {
     root.querySelector('#p-motion').addEventListener('change', (e) => savePrefs({ motion: e.target.checked }));
     root.querySelector('#p-sound').addEventListener('change', (e) => savePrefs({ sound: e.target.checked }));
     root.querySelector('#p-ship').addEventListener('change', (e) => savePrefs({ shipCursor: e.target.checked }));
-    // Starship picker: a picture of each ship; the capital ship is for donors.
+    // Starship picker: a picture of each ship; the gunship and the capital ship are for donors.
     UI.$$('[data-shipprev]', root).forEach((cv) => requestAnimationFrame(() => ShipCursor.preview(cv, cv.dataset.shipprev)));
     UI.$$('input[name="shipmodel"]', root).forEach((r) => r.addEventListener('change', async () => {
       UI.$$('.ship-card', root).forEach((c) => c.classList.toggle('on', c.contains(r)));

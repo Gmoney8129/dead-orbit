@@ -90,7 +90,7 @@ window.App = (() => {
       if (localStorage.getItem(key)) return;
       localStorage.setItem(key, '1');
     } catch { return; }
-    toast('Donor themes unlocked', 'Thank you for supporting Dead Orbit! Rainbow RGB, Donor Gold and the capital ship cursor are in Settings.', 'info', () => go('settings'), 12000);
+    toast('Donor themes unlocked', 'Thank you for supporting Dead Orbit! Rainbow RGB, Donor Gold and the gunship and capital ship cursors are in Settings.', 'info', () => go('settings'), 12000);
   }
 
   // ---------- Announcements: in the middle of the app until acknowledged ----------
@@ -155,7 +155,7 @@ window.App = (() => {
     if (z !== zoom) { zoom = z; window.orbit.call('app.setZoom', z).catch(() => {}); }
     if (window.ShipCursor) {
       ShipCursor.enemies(p.enemies !== false);
-      if (ShipCursor.model) ShipCursor.model(p.shipModel === 'capital' && !(S.me && S.me.rainbow) ? 'fighter' : p.shipModel || 'fighter');
+      if (ShipCursor.model) ShipCursor.model(['gunship', 'capital'].includes(p.shipModel) && !(S.me && S.me.rainbow) ? 'fighter' : p.shipModel || 'fighter');
       ShipCursor.set(p.shipCursor !== false);
     }
     UI.fmt.setClock24(!!p.clock24);

@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.43.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.44.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 
 **Contents**
 
+- [What's new in 1.44](#whats-new-in-144): the donor Gunship with a heavy cannon, an alien capital ship enemy, no missiles on the capital ship's left click
 - [What's new in 1.43](#whats-new-in-143): share saved spots and HUD pins with the crew, the capital ship's new look and railgun
 - [What's new in 1.42](#whats-new-in-142): pick your starship cursor, a capital ship for donors, 5.0 data refresh, Wikelo checked against the game files
 - [What's new in 1.41](#whats-new-in-141): pin cheat sheet rows to the HUD (Shift+click in Mining › Cheat sheet); the on-screen scan reader is removed
@@ -63,6 +64,13 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.44
+
+- **A second donor ship: the Gunship.** It's dark grey and angular, with red trim on layered blade wings, a light grey middle section and a heavy cannon along its side. Left-click fires its four red cannons together, right-click looses four lock-on missiles, and **middle-click** fires the **heavy cannon**: one big tracer shell that explodes on the first enemy it hits, or where you point. Pick it in **Settings → Display & Controls → Starship**; it comes with the donor themes.
+- **The capital ship's left click no longer fires missiles.** It's just the turret broadside now; right-click still looses the eight-missile salvo, and middle-click the railgun.
+- **An alien capital ship can appear.** Now and then, instead of raiders, a huge alien warship crosses the screen slowly: a long gunmetal hull with two curved tusks, a bladed prow, long raked blades, a spiked dome turret and a cluster of huge red engines. It fires volleys at your ship (harmless, like the raiders') and launches raiders. It takes 40 hits of armour, shown in a bar above it: a laser does 1, a missile 3, and a railgun slug or a heavy shell 6. Destroying it counts as 10 kills. **Settings → Enemy ships** turns all enemies off.
+- Dead Orbit 1.13 and later on Windows update themselves to 1.44. No crew server SQL this time.
 
 ## What's new in 1.43
 

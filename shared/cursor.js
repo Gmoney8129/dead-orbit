@@ -102,13 +102,13 @@ window.ShipCursor = (() => {
       launch();
       return;
     }
-    // Middle-click: the capital ship's railgun.
-    if (e.button === 1 && model.rail) {
+    // Middle-click: the capital ship's railgun, the gunship's heavy cannon.
+    if (e.button === 1 && (model.rail || model.cannon)) {
       inside = true; m.x = e.clientX; m.y = e.clientY; classify(e.target);
       if (textMode) return;
       e.preventDefault(); e.stopImmediatePropagation();
       swallowBtn = 1; swallowUntil = performance.now() + 800;
-      railgun();
+      if (model.rail) railgun(); else heavyShot();
       return;
     }
     if (e.button !== 0) return;
@@ -239,7 +239,7 @@ window.ShipCursor = (() => {
       if (!on || !model.rail) return;
       const g = shipPoint(model.rail), tx = m.x, ty = m.y;
       rails.push({ x0: g.x, y0: g.y, x1: tx, y1: ty, t: 0 });
-      for (const f of foes) if (f.hp > 0 && segDist(f.x, f.y, g.x, g.y, tx, ty) < FOE_R + 6) damage(f, 99);
+      for (const f of foes) if (f.hp > 0 && lineHits(f, g.x, g.y, tx, ty, 6)) damage(f, 99);
       const len = Math.hypot(tx - g.x, ty - g.y);
       if (lively()) for (let d = 0; d < len && parts.length < 300; d += 14) { // sparks along the beam
         const k = d / (len || 1), a = Math.random() * Math.PI * 2, v = 30 + Math.random() * 70;
@@ -259,7 +259,51 @@ window.ShipCursor = (() => {
     rings.push({ x, y, t: 0, r: 95, life: 0.6, col: '150,170,255' });
     rings.push({ x, y, t: 0, r: 55, life: 0.4, col: '255,170,80' });
     flashes.push({ x, y, t: 0 });
-    for (const f of foes) if (f.hp > 0 && Math.hypot(f.x - x, f.y - y) < FOE_R + 55) damage(f, 99);
+    for (const f of foes) if (f.hp > 0 && foeDist(f, x, y) < hitR(f) + 55) damage(f, 99);
+  }
+  // ---- the gunship's heavy cannon (middle-click): one big shell, a bright tracer, that bursts on the
+  // first enemy it meets or where you pointed ----
+  const shells = [];
+  let lastShell = 0;
+  function heavyShot() {
+    const now = performance.now();
+    if (!model.cannon || now - lastShell < 1000) return;
+    lastShell = now;
+    const g = shipPoint(model.cannon), tx = m.x, ty = m.y, d = Math.hypot(tx - g.x, ty - g.y) || 1, v = 1500;
+    shells.push({ x: g.x, y: g.y, vx: (tx - g.x) / d * v, vy: (ty - g.y) / d * v, left: d / v, t: 0 });
+    flashes.push({ x: g.x, y: g.y, t: 0 });
+    burst(g.x, g.y, 12, 200, 0.3, 'o');
+    ship.recoil = 1.6;
+    ship.vx -= Math.cos(ship.hd) * 300; ship.vy -= Math.sin(ship.hd) * 300;
+    if (window.FX) FX.sound('missile');
+    wake();
+  }
+  function shellBlast(x, y) {
+    burst(x, y, 44, 300, 0.85, 'o');
+    burst(x, y, 20, 170, 1, 'r');
+    rings.push({ x, y, t: 0, r: 80, life: 0.55, col: '255,150,60' });
+    rings.push({ x, y, t: 0, r: 40, life: 0.3, col: '255,240,220' });
+    flashes.push({ x, y, t: 0 });
+    for (const f of foes) if (f.hp > 0 && foeDist(f, x, y) < hitR(f) + 45) damage(f, 6);
+    if (window.FX) FX.sound('boom');
+  }
+  function stepShells(dt) {
+    for (const s of shells) {
+      const px = s.x, py = s.y;
+      s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt;
+      if (lively() && parts.length < 300) parts.push({ x: px, y: py, vx: (Math.random() - 0.5) * 30, vy: (Math.random() - 0.5) * 30, t: 0, life: 0.25, r: 1.4, col: 'o' });
+      const hit = foes.find((f) => f.hp > 0 && lineHits(f, px, py, s.x, s.y));
+      if (hit || s.t >= s.left) { if (!hit) { s.x = px + s.vx * (s.left - s.t + dt); s.y = py + s.vy * (s.left - s.t + dt); } shellBlast(s.x, s.y); s.done = true; }
+    }
+    prune(shells, (s) => !s.done);
+  }
+  function drawShell(s) {
+    const v = Math.hypot(s.vx, s.vy) || 1, ux = s.vx / v, uy = s.vy / v;
+    ctx.lineCap = 'round';
+    for (const [col, w, l] of [['255,140,40,0.35', 9, 34], ['255,180,80,0.9', 4, 26], ['255,250,235,1', 1.8, 18]]) {
+      ctx.strokeStyle = `rgba(${col})`; ctx.lineWidth = w;
+      ctx.beginPath(); ctx.moveTo(s.x - ux * l, s.y - uy * l); ctx.lineTo(s.x, s.y); ctx.stroke();
+    }
   }
   function drawRail(r) {
     const a = Math.max(0, 1 - r.t / 0.42), dx = r.x1 - r.x0, dy = r.y1 - r.y0, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
@@ -291,10 +335,10 @@ window.ShipCursor = (() => {
       s.x += Math.cos(s.hd) * s.speed * dt; s.y += Math.sin(s.hd) * s.speed * dt;
       if (lively() && parts.length < 300) // smoke
         parts.push({ x: s.x - Math.cos(s.hd) * 7, y: s.y - Math.sin(s.hd) * 7, vx: (Math.random() - 0.5) * 24, vy: (Math.random() - 0.5) * 24, t: 0, life: 0.45 + Math.random() * 0.3, r: 1.4 + Math.random() * 1.4, col: 's' });
-      if (s.tgt && Math.hypot(s.tgt.x - s.x, s.tgt.y - s.y) < FOE_R) { blast(s.x, s.y); damage(s.tgt, 3); s.done = true; }
+      if (s.tgt && foeDist(s.tgt, s.x, s.y) < hitR(s.tgt)) { blast(s.x, s.y); damage(s.tgt, 3); s.done = true; }
       else if (!s.tgt && Math.hypot(tx - s.x, ty - s.y) < 16) {
         blast(s.x, s.y); s.done = true;
-        for (const f of foes) if (f.hp > 0 && Math.hypot(f.x - s.x, f.y - s.y) < FOE_R + 30) damage(f, 3);
+        for (const f of foes) if (f.hp > 0 && foeDist(f, s.x, s.y) < hitR(f) + 30) damage(f, 3);
         if (window.FX) FX.sound('boom');
       } else if (s.t > 4) { blast(s.x, s.y); s.done = true; }
     }
@@ -344,6 +388,7 @@ window.ShipCursor = (() => {
 
     if (railCharge > 0) railCharge = Math.min(1, railCharge + dt / 0.23);
     for (const r of rails) r.t += dt;
+    stepShells(dt);
     prune(rails, (r) => r.t < 0.42);
     for (const l of lasers) {
       l.t += dt;
@@ -351,7 +396,7 @@ window.ShipCursor = (() => {
         l.hit = true;
         flashes.push({ x: l.x1, y: l.y1, t: 0 });
         burst(l.x1, l.y1, 7, 150, 0.35, 'r');
-        const f = foes.find((o) => o.hp > 0 && segDist(o.x, o.y, l.x0, l.y0, l.x1, l.y1) < FOE_R);
+        const f = foes.find((o) => o.hp > 0 && lineHits(o, l.x0, l.y0, l.x1, l.y1));
         if (f) damage(f);
       }
     }
@@ -376,7 +421,21 @@ window.ShipCursor = (() => {
   const ES = 1.75, FOE_R = 27;
   let enemiesOn = true, spawnT = 0, locked = false, foeDown = false, swallowUntil = 0, swallowBtn = 0;
   let kills = Number(localStorage.getItem('enemy.kills')) || 0;
-  const foeAt = (x, y) => foes.some((f) => f.hp > 0 && Math.hypot(f.x - x, f.y - y) < FOE_R + 4);
+  // The alien capital ship is long: hits are measured to its spine, not its middle.
+  const BK = 2.3, BOSS_L = 50 * BK, BOSS_R = 9 * BK;
+  const hitR = (f) => (f.boss ? BOSS_R : FOE_R);
+  function foeDist(f, x, y) {
+    if (!f.boss) return Math.hypot(f.x - x, f.y - y);
+    const c = Math.cos(f.hd), sn = Math.sin(f.hd);
+    return segDist(x, y, f.x + c * BOSS_L, f.y + sn * BOSS_L, f.x - c * BOSS_L, f.y - sn * BOSS_L);
+  }
+  function lineHits(f, x0, y0, x1, y1, pad = 0) {
+    if (!f.boss) return segDist(f.x, f.y, x0, y0, x1, y1) < FOE_R + pad;
+    const c = Math.cos(f.hd), sn = Math.sin(f.hd);
+    for (const k of [-1, -0.6, -0.2, 0.2, 0.6, 1]) if (segDist(f.x + c * BOSS_L * k, f.y + sn * BOSS_L * k, x0, y0, x1, y1) < BOSS_R + pad) return true;
+    return false;
+  }
+  const foeAt = (x, y) => foes.some((f) => f.hp > 0 && foeDist(f, x, y) < hitR(f) + 4);
   function segDist(px, py, x0, y0, x1, y1) {
     const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1;
     const t = Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l2));
@@ -388,7 +447,8 @@ window.ShipCursor = (() => {
     if (!on || !enemiesOn) return;
     const wait = first ? 12 + Math.random() * 20 : 25 + Math.random() * 45;
     spawnT = setTimeout(() => {
-      if (canSpawn() && foes.length < 3) {
+      if (canSpawn() && !first && !foes.some((f) => f.boss) && Math.random() < 0.1) spawnBoss();
+      else if (canSpawn() && foes.length < 3) {
         spawnFoe();
         if (Math.random() < 0.3) setTimeout(() => { if (canSpawn()) spawnFoe(); }, 600 + Math.random() * 600);
       }
@@ -409,9 +469,61 @@ window.ShipCursor = (() => {
       t: 0, stay: 6 + Math.random() * 7, tgt, mode: 'in', retarget: 2, shot: 1.5 + Math.random() * 1.5, speed: 150 + Math.random() * 70 });
     wake();
   }
+  // Rarely (about one appearance in ten) an alien capital ship crosses the screen instead: slow, 40
+  // hits of armour (a railgun slug or a heavy shell does 6, a missile 3, a laser 1), firing volleys at
+  // your ship (harmless, like the raiders') and launching raiders. Destroying it counts 10 kills.
+  function spawnBoss() {
+    const dir = Math.random() < 0.5 ? 1 : -1, lane = H * (0.3 + Math.random() * 0.4);
+    foes.push({ boss: true, x: dir > 0 ? -320 : W + 320, y: lane + (Math.random() - 0.5) * 90, lane, dir, vx: dir * 60, vy: 0, hd: dir > 0 ? 0 : Math.PI, bank: 0,
+      hp: 40, max: 40, flash: 0, t: 0, shot: 2.5, launch: 3.5, speed: 55 + Math.random() * 15, mode: 'cross' });
+    texts.push({ x: W / 2, y: 110, t: 0, s: '⚠ ALIEN CAPITAL SHIP INBOUND', life: 3, big: true });
+    if (window.FX) FX.sound('lock');
+    wake();
+  }
+  function stepBoss(f, dt) {
+    f.vx += (f.dir * f.speed - f.vx) * Math.min(1, dt * 0.8);
+    f.vy += ((f.lane - f.y) * 0.3 + Math.sin(f.t * 0.4) * 12 - f.vy) * Math.min(1, dt * 0.8);
+    f.x += f.vx * dt; f.y += f.vy * dt;
+    f.hd += wrap(Math.atan2(f.vy, f.vx) - f.hd) * Math.min(1, dt * 2);
+    const c = Math.cos(f.hd), sn = Math.sin(f.hd), at = (k, side) => ({ x: f.x + c * BOSS_L * k - sn * side * 7 * BK, y: f.y + sn * BOSS_L * k + c * side * 7 * BK });
+    if (inside && (f.shot -= dt) <= 0 && f.x > -60 && f.x < W + 60) { // a volley from guns along both flanks
+      f.shot = 1.4 + Math.random() * 1.3;
+      [[0.75, -1], [0.75, 1], [0.25, -1], [0.25, 1], [-0.3, -1], [-0.3, 1]].forEach(([k, side], i) => {
+        if (Math.random() < 0.35) return;
+        const p = at(k, side), a = Math.atan2(ship.y - p.y, ship.x - p.x) + (Math.random() - 0.5) * 0.25;
+        bolts.push({ x: p.x, y: p.y, vx: Math.cos(a) * 380, vy: Math.sin(a) * 380, t: -i * 0.06 });
+      });
+      if (window.FX) FX.sound('hover');
+    }
+    if ((f.launch -= dt) <= 0) { // raiders from its launch bays
+      f.launch = 7 + Math.random() * 5;
+      if (canSpawn() && foes.filter((o) => !o.boss).length < 4 && f.x > 60 && f.x < W - 60) {
+        const tgt = inner(), p = at(-0.1, Math.random() < 0.5 ? -1 : 1);
+        foes.push({ x: p.x, y: p.y, vx: 0, vy: 0, hd: Math.atan2(tgt.y - p.y, tgt.x - p.x), bank: 0, hp: 3, flash: 0,
+          t: 0, stay: 6 + Math.random() * 6, tgt, mode: 'in', retarget: 2, shot: 2 + Math.random() * 1.5, speed: 150 + Math.random() * 70 });
+      }
+    }
+    if (lively() && Math.random() < dt * 40 && parts.length < 260) { // engine wash
+      const p = at(-1.12, (Math.random() - 0.5) * 1.2);
+      parts.push({ x: p.x, y: p.y, vx: -c * 70 + (Math.random() - 0.5) * 30, vy: -sn * 70 + (Math.random() - 0.5) * 30, t: 0, life: 0.5 + Math.random() * 0.3, r: 1.5 + Math.random() * 1.5, col: 'e' });
+    }
+  }
+  function bossDown(f) {
+    const c = Math.cos(f.hd), sn = Math.sin(f.hd), x = f.x, y = f.y;
+    for (let i = 0; i < 8; i++) setTimeout(() => {
+      const k = 1 - (i / 7) * 2 + (Math.random() - 0.5) * 0.2, px = x + c * BOSS_L * k + (Math.random() - 0.5) * 20, py = y + sn * BOSS_L * k + (Math.random() - 0.5) * 20;
+      burst(px, py, 30, 260, 0.9, 'o'); burst(px, py, 12, 160, 1, 'r');
+      rings.push({ x: px, y: py, t: 0, r: 60, life: 0.5, col: '255,140,60' });
+      if (window.FX && i % 2 === 0) FX.sound('boom');
+      if (i === 7) { rings.push({ x, y, t: 0, r: 220, life: 0.9, col: '255,90,70' }); rings.push({ x, y, t: 0, r: 130, life: 0.7, col: '255,230,200' }); }
+      wake();
+    }, i * 150);
+    texts.push({ x, y: y - 40, t: 0, s: `ALIEN CAPITAL SHIP DESTROYED · +10 · ${kills} total`, life: 2.6, big: true });
+  }
   function stepFoes(dt) {
     for (const f of foes) {
       f.t += dt; f.flash = Math.max(0, f.flash - dt);
+      if (f.boss) { stepBoss(f, dt); continue; }
       if (f.mode !== 'out' && f.t > f.stay) { f.mode = 'out'; f.tgt = edgePoint(); f.tgt.x = f.tgt.x < 0 ? -200 : f.tgt.x > W ? W + 200 : f.tgt.x; f.tgt.y = f.tgt.y < 0 ? -200 : f.tgt.y > H ? H + 200 : f.tgt.y; }
       if (f.mode === 'in' && Math.hypot(f.tgt.x - f.x, f.tgt.y - f.y) < 60) f.mode = 'weave';
       if (f.mode === 'weave' && (f.retarget -= dt) <= 0) { f.tgt = inner(); f.retarget = 1.4 + Math.random() * 1.6; }
@@ -435,9 +547,9 @@ window.ShipCursor = (() => {
         parts.push({ x: f.x - c * 11 * ES, y: f.y - s * 11 * ES, vx: -c * 50 + (Math.random() - 0.5) * 20, vy: -s * 50 + (Math.random() - 0.5) * 20, t: 0, life: 0.3 + Math.random() * 0.2, r: 1 + Math.random(), col: 'e' });
       }
     }
-    prune(foes, (f) => f.hp > 0 && !(f.mode === 'out' && (f.x < -120 || f.x > W + 120 || f.y < -120 || f.y > H + 120)));
+    prune(foes, (f) => f.hp > 0 && (f.boss ? f.t < 4 || (f.x > -380 && f.x < W + 380) : !(f.mode === 'out' && (f.x < -120 || f.x > W + 120 || f.y < -120 || f.y > H + 120))));
     for (const b of bolts) {
-      b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt;
+      b.t += dt; if (b.t < 0) continue; b.x += b.vx * dt; b.y += b.vy * dt;
       if (inside && Math.hypot(b.x - ship.x, b.y - ship.y) < 18) { // splashes on the shield
         b.t = 99;
         rings.push({ x: ship.x, y: ship.y, t: 0, r: 20, life: 0.35, col: accent });
@@ -448,13 +560,15 @@ window.ShipCursor = (() => {
     for (const r of rings) r.t += dt;
     prune(rings, (r) => r.t < r.life);
     for (const x of texts) x.t += dt;
-    prune(texts, (x) => x.t < 1.4);
+    prune(texts, (x) => x.t < (x.life || 1.4));
   }
   function damage(f, n = 1) {
     if (f.hp <= 0) return;
+    if (f.boss) n = Math.min(n, 6); // its armour: a railgun slug does 6, not 99
     f.hp -= n; f.flash = 0.12;
     burst(f.x, f.y, 10, 170, 0.4, 'o');
     if (f.hp > 0) return;
+    if (f.boss) { kills += 10; try { localStorage.setItem('enemy.kills', String(kills)); } catch {} bossDown(f); return; }
     kills += 1;
     try { localStorage.setItem('enemy.kills', String(kills)); } catch {}
     burst(f.x, f.y, 46, 280, 0.9, 'o');
@@ -466,7 +580,7 @@ window.ShipCursor = (() => {
 
   function busy(now) {
     if (foes.length || bolts.length || texts.length || rings.length || missiles.length) return true;
-    if (lasers.length || rails.length || railCharge > 0 || parts.length || flashes.length || ship.roll >= 0 || ship.recoil > 0) return true;
+    if (lasers.length || rails.length || shells.length || railCharge > 0 || parts.length || flashes.length || ship.roll >= 0 || ship.recoil > 0) return true;
     if (now - lastMove < 1000) return true;
     if (inside && Math.abs(wrap(aim - HOME)) > 0.002) return true;
     const tx = m.x - Math.cos(aim) * D, ty = m.y - Math.sin(aim) * D;
@@ -487,6 +601,7 @@ window.ShipCursor = (() => {
     }
     for (const l of lasers) drawLaser(l);
     for (const r of rails) drawRail(r);
+    for (const x of shells) drawShell(x);
     for (const f of flashes) {
       const k = f.t / 0.3;
       ctx.strokeStyle = `rgba(255,90,110,${(1 - k) * 0.9})`;
@@ -515,12 +630,12 @@ window.ShipCursor = (() => {
       ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.35 + k * 0.9), 0, Math.PI * 2); ctx.stroke();
     }
     ctx.globalCompositeOperation = 'source-over';
-    for (const f of foes) drawFoe(f, now);
+    for (const f of foes) f.boss ? drawBoss(f, now) : drawFoe(f, now);
     for (const f of new Set(missiles.map((s) => s.tgt).filter((f) => f && f.hp > 0))) drawLock(f, now);
     for (const s of missiles) drawMissile(s, now);
     for (const x of texts) {
-      const k = x.t / 1.4;
-      ctx.font = '700 12px Orbitron, sans-serif'; ctx.textAlign = 'center';
+      const k = x.t / (x.life || 1.4);
+      ctx.font = x.big ? '700 16px Orbitron, sans-serif' : '700 12px Orbitron, sans-serif'; ctx.textAlign = 'center';
       ctx.fillStyle = `rgba(0,0,0,${0.6 * (1 - k)})`; ctx.fillText(x.s, x.x + 1, x.y - k * 30 + 1);
       ctx.fillStyle = `rgba(255,200,120,${1 - k})`; ctx.fillText(x.s, x.x, x.y - k * 30);
     }
@@ -637,11 +752,52 @@ window.ShipCursor = (() => {
         c.beginPath(); c.moveTo(12, 0); c.lineTo(-3, -12); c.moveTo(12, 0); c.lineTo(-3, 12); c.stroke();
         c.fillStyle = `rgba(${acc},0.85)`; c.beginPath(); c.moveTo(7, 0); c.lineTo(2, -2); c.lineTo(0, 0); c.lineTo(2, 2); c.closePath(); c.fill();
       } },
+    // For donors: a gunship, dark grey and angular with red trim, layered blade wings, a light grey
+    // middle section and a heavy cannon along its left side. Four red cannons fire together on every
+    // click, right-click looses four missiles, middle-click fires the heavy cannon.
+    gunship: { name: 'Gunship', note: 'Donors only: four red cannons, missile salvos and a heavy cannon (middle-click)', donor: true,
+      S: 1.5, D: 60, k: 300, kick: 40, volley: true, ripple: 30, spread: 8, perTick: 2, salvo: 4, beam: '255,60,75', glow: '255,150,90', flame: 1.3,
+      guns: [[9, -3.4], [9, 3.4], [-1.5, -11.5], [-1.5, 11.5]],
+      bays: [[-4, -8], [-4, 8]],
+      engines: [[-14.6, -3.2], [-14.6, 3.2]],
+      cannon: [23.5, -4.3],
+      hull(c, acc, now) {
+        const RED = '#d4242f', WING = mirror([18, 0, 9, -3, 2, -5.5, -3, -15, -9, -18, -9.5, -14.5, -7, -9.5, -11.5, -7.5, -14, -5, -14, 0]);
+        poly(c, WING);
+        skin(c, '255,60,70', metal(c, '#3c3f45', '#26282c', '#131417', -18, 18), 0.55);
+        c.save(); poly(c, WING); c.clip(); // diamond plate
+        c.strokeStyle = 'rgba(255,255,255,0.06)'; c.lineWidth = 0.35;
+        for (let k = -40; k < 40; k += 2.2) { c.beginPath(); c.moveTo(k, -20); c.lineTo(k + 20, 20); c.moveTo(k, 20); c.lineTo(k + 20, -20); c.stroke(); }
+        c.restore();
+        for (const sy of [-1, 1]) { // the upper blade of each wing
+          poly(c, [5, sy * 4.5, -4, sy * 12.5, -6.5, sy * 12.5, -2.5, sy * 5]);
+          skin(c, '255,60,70', metal(c, '#4b4f56', '#33363b', '#1d1f22', sy * 4.5, sy * 12.5), 0.3);
+        }
+        c.strokeStyle = RED; c.lineWidth = 0.7; c.shadowColor = 'rgba(255,40,50,0.9)'; c.shadowBlur = 4; // red trim on the leading edges
+        c.beginPath(); c.moveTo(8, -3.4); c.lineTo(2.3, -6); c.lineTo(-2.6, -14.6); c.moveTo(8, 3.4); c.lineTo(2.3, 6); c.lineTo(-2.6, 14.6);
+        c.moveTo(-9.4, -14.8); c.lineTo(-7.4, -10); c.moveTo(-9.4, 14.8); c.lineTo(-7.4, 10); c.stroke(); c.shadowBlur = 0;
+        for (const sy of [-1, 1]) { // engine nacelles
+          poly(c, [-6, sy * 1.6, -6, sy * 4.8, -14.6, sy * 4.6, -14.6, sy * 1.8]);
+          skin(c, '255,60,70', metal(c, '#4b4f56', '#2c2f33', '#17181b', sy * 1.6, sy * 4.8), 0.3);
+        }
+        poly(c, [9.5, 0, 7.5, -3.2, -7, -3.4, -9, -2, -9, 2, -7, 3.4, 7.5, 3.2]); // the light grey middle section
+        skin(c, '255,60,70', metal(c, '#dcdfe2', '#aab0b6', '#6b7077', -3.4, 3.4), 0.25);
+        c.fillStyle = 'rgba(30,33,38,0.55)';
+        for (const [x, y] of [[1.5, -2.4], [1.5, 0.9], [-2, -2.4], [-2, 0.9], [-5.5, -2.4], [-5.5, 0.9]]) c.fillRect(x, y, 2.6, 1.5);
+        c.fillStyle = '#2a2c30'; c.fillRect(-4.5, -5.9, 6, 3.1); // the heavy cannon: breech, barrel, muzzle
+        c.fillStyle = '#18191c'; c.fillRect(-6, -5.1, 29, 1.6);
+        c.fillStyle = '#5a5e65'; c.fillRect(-6, -4.75, 27, 0.45);
+        c.fillStyle = '#0c0d0f'; c.fillRect(21, -5.45, 2.6, 2.3);
+        canopy(c, acc, 6.2, 2.4, 1.5);
+        const blink = Math.sin(now / 380) > 0 ? 1 : 0.3;
+        c.fillStyle = `rgba(255,40,50,${blink})`;
+        for (const y of [-17.4, 17.4]) { c.beginPath(); c.arc(-8.8, y, 0.75, 0, Math.PI * 2); c.fill(); }
+      } },
     // For donors: a capital ship, charcoal with grey tiger stripes, tan trim and a shark mouth on the
-    // nose. Eight turrets fire a rippling broadside on every click (with two missiles), holding the
+    // nose. Eight turrets fire a rippling broadside on every click, holding the
     // button keeps three firing, right-click looses eight missiles, middle-click fires the railgun.
     capital: { name: 'Capital ship', note: 'Donors only: turrets, missile salvos and a railgun (middle-click)', donor: true, big: true,
-      S: 1.6, D: 92, k: 150, kick: 12, volley: true, ripple: 22, spread: 26, perTick: 3, clickMissiles: 2, salvo: 8, beam: '255,205,90', glow: '150,190,255', flame: 1.5,
+      S: 1.6, D: 92, k: 150, kick: 12, volley: true, ripple: 22, spread: 26, perTick: 3, salvo: 8, beam: '255,205,90', glow: '150,190,255', flame: 1.5,
       guns: [[12, -4.6], [12, 4.6], [5, -6.6], [5, 6.6], [-3, -7.6], [-3, 7.6], [-11, -8], [-11, 8]],
       bays: [[11.5, -8.4], [11.5, 8.4], [-22, -16.6], [-22, 16.6]],
       engines: [[-28, -3], [-28, 3], [-29, -16.6], [-29, 16.6]],
@@ -752,6 +908,97 @@ window.ShipCursor = (() => {
     c.restore();
   }
 
+  // The alien capital ship: a long gunmetal hull with a blue-grey sheen, ribbed cage panels down its
+  // flanks, two long curved tusks sweeping forward past a bladed prow, long raked blades, a spiked dome
+  // turret on its back and a cluster of huge round red engines; its armour bar above it.
+  function drawBoss(f, now) {
+    const pulse = 0.85 + 0.15 * Math.sin(now / 70);
+    ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.hd); ctx.scale(BK, BK);
+    const gm = (y0, y1) => metal(ctx, '#6b7680', '#2c3238', '#0e1114', y0, y1);
+    // red exhaust plumes behind the engines
+    ctx.globalCompositeOperation = 'lighter';
+    for (const [ex, ey, r] of [[-56, -5.2, 4.2], [-58, 0, 4.6], [-56, 5.2, 4.2]]) {
+      const g = ctx.createLinearGradient(ex, 0, ex - 22, 0);
+      g.addColorStop(0, `rgba(255,60,40,${0.55 * pulse})`); g.addColorStop(1, 'rgba(255,20,10,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(ex, ey - r); ctx.lineTo(ex - 22 * pulse, ey); ctx.lineTo(ex, ey + r); ctx.closePath(); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    // blade fins sweeping back from both flanks, gunmetal with a pale edge
+    for (const sy of [-1, 1]) for (let i = 0; i < 5; i++) {
+      const x0 = 24 - i * 15, len = 20 - Math.abs(i - 1.5) * 3, back = 28 + i * 2;
+      ctx.beginPath(); ctx.moveTo(x0, sy * 6);
+      ctx.quadraticCurveTo(x0 - back * 0.35, sy * (7 + len * 0.75), x0 - back, sy * (7 + len));
+      ctx.quadraticCurveTo(x0 - back * 0.6, sy * (6 + len * 0.62), x0 - 5, sy * 6); ctx.closePath();
+      ctx.fillStyle = gm(sy * 6, sy * (7 + len)); ctx.fill();
+      ctx.strokeStyle = 'rgba(170,195,215,0.35)'; ctx.lineWidth = 0.35; ctx.stroke();
+    }
+    // the two long tusks: curved blades from mid-body sweeping forward past the nose
+    for (const sy of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(4, sy * 7);
+      ctx.quadraticCurveTo(40, sy * 21, 76, sy * 12.5);
+      ctx.quadraticCurveTo(42, sy * 12.5, 12, sy * 4.5); ctx.closePath();
+      ctx.fillStyle = metal(ctx, '#9aa6b1', '#56606a', '#1d2227', sy * 5, sy * 20); ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 4; ctx.fill(); ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(190,210,225,0.45)'; ctx.lineWidth = 0.4; ctx.stroke();
+      ctx.strokeStyle = 'rgba(10,12,15,0.7)'; ctx.lineWidth = 0.3; // segments along the tusk
+      for (let k = 1; k < 6; k++) { const t = k / 6, x = 4 + t * 70, y = sy * (7 + Math.sin(t * Math.PI) * 9); ctx.beginPath(); ctx.moveTo(x, y - sy * 1.6); ctx.lineTo(x + 1.5, y + sy * 1.4); ctx.stroke(); }
+    }
+    // the hull: wide at the head, tapering to the engines
+    const HULL = mirror([68, 0, 52, -3.5, 40, -8, 30, -10.5, 18, -11, 4, -9.5, -10, -9, -24, -8, -40, -7.5, -52, -8, -58, -6, -60, 0]);
+    poly(ctx, HULL); ctx.fillStyle = gm(-11, 11);
+    ctx.shadowColor = 'rgba(255,40,40,0.35)'; ctx.shadowBlur = 8; ctx.fill(); ctx.shadowBlur = 0;
+    ctx.lineWidth = 0.5; ctx.strokeStyle = 'rgba(0,0,0,0.9)'; ctx.stroke();
+    ctx.save(); poly(ctx, HULL); ctx.clip();
+    ctx.strokeStyle = 'rgba(150,170,185,0.22)'; ctx.lineWidth = 0.5; // ribs
+    for (let x = 46; x > -60; x -= 3) { ctx.beginPath(); ctx.moveTo(x + 1.5, -12); ctx.quadraticCurveTo(x - 1, 0, x + 1.5, 12); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(6,8,10,0.75)'; // ribbed cage panels down both flanks
+    for (const sy of [-1, 1]) { ctx.fillRect(-34, sy > 0 ? 4 : -7.4, 30, 3.4); }
+    ctx.strokeStyle = 'rgba(160,180,195,0.5)'; ctx.lineWidth = 0.4;
+    for (const sy of [-1, 1]) for (let x = -33; x < -4; x += 1.6) { ctx.beginPath(); ctx.moveTo(x, sy * 4); ctx.lineTo(x + 0.8, sy * 7.4); ctx.stroke(); }
+    ctx.restore();
+    ctx.fillStyle = '#525c66'; poly(ctx, [46, 0, 40, -1.3, -48, -1.1, -48, 1.1, 40, 1.3]); ctx.fill(); // the ridge, with spines
+    ctx.fillStyle = '#14181c';
+    for (let x = 36; x > -46; x -= 6.5) { poly(ctx, [x, -1, x - 5, -3.6, x - 3, -1]); ctx.fill(); poly(ctx, [x, 1, x - 5, 3.6, x - 3, 1]); ctx.fill(); }
+    // the bladed prow: a pale edge down the spike and a red sensor slit
+    ctx.strokeStyle = 'rgba(185,205,220,0.55)'; ctx.lineWidth = 0.45;
+    ctx.beginPath(); ctx.moveTo(66, 0); ctx.lineTo(42, -5.5); ctx.moveTo(66, 0); ctx.lineTo(42, 5.5); ctx.stroke();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = `rgba(255,70,40,${0.7 * pulse})`; ctx.fillRect(40, -0.5, 9, 1);
+    ctx.globalCompositeOperation = 'source-over';
+    // the spiked dome turret on its back
+    ctx.save(); ctx.translate(-14, 0); ctx.rotate(now / 4000);
+    ctx.fillStyle = '#1a1f24'; for (let k = 0; k < 10; k++) { ctx.rotate(Math.PI / 5); poly(ctx, [4.2, -0.7, 8, 0, 4.2, 0.7]); ctx.fill(); }
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(-14, 0, 4.6, 0, Math.PI * 2); ctx.fillStyle = metal(ctx, '#8b96a1', '#3c444c', '#15191d', -4.6, 4.6); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.lineWidth = 0.4; ctx.stroke();
+    ctx.beginPath(); ctx.arc(-14, 0, 2.2, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(170,190,205,0.6)'; ctx.stroke();
+    // small orange-red lights along the flanks
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 8; i++) {
+      const x = 32 - i * 10, a = 0.5 + 0.5 * Math.sin(now / 260 + i * 1.4);
+      ctx.fillStyle = `rgba(255,90,40,${a})`;
+      for (const y of [-8.2, 8.2]) { ctx.beginPath(); ctx.arc(x, y * (x > 10 ? 1.15 : 0.95), 0.75, 0, Math.PI * 2); ctx.fill(); }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    // the engine cluster: big round red glows with dark rims
+    for (const [ex, ey, r] of [[-56, -5.2, 4.2], [-58, 0, 4.6], [-56, 5.2, 4.2]]) {
+      ctx.beginPath(); ctx.arc(ex, ey, r + 0.9, 0, Math.PI * 2); ctx.fillStyle = '#1b2025'; ctx.fill();
+      ctx.strokeStyle = 'rgba(150,165,180,0.5)'; ctx.lineWidth = 0.4; ctx.stroke();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(ex, ey, 0, ex, ey, r);
+      g.addColorStop(0, `rgba(255,235,220,${pulse})`); g.addColorStop(0.3, `rgba(255,70,50,${0.95 * pulse})`); g.addColorStop(0.75, 'rgba(200,20,20,0.75)'); g.addColorStop(1, 'rgba(120,0,0,0.2)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ex, ey, r, 0, Math.PI * 2); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    if (f.flash > 0) { ctx.globalAlpha = (f.flash / 0.12) * 0.45; poly(ctx, HULL); ctx.fillStyle = '#fff'; ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.restore();
+    const w = 170, x0 = f.x - w / 2, y0 = f.y - 30 * BK;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x0 - 1, y0 - 1, w + 2, 6);
+    ctx.fillStyle = 'rgba(255,60,60,0.95)'; ctx.fillRect(x0, y0, w * Math.max(0, f.hp) / f.max, 4);
+    ctx.font = '700 10px Orbitron, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText('ALIEN CAPITAL SHIP', f.x + 1, y0 - 4);
+    ctx.fillStyle = 'rgba(255,130,130,0.95)'; ctx.fillText('ALIEN CAPITAL SHIP', f.x, y0 - 5);
+  }
+
   // A raider: dark crimson hull with forward claws, a red eye and red engines.
   function drawFoe(f, now) {
     ctx.save();
@@ -818,7 +1065,7 @@ window.ShipCursor = (() => {
   }
   // Lock-on brackets round an enemy a missile is tracking.
   function drawLock(f, now) {
-    const r = FOE_R + 7 + Math.sin(now / 90) * 1.5;
+    const r = (f.boss ? 62 : FOE_R) + 7 + Math.sin(now / 90) * 1.5;
     ctx.save();
     ctx.translate(f.x, f.y);
     ctx.save();
@@ -893,7 +1140,7 @@ window.ShipCursor = (() => {
       if (next && !on) scanHot();
       on = next;
       document.body.classList.toggle('ship-cursor', on);
-      if (!on) { stopAuto(); clearTimeout(spawnT); missiles.length = 0; rails.length = 0; railCharge = 0; lasers.length = parts.length = flashes.length = foes.length = bolts.length = texts.length = rings.length = 0; ctx.clearRect(0, 0, W, H); }
+      if (!on) { stopAuto(); clearTimeout(spawnT); missiles.length = 0; rails.length = 0; shells.length = 0; railCharge = 0; lasers.length = parts.length = flashes.length = foes.length = bolts.length = texts.length = rings.length = 0; ctx.clearRect(0, 0, W, H); }
       else { lastTarget = null; draw(performance.now()); wake(); planSpawn(true); }
     },
     tint(rgb) { accent = rgb; }, // Rainbow RGB theme
@@ -905,6 +1152,7 @@ window.ShipCursor = (() => {
     // Settings → Enemy ships.
     enemies(want) { const v = want !== false; if (v === enemiesOn) return; enemiesOn = v; if (!v) { clearTimeout(spawnT); foes.length = bolts.length = 0; } else planSpawn(true); },
     spawn() { if (on) spawnFoe(); }, // for tests and screenshots
+    spawnBoss() { if (on && !foes.some((f) => f.boss)) spawnBoss(); },
     get foes() { return foes; },
     get kills() { return kills; },
   };
