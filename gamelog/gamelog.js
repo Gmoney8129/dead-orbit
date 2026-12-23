@@ -140,11 +140,12 @@ Views.gamelog = (() => {
   function pathEditor(cur) {
     const box = root.querySelector('#gl-status .gl-st-acts');
     box.innerHTML = `<input class="holo gl-path" id="gl-path" value="${esc(cur)}" placeholder="…\\StarCitizen\\LIVE or …\\Game.log (blank = find it)" />
-      <button class="btn-secondary" id="gl-path-ok">Use</button><button class="btn-ghost" id="gl-path-x">Cancel</button>`;
+      <button class="btn-secondary" id="gl-path-ok">Use</button><button class="btn-secondary" id="gl-path-pick">Browse…</button><button class="btn-ghost" id="gl-path-x">Cancel</button>`;
     const i = box.querySelector('#gl-path');
     i.focus();
     const ok = async () => { try { await App.call('gamelog.setSource', i.value); await refresh(true); } catch {} };
     box.querySelector('#gl-path-ok').onclick = ok;
+    box.querySelector('#gl-path-pick').onclick = async () => { if (await GameFolder.pick()) await refresh(true); };
     i.onkeydown = (e) => { if (e.key === 'Enter') ok(); if (e.key === 'Escape') paintStatus(true); };
     box.querySelector('#gl-path-x').onclick = () => paintStatus(true);
     shown.status = 'editing';

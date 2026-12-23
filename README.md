@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.54.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.55.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.55](#whats-new-in-155): the guns you fit on the 3D ship, whole gun models, choose your Star Citizen folder, 3D fixes
 - [What's new in 1.54](#whats-new-in-154): every ship in 3D in the DPS Calculator (turn, zoom, move), your ship in 3D on the cockpit screens, bubble or quadrant shields for every ship
 - [What's new in 1.53](#whats-new-in-153): telemetry cards on the overlay (flight, ship, power, combat, character, contract)
 - [What's new in 1.52](#whats-new-in-152): crew locations stay current, Show the overlay on streams and recordings
@@ -74,6 +75,16 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.55
+
+- **The guns you fit show on the 3D ship.** The DPS Calculator's 3D ship now carries your real loadout: guns, gimbals, turrets, missiles and racks, mining and salvage heads and modules, each on its own mount. Swap one and the new part appears on the ship, glowing for a moment (even through the hull) so you can see where it went. **Parts** hides them. Like the ships, they come from your own Star Citizen files.
+- **Every gun is the game's own model.** Guns the game builds from pieces have all of them (body, barrel, firing mechanism, power unit, vent), left and right mounts get their own model where the game has one, and parts are drawn at the game's size.
+- Ships whose wings or arms are separate pieces in the game (the Merlin, the Vulture, the MOLE and others) now have them.
+- Fixed: small ships such as the Dragonfly and Nox, and small pieces on others, were squashed in 1.54.
+- Fixed: the outlines on the 3D ships were missing in 1.54, on the cockpit screens too. The underside is lit better.
+- **Settings › Star Citizen Folder.** If Dead Orbit doesn't find the game by itself, choose the folder or paste its path. Any folder with the game in it works; on Linux your Wine prefix is enough (Lutris, Bottles, Steam, the LUG helper). The 3D ship, Game Log, Game Telemetry and your key bindings all use it.
+- Not shown yet: the mining head on the Prospector and ROC, and the missiles inside the Origin 100 series' bay.
 
 ## What's new in 1.54
 
@@ -554,6 +565,7 @@ Unpack `DeadOrbit-linux-x64.tar.gz`, open a terminal in the `DeadOrbit` folder a
   - Arch: `sudo pacman -S xorg-xprop xorg-xwininfo xdotool`
   - openSUSE: `sudo zypper install xprop xwininfo xdotool`
 - **The game in Borderless or Windowed mode.**
+- **Game not found?** Open **Settings › Star Citizen Folder** and choose your Wine prefix (the folder with `drive_c` in it) or the game's `LIVE` folder. (1.55 and later.)
 - If a tool is missing, **Locations › Game link** says which one. `README-LINUX.txt` in the download has the same instructions.
 - **If the overlay still doesn't show:** press **Test: show it for 10 s** in Locations › Game link. If you see the cards, drawing works and Dead Orbit isn't finding the game's window: the line under "On Linux" says which window it saw in front, and **Can't find the game? Show it over the whole main screen while the game runs** is the fallback. If you see nothing (or a black box), turn on your desktop's window effects (compositing).
 

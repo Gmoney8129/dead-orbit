@@ -82,6 +82,8 @@ Views.settings = (() => {
 
           ${!web && ['win32', 'linux'].includes(App.S.boot.platform) && window.OverlayLook ? OverlayLook.html() : ''}
 
+          ${web ? '' : GameFolder.html()}
+
           <section class="panel" style="--i:1">
             <div class="panel-title">Tab Bar</div>
             <p class="hint">Drag the tabs along the top bar to put them in any order. Untick a tab to hide it; everything stays on the left rail.</p>
@@ -294,6 +296,7 @@ Views.settings = (() => {
     });
     if (!web) { wireHelper(savePrefs); wireDiscord(); }
     if (window.OverlayLook) OverlayLook.wire(root);
+    GameFolder.wire(root);
     if (window.LookPanels) LookPanels.wire(root, savePrefs);
     if (window.ProfilePanel) ProfilePanel.wire(root);
     UI.$$('[data-qbpick]', root).forEach((b) => b.addEventListener('click', async () => {

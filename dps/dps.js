@@ -1159,7 +1159,9 @@ Views.dps = (() => {
       ${sec('Systems', groups.systems)}
       ${sec('Flight blade and paint', groups.looks)}
 `;
-    if (window.Ship3D) Ship3D.mount(box, ship, () => { if (SHIPS[st.ship] === ship && root.isConnected) paintShip(); });
+    const seen3d = [];
+    walk(nodes, (n) => { const x = I[n.item]; if (x && x.cn && n.pp) seen3d.push([n.pp, x.cn]); });
+    if (window.Ship3D) Ship3D.mount(box, ship, seen3d, () => { if (SHIPS[st.ship] === ship && root.isConnected) paintShip(); });
     paintCartBtn(ch);
     if (cart) cart.paint();
     st.pwPrev = null;

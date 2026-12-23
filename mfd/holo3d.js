@@ -9,10 +9,10 @@ uniform mat3 uRot; uniform vec3 uFit; uniform vec2 uMove; uniform float uDepth; 
 out vec3 vPos;
 vec4 place(vec3 p) { vec3 q = uRot * p; vPos = q; float w = 1.0 - q.z * uDepth * 0.22; return vec4(q.x * uFit.x + uMove.x * w, q.y * uFit.y + uMove.y * w, -q.z * uFit.z * w, w); }
 ${body}`;
-  const SHIP_V = VS('uniform vec3 uMid, uHalf; layout(location=0) in vec3 aPos; void main() { gl_Position = place(aPos * uHalf + uMid); }');
+  const SHIP_V = VS('uniform vec3 uMid, uHalf, uAt; uniform mat3 uTurn; layout(location=0) in vec3 aPos; void main() { gl_Position = place(uTurn * (aPos * uHalf + uMid) + uAt); }');
   const SHIP_F = `#version 300 es
 precision highp float;
-in vec3 vPos; out vec4 o; uniform vec3 uCol; uniform float uTime, uLine, uPulse, uSolid;
+in vec3 vPos; out vec4 o; uniform vec3 uCol, uHull; uniform float uTime, uLine, uPulse, uSolid, uNew;
 void main() {
   float scan = 0.86 + 0.14 * sin(gl_FragCoord.y * 1.3 - uTime * 4.0);
   if (uLine > 0.0) { o = vec4(mix(uCol, vec3(1.0), 0.35) * uLine * scan * uPulse, uLine); return; }
@@ -21,8 +21,7 @@ void main() {
   if (uSolid > 0.0) { // the close-up view: plainer light, so shapes and panels read clearly
     float key = max(0.0, dot(n, normalize(vec3(-0.45, 0.75, 0.48)))), fill = max(0.0, dot(n, normalize(vec3(0.8, 0.1, 0.55)))), low = max(0.0, -n.y);
     float shine = pow(max(0.0, dot(n, normalize(vec3(-0.25, 0.42, 0.87)))), 40.0);
-    vec3 hull = vec3(0.50, 0.55, 0.61);
-    vec3 c = hull * (0.10 + 0.78 * key + 0.16 * fill) + uCol * (0.05 + 0.10 * low + 0.34 * pow(rim, 3.0)) + vec3(0.16) * shine;
+    vec3 c = mix(uHull, uCol, uNew * 0.75) * (0.08 + 0.62 * key + 0.16 * fill + 0.36 * abs(n.z)) + uCol * (0.05 + 0.10 * low + 0.34 * pow(rim, 3.0)) + vec3(0.16) * shine + uCol * uNew * 0.35;
     o = vec4(c, 1.0); return;
   }
   float s = (0.10 + 0.34 * light + 0.75 * pow(rim, 2.4)) * scan * uPulse;
@@ -87,11 +86,13 @@ void main() {
 
   // opts.controls: zoom (wheel, pinch) and move (right or Shift drag, two fingers) as well as turning
   // opts.solid: the close-up look (the DPS Calculator) instead of the cockpit's see-through one
+  const ONE = [1, 0, 0, 0, 1, 0, 0, 0, 1];
   function create(canvas, opts = {}) {
     const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, powerPreference: 'low-power' });
     if (!gl) return null;
     let ready = false, ship = null, raw = null, prog = {}, sh = null, raf = 0, last = 0, lost = false;
-    let yaw = -0.7, pitch = 0.38, zoom = 1, zoomTo = 1, move = [0, 0], spin = true, shield = true, freeUntil = 0;
+    let fitted = [], models = new Map(); // the parts on the ship: [{ key, m, fresh }], and their shapes
+    let yaw = -0.7, pitch = 0.38, zoom = 1, zoomTo = 1, move = [0, 0], spin = true, shield = true, partsOn = true, freeUntil = 0;
     const fingers = new Map(); let pinch = null, elsewhere = 0;
     const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const S = { faces: [], hull: null, hit: [0, 0, 0, 0], col: [[0.37, 0.85, 0.96], [1, 0.71, 0.25], [1, 0.3, 0.37]] };
@@ -111,16 +112,35 @@ void main() {
       for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, i * 12); }
       gl.bindVertexArray(null); ready = true;
     }
-    function upload(m) {
-      if (ship) { gl.deleteVertexArray(ship.vao); for (const b of ship.bufs) gl.deleteBuffer(b); }
+    const drop = (x) => { if (x && x.vao) { gl.deleteVertexArray(x.vao); for (const b of x.bufs) gl.deleteBuffer(b); } };
+    function solid(m) {
       const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
       const vb = buffer(gl.ARRAY_BUFFER, m.pos); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.SHORT, true, 6, 0);
       const ln = edges(m), tb = buffer(gl.ELEMENT_ARRAY_BUFFER, m.idx); gl.bindVertexArray(null);
       const lb = buffer(gl.ELEMENT_ARRAY_BUFFER, ln);
+      return { ...m, vao, tb, lb, bufs: [vb, tb, lb], nl: ln.length };
+    }
+    function upload(m) {
+      drop(ship); const x = solid(m);
       // the shield: an egg round the whole ship, never flatter than a third of its width
       const big = Math.max(...m.half), e = m.half.map((h) => Math.max(h, big * 0.3)); let k = 0;
       for (let i = 0; i < m.pos.length; i += 3) { let d = 0; for (let a = 0; a < 3; a++) d += ((m.pos[i + a] / 32767) * m.half[a] / e[a]) ** 2; if (d > k) k = d; }
-      ship = { ...m, vao, tb, lb, bufs: [vb, tb, lb], nl: ln.length, size: e.map((x) => x * Math.sqrt(k) * 1.05) };
+      ship = { ...x, e, k, size: e.map((v) => v * Math.sqrt(k) * 1.05) };
+      room();
+    }
+    // the shield (and the view) reach round what sticks out: a gun's barrel, a turret
+    function room() {
+      if (!ship) return;
+      let k = ship.k;
+      for (const { key, m } of fitted) {
+        const p = models.get(key); if (!p || !p.vao) continue;
+        for (let i = 0; i < p.pos.length; i += 3) {
+          const q = [0, 1, 2].map((a) => (p.pos[i + a] / 32767) * p.half[a] + p.mid[a]); let d = 0;
+          for (let r = 0; r < 3; r++) d += ((m[r * 4] * q[0] + m[r * 4 + 1] * q[1] + m[r * 4 + 2] * q[2] + m[r * 4 + 3] - ship.mid[r]) / ship.e[r]) ** 2;
+          if (d > k) k = d;
+        }
+      }
+      ship.size = ship.e.map((v) => v * Math.sqrt(k) * 1.05);
     }
     const resize = () => { const r = Math.min(2, window.devicePixelRatio || 1), w = Math.round(canvas.clientWidth * r), h = Math.round(canvas.clientHeight * r); if (w && h && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; } return w && h; };
 
@@ -140,12 +160,29 @@ void main() {
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
       const common = (q) => { gl.useProgram(q.p); gl.uniformMatrix3fv(q.u.uRot, false, rot); gl.uniform3fv(q.u.uFit, fit); gl.uniform2fv(q.u.uMove, move); gl.uniform1f(q.u.uDepth, 1 / wide); gl.uniform1f(q.u.uTime, t); };
       const a = prog.ship, hull = S.hull, c = S.col[hull == null || hull >= 0.5 ? 0 : hull >= 0.25 ? 1 : 2];
-      common(a); gl.uniform3f(a.u.uMid, 0, 0, 0); gl.uniform3fv(a.u.uHalf, ship.half); gl.uniform3fv(a.u.uCol, c);
+      // the ship, then every part on it, each with its own place and turn
+      const each = (fn) => {
+        gl.bindVertexArray(ship.vao); gl.uniform3f(a.u.uMid, 0, 0, 0); gl.uniform3fv(a.u.uHalf, ship.half); gl.uniform3f(a.u.uAt, 0, 0, 0); gl.uniformMatrix3fv(a.u.uTurn, false, ONE); gl.uniform3f(a.u.uHull, 0.50, 0.55, 0.61); gl.uniform1f(a.u.uNew, 0); fn(ship, null);
+        for (const f of fitted) {
+          if (!partsOn && !f.hull) continue;
+          if (f.hull) gl.uniform3f(a.u.uHull, 0.50, 0.55, 0.61); else gl.uniform3f(a.u.uHull, 0.66, 0.64, 0.58);
+          const p = models.get(f.key), m = f.m; if (!p || !p.vao) continue;
+          gl.bindVertexArray(p.vao); gl.uniform3fv(a.u.uMid, p.mid); gl.uniform3fv(a.u.uHalf, p.half); gl.uniform1f(a.u.uNew, f.fresh ? Math.max(0, 1 - (now - f.fresh) / 2600) : 0);
+          gl.uniform3f(a.u.uAt, m[3] - ship.mid[0], m[7] - ship.mid[1], m[11] - ship.mid[2]); gl.uniformMatrix3fv(a.u.uTurn, false, [m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]]); fn(p, f);
+        }
+      };
+      common(a); gl.uniform3fv(a.u.uCol, c);
       gl.uniform1f(a.u.uPulse, hull != null && hull < 0.25 && !still ? 0.75 + 0.25 * Math.sin(t * 7) : 1); gl.uniform1f(a.u.uLine, 0); gl.uniform1f(a.u.uSolid, opts.solid ? 1 : 0);
-      gl.bindVertexArray(ship.vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ship.tb);
-      gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1); gl.disable(gl.BLEND); gl.drawElements(gl.TRIANGLES, ship.idx.length, gl.UNSIGNED_INT, 0); gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1); gl.disable(gl.BLEND); each((x) => { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, x.tb); gl.drawElements(gl.TRIANGLES, x.idx.length, gl.UNSIGNED_INT, 0); }); gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
-      gl.uniform1f(a.u.uLine, opts.solid ? Math.max(0.03, Math.min(0.14, 0.1 * zoom * (canvas.height / 700) * Math.sqrt(40000 / Math.max(ship.nl, 1)))) : Math.max(0.19, Math.min(0.3, 0.3 * canvas.height * zoom / 420))); // fainter lines on a small view: they'd run together gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ship.lb); gl.drawElements(gl.LINES, ship.nl, gl.UNSIGNED_INT, 0);
+      const lines = opts.solid ? Math.max(0.03, Math.min(0.14, 0.1 * zoom * (canvas.height / 700) * Math.sqrt(40000 / Math.max(ship.nl, 1)))) : Math.max(0.19, Math.min(0.3, 0.3 * canvas.height * zoom / 420)); // fainter lines on a small view: they'd run together
+      each((x, f) => { gl.uniform1f(a.u.uLine, f && !f.hull ? lines * Math.min(1, 0.25 + zoom * 0.08) : lines); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, x.lb); gl.drawElements(gl.LINES, x.nl, gl.UNSIGNED_INT, 0); });
+      // a part just swapped in shines through the hull for a moment: many guns sit under a wing
+      if (partsOn && !lost && fitted.some((f) => f.fresh && now - f.fresh < 2600)) {
+        gl.disable(gl.DEPTH_TEST);
+        each((x, f) => { const left = f && f.fresh ? 1 - (now - f.fresh) / 2600 : 0; if (left <= 0) return; gl.uniform1f(a.u.uLine, 0.55 * Math.min(1, left * 1.6)); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, x.tb); gl.drawElements(gl.TRIANGLES, x.idx.length, gl.UNSIGNED_INT, 0); });
+        gl.enable(gl.DEPTH_TEST);
+      }
       const fade = Math.max(0, Math.min(1, 1.9 - zoom * 0.55)) * (opts.solid ? 0.42 : 1); // out of the way when you're close
       if (S.faces.length && shield && fade > 0) {
         const b = prog.shield, n = S.faces.length;
@@ -157,8 +194,8 @@ void main() {
       gl.depthMask(true); gl.bindVertexArray(null);
     }
 
-    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; ready = false; ship = null; });
-    canvas.addEventListener('webglcontextrestored', () => { lost = false; try { setup(); if (raw) upload(raw); } catch {} });
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; ready = false; ship = null; for (const [k, m] of models) models.set(k, m && m.pos ? { pos: m.pos, idx: m.idx, mid: m.mid, half: m.half } : m); });
+    canvas.addEventListener('webglcontextrestored', () => { lost = false; try { setup(); for (const [k, m] of models) if (m) models.set(k, solid(m)); if (raw) upload(raw); } catch {} });
     // ---- turning, zooming and moving. One finger or the left button turns; right button, Shift or two
     // fingers move; wheel or pinch zooms toward the pointer; double click starts over.
     const MAXZ = 14, at = (e) => { const r = canvas.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2]; };
@@ -197,7 +234,7 @@ void main() {
 
     setup(); raf = requestAnimationFrame(draw);
     return {
-      load(buf) { raw = buf ? unpack(buf) : null; S.faces = []; if (raw && ready) upload(raw); else if (!raw) ship = null; },
+      load(buf) { raw = buf ? unpack(buf) : null; S.faces = []; fitted = []; if (raw && ready) upload(raw); else if (!raw) ship = null; },
       // faces: 1 (a bubble), 2 (front, back) or 4 (front, back, left, right) levels 0..1; any other count: one bubble
       set({ faces = [], level = null, hull = null, colors = null }) {
         const f = [0, 1, 2, 4].includes(faces.length) ? faces.slice() : level != null ? [level] : [];
@@ -205,7 +242,15 @@ void main() {
         S.faces = f; S.hull = hull; if (colors) S.col = colors;
       },
       zoomBy(f) { zoomAt(f); }, reset,
-      show(o) { if ('spin' in o) spin = !!o.spin; if ('shield' in o) shield = !!o.shield; },
+      // ---- parts on the ship. has(key): is its shape here; shape(key, buf | null): give it; put([{ key, m, fresh }]): where they go
+      has: (key) => models.has(key),
+      shape(key, buf) { const m = buf ? unpack(buf) : null; drop(models.get(key)); models.set(key, m && ready ? solid(m) : m); },
+      put(list) {
+        fitted = list; room();
+        const used = new Set(list.map((f) => f.key)); // shapes of ships looked at before: a few stay
+        for (const k of models.keys()) { if (models.size <= 150) break; if (!used.has(k)) { drop(models.get(k)); models.delete(k); } }
+      },
+      show(o) { if ('parts' in o) partsOn = !!o.parts; if ('spin' in o) spin = !!o.spin; if ('shield' in o) shield = !!o.shield; },
       view: () => ({ yaw, pitch, zoom: zoomTo, move: [...move], spin, shield }),
       stop() { cancelAnimationFrame(raf); },
     };
