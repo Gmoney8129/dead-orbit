@@ -646,6 +646,7 @@ Views.locations = (() => {
         <p class="hint">Small cards over Star Citizen: your spot, directions to the place you picked with a diamond in the direction to fly, (➤ or "Directions over the game" on any place), rows you pinned from Mining › Cheat sheet (Shift+click), a heading tape, quantum travel and warnings (PULL UP, SINK RATE, TOO LOW, low oxygen). Clicks go straight through to the game, and it only shows while the game is in front. Play in Borderless or Windowed mode.</p>
         <div class="nv-acts">
           <button class="mn-chip ${o.on !== false ? 'on' : ''}" data-oon>${o.on !== false ? 'On' : 'Off'}</button>
+          <button class="mn-chip nv-sm ${o.onStream ? 'on' : ''}" data-ostream="${o.onStream ? 0 : 1}" title="Off: Windows leaves the overlay out of screenshots, recordings and screen shares (Discord, OBS, Game Bar), so viewers don't see your spot or the crew's. On: they see it like you do.">${o.onStream ? '✓ ' : ''}Show on streams and recordings</button>
           <button class="btn-ghost nv-sm" data-otest title="Shows the overlay over your main screen for 10 seconds, game or not. If you see it, drawing works and the problem is finding the game's window.">Test: show it for 10 s</button>
           <label><small>Corner</small> <select data-opref="corner">${['top-right', 'top-left', 'bottom-right', 'bottom-left'].map((c) => `<option ${o.corner === c ? 'selected' : ''} value="${c}">${c.replace('-', ' ')}</option>`).join('')}</select></label>
           <label><small>Size</small> <select data-opref="scale">${[[0.8, 'Small'], [1, 'Normal'], [1.25, 'Large'], [1.5, 'Huge']].map(([v, l]) => `<option ${Math.abs((o.scale || 1) - v) < 0.01 ? 'selected' : ''} value="${v}">${l}</option>`).join('')}</select></label>
@@ -775,7 +776,7 @@ Views.locations = (() => {
 
   // ---- events ----
   function onClick(e) {
-    const t = e.target.closest('[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords],[data-navto],[data-navspot],[data-navpick],[data-navclear],[data-gpastego],[data-gshow],[data-gme],[data-gsave],[data-oon],[data-ocard],[data-oall],[data-mfdon],[data-mfdkey],[data-mfdbtn],[data-gkey],[data-gkeyreset],[data-copy],[data-sharespot],[data-navshare],[data-saveshare],[data-unshare],[data-liveshare],[data-liveauto],[data-livemap],[data-livego],[data-livesave],[data-sos],[data-sosgo],[data-sosmap],[data-routego],[data-routesend],[data-follow],[data-otest],[data-ofull],[data-oxw]');
+    const t = e.target.closest('[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords],[data-navto],[data-navspot],[data-navpick],[data-navclear],[data-gpastego],[data-gshow],[data-gme],[data-gsave],[data-oon],[data-ocard],[data-oall],[data-mfdon],[data-mfdkey],[data-mfdbtn],[data-gkey],[data-gkeyreset],[data-copy],[data-sharespot],[data-navshare],[data-saveshare],[data-unshare],[data-liveshare],[data-liveauto],[data-livemap],[data-livego],[data-livesave],[data-sos],[data-sosgo],[data-sosmap],[data-routego],[data-routesend],[data-follow],[data-otest],[data-ofull],[data-oxw],[data-ostream]');
     if (!t) return;
     const d = t.dataset;
     if (d.save != null) {
@@ -852,6 +853,11 @@ Views.locations = (() => {
         const ok = await UI.confirm({ title: on ? 'Overlay on Wayland' : 'Back to native Wayland', text: on ? 'Dead Orbit restarts on XWayland so the overlay can sit over the game. If its window doesn’t start within 25 seconds, it turns this off and starts again natively.' : 'Dead Orbit restarts natively on Wayland. The overlay is off then.', ok: 'Restart now' });
         if (ok) App.call('game.restartApp');
       }).catch((err) => UI.toast('Overlay', err.message, 'error'));
+      return;
+    }
+    if (d.ostream != null) {
+      const on = d.ostream === '1';
+      App.call('game.overlayPrefs', { onStream: on }).then((x) => { game.status = { ...(game.status || {}), overlay: { ...((game.status || {}).overlay || {}), prefs: x } }; paintTool(); UI.toast('Overlay', on ? 'Your stream and recordings now show the overlay, with your location and the crew’s.' : 'The overlay is left out of streams and recordings again.'); }).catch((err) => UI.toast('Overlay', err.message, 'error'));
       return;
     }
     if (d.ofull != null) {

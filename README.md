@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.51.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.52.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.52](#whats-new-in-152): crew locations stay current, Show the overlay on streams and recordings
 - [What's new in 1.51](#whats-new-in-151): Linux on Wayland loads again (native by default), Overlay on Wayland as a choice that turns itself off if it can't start
 - [What's new in 1.50](#whats-new-in-150): the built-in AI on Linux, the Linux overlay finds the game more often and stays over full-screen games on KDE, start-up says what it waits on, an overlay test button, a whole-screen fallback
 - [What's new in 1.49](#whats-new-in-149): the overlay over the game, its hotkeys and the second screen's buttons on Linux
@@ -71,6 +72,11 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.52
+
+- **Crew locations stay current.** When a crew member's shared location moved on (a new /showlocation, or every 30 s with tracking), your copy got the update but Locations › Crew, the map pin and the overlay's Crew card kept showing where they were first seen. They update now, and a location that's taken down disappears right away.
+- **Show the overlay on streams.** **Locations › Game link › Show on streams and recordings**: off (as before), Windows leaves the overlay out of screen shares, recordings and screenshots, so viewers don't see your spot or the crew's; on, they see it like you do.
 
 ## What's new in 1.51
 
