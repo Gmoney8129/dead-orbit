@@ -666,3 +666,9 @@ body.no-motion .qb-btn.qb-sos.on { animation: none; }
 .mu-acts { display: flex; gap: 6px; flex-wrap: wrap; }
 .mu-acts .btn-ghost { font-size: 11.5px; padding: 0 10px; min-height: 0; height: 26px; }
 @media (max-width: 1500px) { .mu-name { max-width: 90px; } }
+
+/* start-up: which step it waits on, and an error instead of an endless loader */
+.boot-step { text-align: center; margin: 0 auto; color: var(--muted, #8aa); font-size: 13px; }
+.boot-fail { max-width: 760px; margin: 60px auto; padding: 24px 28px; border: 1px solid rgba(255, 90, 90, 0.45); border-radius: 12px; background: rgba(20, 8, 12, 0.85); }
+.boot-fail h2 { margin: 0 0 8px; color: #ff8a8a; }
+.boot-fail pre { white-space: pre-wrap; word-break: break-word; max-height: 280px; overflow: auto; font-size: 12px; background: rgba(0, 0, 0, 0.4); padding: 10px; border-radius: 8px; user-select: text; }

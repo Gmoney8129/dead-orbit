@@ -10,7 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
-- [What's new in 1.50](#whats-new-in-150): the built-in AI on Linux, the Linux overlay finds the game more often, an overlay test button, a whole-screen fallback
+- [What's new in 1.50](#whats-new-in-150): the built-in AI on Linux, the Linux overlay finds the game more often and stays over full-screen games on KDE, start-up says what it waits on, an overlay test button, a whole-screen fallback
 - [What's new in 1.49](#whats-new-in-149): the overlay over the game, its hotkeys and the second screen's buttons on Linux
 - [What's new in 1.48](#whats-new-in-148): SOS, refinery timers, 30-second location updates, crew directions; overlay layouts and profiles, your own themes, pictures, fonts and sounds, profile cards, dashboard widgets, a quick actions bar, ship paint and weapons, a music player
 - [What's new in 1.47](#whats-new-in-147): crew locations on the in-game overlay (Ctrl+Shift+8)
@@ -75,6 +75,8 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 - **The built-in AI on Linux.** The Linux download now has the part that runs the AI model, so the assistant (Ctrl+K, the in-game helper and voice questions) reads questions by meaning on Linux too, not only by their wording.
 - **Linux overlay: finds the game more often.** Dead Orbit now also recognises Star Citizen by its program (StarCitizen.exe) when the window has an unexpected name or class, as some Lutris and Wine setups give it, and works with window managers that don't say which window is in front.
+- **Linux, KDE Plasma: the overlay stays over a full-screen game.** KDE keeps a full-screen window (Star Citizen in Borderless counts) above "always on top" windows, so the overlay could be hidden behind the game. It is now marked as an on-screen display, which KDE keeps on top.
+- **Start-up never just spins.** If Dead Orbit takes more than a few seconds to start, the loading screen says which step it is waiting on, and an error shows on screen with **Try again**. The steps and any page errors also go to the terminal and the log, so a player can send what went wrong.
 - **Overlay test button.** **Locations › Game link › Test: show it for 10 s** shows the overlay over your main screen for 10 seconds, game or not. If you see it, drawing works; if it still doesn't show over the game, Dead Orbit isn't finding the game's window. On Windows and Linux.
 - **Linux: which window was in front.** Under "On Linux" in Game link, Dead Orbit says which window it saw in front last and whether that was Star Citizen. Its log says the same.
 - **Linux: "Can't find the game? Show it over the whole main screen while the game runs."** A fallback in Game link: the overlay covers your main screen whenever Game Telemetry says the game is running.

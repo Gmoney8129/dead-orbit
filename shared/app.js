@@ -636,15 +636,36 @@ window.App = (() => {
     if (!document.body.classList.contains('web')) document.body.classList.add(navigator.userAgent.includes('Mac') ? 'mac' : 'win');
     $('#brand-logo').innerHTML = UI.logo(0.72, 'brand');
     paintRail();
-    $('#view').innerHTML = '<div class="loader"><div class="planet"></div><div class="ring"></div></div>';
-    // Nobody signed in, blocked, or too old for the crew: the locked screen is all there is (lock.js).
-    const lock = await window.orbit.call('app.lock').catch(() => null);
-    window.orbit.on('cloud-status', (c) => LockScreen.follow(c.gate));
-    if (lock) { S.prefs = lock.prefs || {}; applyPrefs(); LockScreen.show(lock); return; }
-    wire();
-    await load();
-    const start = S.prefs.startTab;
-    await go(start && Views[start] ? start : 'dashboard');
+    $('#view').innerHTML = '<div class="loader"><div class="planet"></div><div class="ring"></div></div><p class="boot-step" id="boot-step" hidden></p>';
+    // Start-up never just spins: after a few seconds it says which step it is waiting on, and an
+    // error shows on screen (and in the terminal, through main.js) with a Try again button.
+    let step = 'starting';
+    const stepped = (s) => { step = s; console.log('start-up: ' + s); };
+    const slow = setTimeout(() => { const el = $('#boot-step'); if (el) { el.hidden = false; el.textContent = `Still starting… waiting for: ${step}`; } console.error('start-up: still waiting for ' + step); }, 6000);
+    try {
+      // Nobody signed in, blocked, or too old for the crew: the locked screen is all there is (lock.js).
+      stepped('the crew login check');
+      const lock = await window.orbit.call('app.lock').catch((e) => { console.error('start-up: login check failed: ' + (e && e.message)); return null; });
+      window.orbit.on('cloud-status', (c) => LockScreen.follow(c.gate));
+      if (lock) { clearTimeout(slow); S.prefs = lock.prefs || {}; applyPrefs(); LockScreen.show(lock); return; }
+      stepped('setting up');
+      wire();
+      stepped('your crew data');
+      await load();
+      const start = S.prefs.startTab;
+      stepped('the first tab (' + (start && Views[start] ? start : 'dashboard') + ')');
+      await go(start && Views[start] ? start : 'dashboard');
+      clearTimeout(slow);
+      stepped('done');
+    } catch (e) {
+      clearTimeout(slow);
+      const msg = (e && (e.stack || e.message)) || String(e);
+      console.error('start-up: failed at ' + step + ': ' + msg);
+      $('#view').innerHTML = `<div class="boot-fail"><h2>Dead Orbit couldn’t finish starting</h2><p>It stopped at: <b>${UI.esc(step)}</b></p><pre>${UI.esc(String(msg).slice(0, 1500))}</pre><p><button class="btn" id="boot-retry">Try again</button> <button class="btn-ghost" id="boot-tab">Open the Dashboard anyway</button></p><p class="muted">Please send this text in a Bug Report or to the crew.</p></div>`;
+      const r = $('#boot-retry'); if (r) r.onclick = () => location.reload();
+      const t = $('#boot-tab'); if (t) t.onclick = () => go('dashboard').catch((x) => UI.toast('Dashboard', x.message, 'error'));
+      return;
+    }
     setTimeout(linkReminder, LINK_REMIND_AFTER);
   }
 
