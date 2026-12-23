@@ -18,6 +18,39 @@
     track.fix(NT.fromGame(l.text, l.at, l.system || undefined));
   }
 
+  // ---- crew locations (Locations › Crew in the app): who is sharing, how far and which way ----
+  let crewLive = [];
+  const crewCache = new Map();
+  const crewWhere = (s) => {
+    const k = s.id + '|' + s.at;
+    if (!crewCache.has(k)) { let w = null; try { w = NT.fromGame(s.text, s.at, s.system || undefined); } catch {} crewCache.set(k, w); }
+    return crewCache.get(k);
+  };
+  async function loadCrew() {
+    let list = [];
+    try { list = ((await window.orbit.call('shares.list')) || {}).list || []; } catch { list = []; }
+    const seen = new Set();
+    crewLive = list.filter((x) => x.kind === 'live' && !x.mine).sort((a, b) => b.updated_at - a.updated_at).filter((x) => !seen.has(x.from) && seen.add(x.from)).slice(0, 6);
+    soon();
+  }
+  const ago = (t) => { const m = Math.round((Date.now() - t) / 60e3); return m < 1 ? 'now' : m < 60 ? m + ' min' : Math.round(m / 60) + ' h'; };
+  function crewCard(spot, r) {
+    const rows = crewLive.map((s) => {
+      const w = crewWhere(s);
+      let where = '', way = '';
+      if (!w) where = 'not on the maps';
+      else if (w.inSpace) where = w.near ? `in space · ${km(w.near.km)} from ${esc(w.near.name)}` : 'in space';
+      else if (spot && !spot.inSpace && NT.norm(spot.body) === NT.norm(w.body)) {
+        const b = NT.body(w.body), rt = NG.route((b && b.r) || 1, spot.lat, spot.lon, w.lat, w.lon);
+        const turn = r.heading == null || !r.inVehicle ? null : ((rt.bearing - r.heading + 540) % 360) - 180;
+        where = `<b>${km(rt.km)}</b> · ${Math.round(rt.bearing)}° ${NG.compass(rt.bearing)}`;
+        if (turn != null) way = Math.abs(turn) < 3 ? 'ahead' : `${turn > 0 ? 'right' : 'left'} ${Math.round(Math.abs(turn))}°`;
+      } else where = `on ${esc(w.body)}`;
+      return `<div class="row"><span><b>${esc(s.fromName)}</b></span><span>${where}</span></div><div class="row dim"><span>${ago(s.updated_at)}</span><span>${esc(way)}</span></div>`;
+    }).join('');
+    return card('crew', 'Crew', `${crewLive.length} sharing`, rows + '<div class="dim">Say “take me to” a name for directions</div>');
+  }
+
   function card(cls, title, note, body) { return `<div class="card ${cls}"><h4>${esc(title)}<i>${esc(note || '')}</i></h4>${body}</div>`; }
 
   function draw() {
@@ -66,6 +99,8 @@
       if (clearKey() && !(d && d.arrived)) body += `<div class="dim">${esc(clearKey())}: clear directions</div>`;
       out.push(card('nav', 'Directions', target.body, body));
     }
+    // crew members sharing where they are
+    if (c.crew !== false && crewLive.length) out.push(crewCard(spot, r));
     // no destination yet: say how to get directions, so the overlay never looks dead
     if (c.nav !== false && !target && (status.state === 'connected' || spot)) {
       const hk = String(prefs.helperKey || '').replace(/Control/g, 'Ctrl').replace(/CapsLock|Capslock/g, 'Caps Lock');
@@ -186,6 +221,9 @@
   o.on('telemetry-status', (s) => { status = s || {}; if (status.state !== 'connected') frame = null; soon(); });
   o.on('showlocation', (l) => { fix(l); soon(); });
   o.on('nav-target', (t) => { target = t; soon(); });
+  o.on('share', (x) => { if (!x || !x.kind || x.kind === 'live') loadCrew(); });
+  loadCrew();
+  setInterval(loadCrew, 30e3); // rows synced from the crew, and the "min ago" times
   // a card key was pressed: say what it did for two seconds
   let noteT = null;
   o.on('overlay-note', (n) => {

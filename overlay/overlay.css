@@ -19,6 +19,9 @@ body { font-family: 'Exo 2', system-ui, sans-serif; color: #e8f6ff; --s: 1; }
 .card.nav { border-left-color: #ffb547; }
 .card.nav h4 { color: #ffcf80; }
 .card.qt { border-left-color: #b48cff; }
+.card.crew { border-left-color: #6be3ff; }
+.card.crew h4 { color: #9ff0ff; }
+.card.crew .row + .row.dim { margin-bottom: 3px; }
 .card.qt h4 { color: #cdb4ff; }
 .card.alert { border-left-color: #ff5a5a; }
 .card.alert h4 { color: #ff9a9a; }

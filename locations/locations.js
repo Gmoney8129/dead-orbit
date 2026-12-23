@@ -409,6 +409,13 @@ Views.locations = (() => {
       ${b && !s.mine ? `<button class="nv-star" data-livesave="${esc(s.id)}" title="Save this spot to my spots">★</button>` : ''}
       ${s.canRemove ? `<button class="nv-star on" data-unshare="${esc(s.id)}" title="${s.mine ? 'Stop sharing my location' : 'Take it down'}">✕</button>` : ''}</div></div>`;
   }
+  // the Crew card over the game (the overlay): on or off, with its in-game key
+  function overlayCrewChip() {
+    if (!App.S.boot || App.S.boot.platform !== 'win32') return '';
+    const o = (game.status && game.status.overlay && game.status.overlay.prefs) || {}, on = (o.cards || {}).crew !== false;
+    const key = ((o.cardKeys || {}).crew || '').replace('Control', 'Ctrl');
+    return `<div style="margin-top:10px"><button class="mn-chip ${on ? 'on' : ''}" data-ocard="crew" title="The Crew card over the game: who is sharing, how far and which way${key ? ` (in game: ${esc(key)})` : ''}">${on ? '✓ ' : ''}Show crew locations over the game${key ? ` <small>${esc(key)}</small>` : ''}</button></div>`;
+  }
   function crewToolHtml() {
     if (!crewLoaded) { loadCrew(); return '<p class="hint">Loading the crew…</p>'; }
     const mine = crewLive.find((s) => s.mine);
@@ -417,7 +424,8 @@ Views.locations = (() => {
       : `<div class="nv-cbox"><b>Share my location</b>
         <p class="hint">While it's on, every time you type <b>/showlocation</b> in the game chat, the crew sees where you are here and as a cyan pin on the map, and can get directions to you. Your spot stays as it was until your next /showlocation, and stops showing 6 hours after the last one.</p>
         <button class="mn-chip ${liveOn ? 'on' : ''}" data-liveshare="${liveOn ? 0 : 1}">${liveOn ? '📡 Sharing my location: on' : '📡 Share my location'}</button>
-        ${liveOn ? (mine ? ` <small>Last sent ${ago(mine.updated_at)}. Type /showlocation to send it again.</small>` : ' <small>Type /showlocation in the game chat to send it.</small>') : ''}</div>`;
+        ${liveOn ? (mine ? ` <small>Last sent ${ago(mine.updated_at)}. Type /showlocation to send it again.</small>` : ' <small>Type /showlocation in the game chat to send it.</small>') : ''}
+        ${overlayCrewChip()}</div>`;
     const others = crewLive.filter((s) => !s.mine);
     return `${box}<div class="nv-crew"><div class="label">Crew locations <small>from their /showlocation · cyan pins on the map · ➤ for directions</small></div>
       ${crewLive.length ? `<div class="nv-list">${crewLive.map(liveRow).join('')}</div>` : ''}
@@ -600,10 +608,10 @@ Views.locations = (() => {
           <label><small>Size</small> <select data-opref="scale">${[[0.8, 'Small'], [1, 'Normal'], [1.25, 'Large'], [1.5, 'Huge']].map(([v, l]) => `<option ${Math.abs((o.scale || 1) - v) < 0.01 ? 'selected' : ''} value="${v}">${l}</option>`).join('')}</select></label>
           <label><small>Hide / show key</small> <select data-opref="hideKey">${(o.keys || ['Control+Shift+N']).map((k) => `<option ${o.hideKey === k ? 'selected' : ''} value="${esc(k)}">${k ? esc(k.replace('Control', 'Ctrl')) : 'None'}</option>`).join('')}</select></label>
         </div>
-        <div class="mn-chips">${card('location', 'Your spot')}${card('nav', 'Directions')}${card('diamond', 'Diamond')}${card('pins', 'Pinned')}${card('guide', 'Heading tape')}${card('quantum', 'Quantum')}${card('alerts', 'Ground warnings')}${card('vitals', 'Low oxygen, health, fuel')}<button class="btn-secondary nv-sm" data-oall title="Turn the overlay and every card on${ck.all ? ' (in game: ' + esc(keyName(ck.all)) + ')' : ''}">Show all${ck.all ? ` <small>${esc(keyName(ck.all))}</small>` : ''}</button></div>
+        <div class="mn-chips">${card('location', 'Your spot')}${card('nav', 'Directions')}${card('diamond', 'Diamond')}${card('pins', 'Pinned')}${card('crew', 'Crew')}${card('guide', 'Heading tape')}${card('quantum', 'Quantum')}${card('alerts', 'Ground warnings')}${card('vitals', 'Low oxygen, health, fuel')}<button class="btn-secondary nv-sm" data-oall title="Turn the overlay and every card on${ck.all ? ' (in game: ' + esc(keyName(ck.all)) + ')' : ''}">Show all${ck.all ? ` <small>${esc(keyName(ck.all))}</small>` : ''}</button></div>
         <details class="nv-keys"><summary>Hotkeys for each card</summary>
           <p class="hint">Press a card's key in game to show or hide it; <b>Show all</b> brings the overlay and every card back. They work while Star Citizen is in front too. Pick keys your game controls don't use.</p>
-          <div class="nv-acts">${['location', 'nav', 'diamond', 'pins', 'mark', 'goto', 'clear', 'guide', 'quantum', 'alerts', 'vitals', 'all'].map(keySel).join('')}</div>
+          <div class="nv-acts">${['location', 'nav', 'diamond', 'pins', 'crew', 'mark', 'goto', 'clear', 'guide', 'quantum', 'alerts', 'vitals', 'all'].map(keySel).join('')}</div>
         </details>
       </div>`}
       <div class="nv-cbox">

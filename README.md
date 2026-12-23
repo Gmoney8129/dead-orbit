@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.46.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.47.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 
 **Contents**
 
+- [What's new in 1.47](#whats-new-in-147): crew locations on the in-game overlay (Ctrl+Shift+8)
 - [What's new in 1.46](#whats-new-in-146): share your location with the crew and get directions to them, clear directions in game (Ctrl+Shift+X)
 - [What's new in 1.45](#whats-new-in-145): the crew code from the Discord bot (`/code`), invite codes that last 24 hours
 - [What's new in 1.44](#whats-new-in-144): the donor Gunship with a heavy cannon, an alien capital ship enemy, no missiles on the capital ship's left click
@@ -66,6 +67,12 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.47
+
+- **Crew locations over the game.** The overlay has a new **Crew** card listing everyone in the crew who is sharing their location. On the same planet or moon as you, it shows how far away they are and which way (for example "68.4 km · 26° NE"), and in a ship which way to turn; otherwise where they are ("on microTech", or "in space · 12 km from Port Tressler"), and how long ago they sent it. It updates when someone types /showlocation again.
+- Turn it on or off with **Ctrl+Shift+8** in game, the **Show crew locations over the game** button in **Locations › Crew**, or the **Crew** button in **Locations › Game link** (change its key under Hotkeys there). It's on by default and only appears when someone is sharing.
+- Dead Orbit 1.13 and later on Windows update themselves to 1.47. No crew server SQL.
 
 ## What's new in 1.46
 
