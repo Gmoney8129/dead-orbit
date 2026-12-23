@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.52.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.53.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.53](#whats-new-in-153): telemetry cards on the overlay (flight, ship, power, combat, character, contract)
 - [What's new in 1.52](#whats-new-in-152): crew locations stay current, Show the overlay on streams and recordings
 - [What's new in 1.51](#whats-new-in-151): Linux on Wayland loads again (native by default), Overlay on Wayland as a choice that turns itself off if it can't start
 - [What's new in 1.50](#whats-new-in-150): the built-in AI on Linux, the Linux overlay finds the game more often and stays over full-screen games on KDE, start-up says what it waits on, an overlay test button, a whole-screen fallback
@@ -72,6 +73,16 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.53
+
+- **Telemetry cards on the overlay.** Everything the second screen shows can now sit over the game too, next to your spot, the directions, the diamond and the heading tape: **Flight** (speed, heading, height above ground, altitude, vertical speed, G, boost, hydrogen and quantum fuel, gear, coupled, cruise and the other modes), **Ship** (hull, shields and their faces, warning lights), **Power** (every system on or off), **Combat** (weapons preset, master mode, decoys and noise, each weapon ready or not), **Character** (health, oxygen, food, water, temperature, aUEC, crime stat) and **Contract** (your tracked contract, its objective, progress and time left). They're off until you turn them on in **Locations › Game link › Telemetry cards**, with **Show all**, a card hotkey, or the ready-made **Full telemetry** profile (Settings › Game Overlay Look). Each can be moved and styled like the other cards.
+- When many cards are on, the stack goes on in a second column instead of running off the screen.
+- **Cockpit screens, new look.** The second screen is now a cockpit dashboard: tabs along the top, big readings with icons and scaled bars, and a panel down the right with your **status** (where, zone, air, ship, aUEC), your **crew** (who's sharing where they are, how far and which way, SOS calls) with your refinery timers, and an **event log** (quantum jumps, landing, gear, damage, shields, zones, contract steps, aUEC in and out, crime stat). The line along the bottom says ALL SYSTEMS NOMINAL or the worst thing going on (PULL UP, HULL CRITICAL, SHIELDS DOWN, LOW OXYGEN, CREW SOS). New **On foot**, **GPS** and **Crew** pages; the older looks are still under the look button.
+- **Ship hologram.** The cockpit's Ship page (and the top of its right-hand panel) shows your ship as a hologram: its picture turning slowly inside its shield bubble, each shield face lit by how strong it is, with hull and shields beside it; it turns amber when the hull is damaged and flashes red when it's critical.
+- **Every data tab checked against Star Citizen 5.0** (LIVE build 13468618, the same build as the game files): trade prices, items, parts, ship shops, crafting, blueprints, ships and places refreshed; **5 new Wikelo trades** found in the 5.0 game files (Pitbull No Bark, Ironclad Work Harder, Ironclad Fight Better, Tiburon? You want?, Starlite Shine Brighter) and 4 corrected.
+- **Spoken alerts** on the cockpit screens: switch on **Voice** in its top bar for pull up, hull critical, shields down, low oxygen, low health, crime stat and crew SOS.
+- **Open cockpit window** (Locations › Game link): the cockpit in a window of its own on any screen of this PC, nothing on your network needed or able to see it. Right-click a tab (or press ⧉) to give that page a window of its own: Flight on one screen, Crew and the log on another.
 
 ## What's new in 1.52
 

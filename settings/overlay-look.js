@@ -4,8 +4,8 @@
 // Saved by main.js (overlay_prefs) through game.overlayPrefs; cleaned by src/core/overlay-style.js.
 window.OverlayLook = (() => {
   const { esc } = UI;
-  const NAMES = { location: 'Your spot', nav: 'Directions', crew: 'Crew', timers: 'Timers', sos: 'SOS', quantum: 'Quantum', vitals: 'Warnings', pins: 'Pinned rows', guide: 'Heading tape', '*': 'Every card' };
-  const EDGE = { location: '#36c6ff', nav: '#ffb547', crew: '#6be3ff', timers: '#5be89a', sos: '#ff4d5e', quantum: '#b48cff', vitals: '#ff5a5a', pins: '#36c6ff', guide: '#7fd8ff' };
+  const NAMES = { location: 'Your spot', nav: 'Directions', crew: 'Crew', timers: 'Timers', sos: 'SOS', quantum: 'Quantum', vitals: 'Warnings', pins: 'Pinned rows', guide: 'Heading tape', flight: 'Flight', ship: 'Ship', power: 'Power', combat: 'Combat', body: 'Character', contract: 'Contract', '*': 'Every card' };
+  const EDGE = { location: '#36c6ff', nav: '#ffb547', crew: '#6be3ff', timers: '#5be89a', sos: '#ff4d5e', quantum: '#b48cff', vitals: '#ff5a5a', pins: '#36c6ff', guide: '#7fd8ff', flight: '#36c6ff', ship: '#5be89a', power: '#ffd166', combat: '#ff7a5a', body: '#6be3ff', contract: '#ffb547' };
   const CORNER = { 'top-left': [0.012, 0.1], 'top-right': [0.8, 0.1], 'bottom-left': [0.012, 0.6], 'bottom-right': [0.8, 0.6] };
   let P = null, root = null, pick = '*';
 
@@ -42,7 +42,7 @@ window.OverlayLook = (() => {
     const ids = P.layoutIds || [];
     const k = { ...((P.style || {})['*'] || {}), ...(pick === '*' ? {} : (P.style || {})[pick] || {}) }, own = (P.style || {})[pick] || {};
     const prof = P.profiles || [], have = new Set(prof.map((x) => x.id));
-    const ready = [['mining', 'Mining'], ['combat', 'Combat'], ['hauling', 'Hauling']].filter(([id]) => !have.has(id));
+    const ready = [['mining', 'Mining'], ['combat', 'Combat'], ['hauling', 'Hauling'], ['telemetry', 'Full telemetry']].filter(([id]) => !have.has(id));
     const scr = window.screen || { width: 1920, height: 1080 }, ratio = (scr.width || 16) / (scr.height || 9);
     root.querySelector('#ol-state').textContent = P.profile ? 'Profile: ' + ((prof.find((x) => x.id === P.profile) || {}).name || '') : prof.length ? 'Custom' : '';
     body.innerHTML = `

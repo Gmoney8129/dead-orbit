@@ -86,6 +86,76 @@
     return card('crew', 'Crew', `${crewLive.length} sharing`, rows + '<div class="dim">Say “take me to” a name for directions</div>');
   }
 
+
+  // ---- telemetry cards (off until turned on): the second screen's pages over the game ----
+  const n0 = (v) => (v == null || !isFinite(v) ? '—' : Math.round(v).toLocaleString());
+  const pc = (v) => (v == null || !isFinite(v) ? '—' : Math.round(v * 100) + '%');
+  const gauge = (g) => (g && g.max ? (g.current || 0) / g.max : null);
+  const words = (s) => String(s || '').replace(/_/g, ' ').toLowerCase();
+  const mbar = (f, col) => (f == null ? '' : `<div class="bar tb ${f < 0.15 ? 'bad' : f < 0.35 ? 'warn' : ''}"><b style="width:${Math.max(0, Math.min(1, f)) * 100}%${col ? ';background:' + col : ''}"></b></div>`);
+  const flag = (label, on, cls = 'on') => `<span class="fl ${on ? cls : ''}">${esc(label)}</span>`;
+  const meter = (label, f, col) => `<div class="row"><span>${esc(label)}</span><span>${pc(f)}</span></div>${mbar(f, col)}`;
+  function flightCard(v, r) {
+    if (!v) return card('flight', 'Flight', 'not in a ship', '<div class="dim">Sit in a pilot seat for flight readings.</div>');
+    const i = (v.flight && v.flight.instruments) || {}, st = (v.flight && v.flight.state) || {}, se = (v.flight && v.flight.settings) || {};
+    const av = (a) => !!(a && a.enabled && a.active), vs = i.vertical_speed || 0;
+    return card('flight', 'Flight', v.master_mode && v.master_mode.mode ? words(v.master_mode.mode) : (st.is_landed ? 'landed' : 'flying'),
+      `<div class="row"><span class="big">${n0(i.speed)}<small> m/s</small></span><span>${n0((i.speed || 0) * 3.6)} km/h</span></div>` +
+      `<div class="row"><span>Heading ${r.heading == null ? '—' : Math.round(r.heading) + '° ' + NG.compass(r.heading)}</span><span>${r.ground == null ? '' : n0(r.ground) + ' m AGL'}</span></div>` +
+      `<div class="row dim"><span>Alt ${r.altitude == null ? '—' : n0(r.altitude) + ' m'}</span><span>VS ${vs > 0 ? '+' : ''}${n0(vs)} m/s</span></div>` +
+      `<div class="row dim"><span>G ${i.g_meter ? (i.g_meter.current || 0).toFixed(1) : '—'}${i.g_meter && i.g_meter.max ? ' / ' + i.g_meter.max.toFixed(1) : ''}</span><span>Boost ${pc(i.boost && i.boost.reserves)}${i.boost && i.boost.engaged ? ' ⚡' : ''}</span></div>` +
+      meter('Hydrogen', i.hydrogen_fuel || 0, '#36c6ff') + (i.quantum_fuel != null ? meter('Quantum fuel', i.quantum_fuel, '#b48cff') : '') +
+      `<div class="fls">${flag('Gear ' + words(st.gear || 'up'), st.gear === 'DEPLOYED' || st.gear === 'DEPLOYING', 'minor')}${flag('Coupled', av(se.coupled))}${flag('Cruise', av(se.cruise_mode))}${flag('G-safe', av(se.g_safe))}${flag('ESP', av(se.esp))}${flag('Limiter', av(se.speed_limiter))}${flag('Prox', av(se.proximity_assist))}${flag('Lights', v.lights_on)}</div>`);
+  }
+  const LAMPS = [['pwr', 'PWR'], ['wpn', 'WPN'], ['thr', 'THR'], ['shld', 'SHLD'], ['cool', 'COOL'], ['qdrv', 'QDRV'], ['radr', 'RADR'], ['prox', 'PROX'], ['hit', 'HIT'], ['misl', 'MISL']];
+  function shipCard(v) {
+    if (!v) return card('ship', 'Ship', 'not in a ship', '<div class="dim">No ship readings.</div>');
+    const l = v.lights || {}, sh = v.shields || {};
+    const lamps = LAMPS.filter(([k]) => /MINOR|MAJOR/.test(l[k] || '')).map(([k, n]) => `<span class="fl ${/MAJOR/.test(l[k]) ? 'major' : 'minor'} ${/FLASHING/.test(l[k]) ? 'blink' : ''}">${n}</span>`).join('');
+    return card('ship', v.name || v.class_name || 'Ship', esc(words(v.manufacturer || '')),
+      meter('Hull', v.health, '#5be89a') + meter('Shields', sh.level, '#36c6ff') +
+      (sh.faces && sh.faces.length ? `<div class="dim">Faces ${sh.faces.map((f) => Math.round(f * 100) + '%').join(' · ')}</div>` : '') +
+      `<div class="fls">${lamps || '<span class="dim">No warning lights</span>'}</div>`);
+  }
+  const SYS = [['powerplants', 'Power'], ['engines', 'Engines'], ['weapons', 'Weapons'], ['shield_generators', 'Shields'], ['shield_emitters', 'Emitters'], ['coolers', 'Coolers'], ['sensors', 'Sensors'], ['life_support', 'Life support'], ['gravity_generators', 'Gravity']];
+  function powerCard(v) {
+    const p = v && v.power;
+    if (!p) return card('power', 'Power', '', '<div class="dim">No power readings (not in a ship).</div>');
+    const off = SYS.filter(([k]) => !p[k]).map(([, n]) => n);
+    return card('power', 'Power', `${SYS.length - off.length}/${SYS.length} on`, `<div class="fls">${SYS.map(([k, n]) => flag(n, !!p[k])).join('')}</div>` + (off.length ? `<div class="dim">Off: ${esc(off.join(', '))}</div>` : ''));
+  }
+  function combatCard(v) {
+    const w = frame && frame.weapons;
+    if (!w && !v) return card('combat', 'Combat', '', '<div class="dim">No weapons readings.</div>');
+    const list = ((w && w.list) || []).slice(0, 8), mm = v && v.master_mode;
+    return card('combat', 'Combat', mm && mm.mode ? words(mm.mode) + (mm.spooled ? ' · spooled' : '') : '',
+      `<div class="row"><span>Preset</span><span>${esc(w && w.preset_name || (w && w.preset_index != null ? '#' + (w.preset_index + 1) : '—'))}</span></div>` +
+      `<div class="row dim"><span>Operator</span><span>${esc(words(frame && frame.actor && frame.actor.state && frame.actor.state.operator_mode || '—'))}</span></div>` +
+      ((w && w.countermeasures) || []).map((c) => `<div class="row"><span>${esc(words(c.type) || 'Countermeasure')}</span><span>${n0(c.amount || 0)}</span></div>`).join('') +
+      list.map((x) => `<div class="row dim"><span>${esc(x.name || 'Weapon')}${x.in_preset ? '' : ' (off preset)'}</span><b class="${x.ready ? 'ok' : x.powered ? '' : 'off'}">${x.ready ? 'Ready' : x.powered ? 'Powered' : 'Off'}</b></div>`).join(''));
+  }
+  function bodyCard() {
+    const a = frame && frame.actor;
+    if (!a) return '';
+    const vi = a.vitals || {}, en = a.environment || {}, st = a.state || {};
+    const where = st.location && st.location.hierarchy ? st.location.hierarchy.map((x) => x.name || x.id).slice(-2).join(' › ') : '';
+    return card('body', 'Character', st.location && st.location.armistice ? 'armistice' : '',
+      meter('Health', gauge(vi.health), '#5be89a') + meter('Oxygen', gauge(vi.oxygen), '#36c6ff') +
+      `<div class="row dim"><span>Food ${pc(gauge(vi.hunger))}</span><span>Water ${pc(gauge(vi.thirst))}</span></div>` +
+      `<div class="row dim"><span>Body ${vi.body_temperature ? (vi.body_temperature.current || 0).toFixed(1) + '°C' : '—'}</span><span>${n0(vi.heart_rate)} bpm</span></div>` +
+      `<div class="row dim"><span>Outside ${en.temperature == null ? '—' : en.temperature < -273 ? 'vacuum' : Math.round(en.temperature) + '°C'}</span><span>${en.breathable ? 'breathable' : 'no air'}${en.radiation ? ' · rad ' + en.radiation.toFixed(2) : ''}</span></div>` +
+      `<div class="row"><span>${n0(st.uec || 0)} aUEC</span><span>${st.crime_stat ? 'CS ' + n0(st.crime_stat) : ''}</span></div>` +
+      (where ? `<div class="dim">${esc(where)}</div>` : ''));
+  }
+  function contractCard() {
+    const c = frame && frame.actor && frame.actor.state && frame.actor.state.contract && frame.actor.state.contract.details;
+    if (!c) return '';
+    const left = c.ends_at ? (c.ends_at - Date.now()) / 1000 : null;
+    return card('contract', c.title || 'Contract', c.giver || '',
+      `<div>${esc(c.objective && c.objective.text || '—')}</div>` +
+      `<div class="row dim"><span>${c.done || 0} / ${c.total || 0}</span><span>${left != null && left > 0 ? time(left) + ' left' : ''}</span></div>` + mbar(c.total ? (c.done || 0) / c.total : null, '#ffb547'));
+  }
+
   // which Settings card each card is (for its spot and look): Settings › Game Overlay Look
   const CARD_OF = { '': 'location', nav: 'nav', hint: 'nav', qt: 'quantum', alert: 'vitals', crew: 'crew', timers: 'timers', sos: 'sos' };
   function card(cls, title, note, body) { return `<div class="card ${cls}" data-id="${CARD_OF[cls] || cls}"><h4>${esc(title)}<i>${esc(note || '')}</i></h4>${body}</div>`; }
@@ -176,6 +246,15 @@
         ? `<div class="row"><span class="big">${time(q.eta_seconds)}</span><span>${km((q.distance_m || 0) / 1000)}</span></div>`
         : q.state === 'ALIGNING' ? `<div>Spooling ${Math.round((q.spool || 0) * 100)}% · calibrated ${Math.round((q.calibration || 0) * 100)}%</div><div class="bar"><b style="width:${Math.round((q.spool || 0) * 100)}%"></b></div>` : '<div>Cooling down</div>';
       out.push(card('qt', 'Quantum', dest, body));
+    }
+    // telemetry cards: on only when turned on (Locations › Game link, a card key, Show all, a profile)
+    if (status.state === 'connected' || frame) {
+      if (c.flight === true) out.push(flightCard(v, r));
+      if (c.ship === true) out.push(shipCard(v));
+      if (c.power === true) out.push(powerCard(v));
+      if (c.combat === true) out.push(combatCard(v));
+      if (c.body === true) { const b = bodyCard(); if (b) out.push(b); }
+      if (c.contract === true) { const k = contractCard(); if (k) out.push(k); }
     }
     // vitals and ship warnings
     if (c.vitals !== false) {

@@ -24,12 +24,56 @@
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); -webkit-tap-highlight-color: transparent;
   font-family: 'Bahnschrift', 'DIN Alternate', 'Roboto Condensed', 'Arial Narrow', system-ui, sans-serif; }
 body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-.bezel { height: 100%; display: flex; flex-direction: column; background: var(--bezel); }
+.bezel { height: 100%; display: grid; background: var(--bezel);
+  grid-template-columns: auto 1fr auto; grid-template-rows: auto 1fr auto auto;
+  /* phones: the tabs along the bottom, in reach of a thumb */
+  grid-template-areas: 'brand brand head' 'main main main' 'tabs tabs tabs' 'foot foot foot'; }
+main { min-height: 0; }
+.brand { grid-area: brand; display: flex; align-items: center; gap: 8px; padding: 0 14px; font-size: 15px; letter-spacing: 0.22em; color: var(--soft); font-weight: 600; white-space: nowrap; }
+.brand b { color: var(--text); font-weight: 700; } .brand span { color: var(--accent); letter-spacing: 0; }
+#tabs { grid-area: tabs; } header { grid-area: head; } main { grid-area: main; } footer { grid-area: foot; }
+aside { grid-area: rail; display: none; }
+/* wide screens (a monitor, a strip display, a cockpit window): tabs up top, a panel down the right */
+@media (min-width: 1100px) {
+  .bezel { grid-template-columns: auto 1fr auto; grid-template-rows: auto 1fr auto; grid-template-areas: 'brand tabs head' 'main main rail' 'foot foot foot'; }
+  .bezel { grid-template-columns: auto 1fr minmax(300px, 25vw); }
+  aside { display: flex; flex-direction: column; gap: 10px; padding: 10px 10px 10px 0; overflow: hidden; min-height: 0; }
+  #tabs { border-top: 0; border-bottom: 1px solid var(--line); }
+  #tabs button[data-p='crew'] { display: none; }
+}
+@media (max-width: 560px) { .brand { display: none; } footer .by, footer .mid { display: none; } }
+footer { display: flex; align-items: center; gap: 14px; padding: 6px 14px; border-top: 1px solid var(--line); background: var(--bezel); font-size: 12px; letter-spacing: 0.14em; color: var(--soft); white-space: nowrap; overflow: hidden; }
+footer .sys { font-weight: 700; display: flex; align-items: center; gap: 7px; }
+footer .sys.ok { color: var(--ok); } footer .sys.bad { color: var(--bad); animation: blink 1s steps(2) infinite; } footer .sys.wait { color: var(--warn); }
+footer .mid { flex: 1; text-align: center; color: var(--text); overflow: hidden; text-overflow: ellipsis; } footer .by { color: var(--dim); }
+footer .lamp { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; display: inline-block; }
+/* the right-hand panel: status, crew, event log */
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; min-height: 0; }
+.panel.grow { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+.panel h3, .tile h3 { margin: 0 0 8px; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); font-weight: 700; display: flex; align-items: center; gap: 7px; }
+.panel h3 em { margin-left: auto; font-style: normal; color: var(--dim); letter-spacing: 0.08em; }
+h3 svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.kv { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 3px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
+.kv span { color: var(--soft); } .kv b { color: var(--text); font-weight: 600; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kv b.ok { color: var(--ok); } .kv b.warn { color: var(--warn); } .kv b.bad { color: var(--bad); }
+.person { display: grid; grid-template-columns: 10px 1fr auto; gap: 9px; align-items: center; padding: 5px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 45%, transparent); font-size: 13px; }
+.person i { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 6px currentColor; }
+.person i.tm { border-radius: 2px; background: var(--warn); }
+.person b { display: block; color: var(--text); font-weight: 600; } .person span { color: var(--soft); font-size: 12px; } .person small { color: var(--dim); font-size: 11px; }
+.person.sos b { color: var(--bad); } .person.sos i { background: var(--bad); animation: blink 0.8s steps(2) infinite; }
+.log { overflow-y: auto; min-height: 0; flex: 1; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+main { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.ev { display: grid; grid-template-columns: auto 1fr; gap: 8px; font-size: 12.5px; padding: 4px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 35%, transparent); }
+.ev time { color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 40px; } .ev span { color: var(--text); }
+.ev.ok span { color: var(--ok); } .ev.warn span { color: var(--warn); } .ev.bad span { color: var(--bad); font-weight: 700; }
+.none { color: var(--dim); font-size: 12.5px; line-height: 1.45; padding: 4px 0; }
+.kvs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); column-gap: 18px; }
 
 /* header strip: name, page, clock, link light, theme */
 header { flex: none; display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-bottom: 1px solid var(--line); background: linear-gradient(var(--panel2), var(--bezel)); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); }
-header .brand { font-weight: 700; color: var(--accent); }
-header .title { flex: 1; text-align: center; color: var(--text); font-weight: 700; font-size: 14px; }
+header { justify-content: flex-end; }
+header .chip { display: flex; align-items: center; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; }
+header button.on { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
 header .clock { font-variant-numeric: tabular-nums; color: var(--text); }
 header .lamp { width: 9px; height: 9px; border-radius: 50%; background: var(--dim); display: inline-block; margin-right: 5px; vertical-align: 0; }
 header .live .lamp { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
@@ -45,14 +89,13 @@ nav button.on { background: var(--accent); color: var(--accent-ink); border-colo
 main { flex: 1; overflow-y: auto; padding: 10px; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); grid-auto-rows: max-content; align-content: start;
   background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--glow) 7%, transparent), transparent 60%), var(--bg); }
 
-/* panels: angled corners, a thin glowing frame, a title tab */
+/* panels: angled corners, a thin glowing frame, a title tab (the Deck look below rounds them off) */
 .tile { position: relative; background: linear-gradient(var(--panel2), var(--panel)); padding: 12px 13px 12px; min-height: 86px;
   clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
   box-shadow: inset 0 0 0 1px var(--line), inset 0 0 22px color-mix(in srgb, var(--glow) 8%, transparent); }
 .tile::before { content: ''; position: absolute; left: 0; top: 0; width: 12px; height: 12px; background: linear-gradient(135deg, transparent 50%, var(--glow) 50%, var(--glow) 62%, transparent 62%); }
 .tile.wide { grid-column: 1 / -1; }
 .tile.half { grid-column: span 2; }
-.tile h3 { margin: 0 0 8px; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); font-weight: 700; display: flex; align-items: center; gap: 8px; }
 .tile h3::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
 .v { font-size: 38px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); line-height: 1.05; text-shadow: 0 0 14px color-mix(in srgb, var(--glow) 45%, transparent); }
 .v small { font-size: 15px; color: var(--soft); font-weight: 600; margin-left: 4px; text-shadow: none; }
@@ -128,6 +171,40 @@ main { flex: 1; overflow-y: auto; padding: 10px; display: grid; gap: 10px; grid-
 [data-theme='bridge'] header { background: #000; border-bottom: 6px solid var(--accent); }
 [data-theme='bridge'] .bar { -webkit-mask: none; mask: none; border-radius: 6px; }
 
+
+/* ---- Deck: the default look. Flat dark glass, thin borders, rounded panels, icons, thin bars
+   with a scale, big clean numbers; made for wide screens and cockpit windows as well as phones. */
+[data-theme='deck'] {
+  --bg: #04080d; --bezel: #060b11; --panel: #08111a; --panel2: #0b1620; --line: #17293a; --glow: #5fd8f5;
+  --text: #eaf6fb; --soft: #8fa8b6; --dim: #5d7686; --accent: #5fd8f5; --accent-ink: #02121a;
+  --warn: #ffb63f; --bad: #ff4c5f; --ok: #45e29b; --seg: #13232f;
+}
+html[data-theme='deck'], html[data-theme='deck'] body { font-family: 'Bahnschrift SemiCondensed', 'Bahnschrift', 'Barlow Semi Condensed', 'Roboto Condensed', 'Arial Narrow', system-ui, sans-serif; }
+[data-theme='deck'] header { background: var(--bezel); border-bottom: 1px solid var(--line); }
+[data-theme='deck'] .brand { border-bottom: 1px solid var(--line); }
+[data-theme='deck'] nav { background: var(--bezel); gap: 2px; padding: 0 8px; }
+[data-theme='deck'] nav button { flex: 0 0 auto; background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--soft); padding: 13px 14px 11px; font-size: 13px; letter-spacing: 0.14em; box-shadow: none; clip-path: none; }
+[data-theme='deck'] nav button.on { background: transparent; color: var(--accent); border-bottom-color: var(--accent); box-shadow: none; }
+[data-theme='deck'] main { background: var(--bg); gap: 10px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+[data-theme='deck'] .tile { clip-path: none; border: 1px solid var(--line); border-radius: 6px; box-shadow: none; background: var(--panel); padding: 11px 13px 12px; min-height: 92px; }
+[data-theme='deck'] .tile::before { display: none; }
+[data-theme='deck'] .tile h3 { color: var(--soft); letter-spacing: 0.14em; }
+[data-theme='deck'] .tile h3 svg { color: var(--accent); }
+[data-theme='deck'] .tile h3::after { display: none; }
+[data-theme='deck'] .v { font-size: 40px; font-weight: 600; text-shadow: none; letter-spacing: -0.01em; }
+[data-theme='deck'] .v small { color: var(--dim); font-size: 14px; letter-spacing: 0.06em; }
+/* thin bar with a scale of ticks under it */
+[data-theme='deck'] .bar { height: 6px; border-radius: 3px; -webkit-mask: none; mask: none; margin-top: 10px; overflow: visible; position: relative; margin-bottom: 7px; }
+[data-theme='deck'] .bar > b { border-radius: 3px; box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 55%, transparent); }
+[data-theme='deck'] .bar::after { content: ''; position: absolute; left: 0; right: 0; top: 9px; height: 4px; background: repeating-linear-gradient(90deg, var(--dim) 0 1px, transparent 1px 10%); opacity: 0.55; }
+[data-theme='deck'] .flag { border-radius: 4px; background: transparent; }
+[data-theme='deck'] .flag.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); box-shadow: none; }
+[data-theme='deck'] .flag.minor { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); border-color: var(--warn); }
+[data-theme='deck'] .flag.major { background: color-mix(in srgb, var(--bad) 22%, transparent); color: var(--bad); border-color: var(--bad); }
+[data-theme='deck'] .compass { border-radius: 4px; }
+[data-theme='deck'] .key { clip-path: none; border-radius: 6px; }
+[data-theme='deck'] header button { border-radius: 4px; }
+
 @media (max-width: 420px) {
   .tile.half { grid-column: 1 / -1; }
   .v { font-size: 30px; }
@@ -136,3 +213,29 @@ main { flex: 1; overflow-y: auto; padding: 10px; display: grid; gap: 10px; grid-
   .pips { gap: 6px; }
   .pipcol .key b { font-size: 12px; }
 }
+
+/* ---- the ship hologram: its picture tinted like a projection, turning slowly in its shield bubble ---- */
+.holo { position: relative; height: 230px; perspective: 900px; overflow: hidden; margin: 2px 0 4px;
+  background: radial-gradient(ellipse at 50% 60%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%); }
+.holo.small { height: 150px; }
+.holo .bubble { position: absolute; inset: 6px 4%; width: 92%; height: calc(100% - 12px); overflow: visible; }
+.holo .bubble .glass { fill: color-mix(in srgb, var(--accent) 6%, transparent); stroke: color-mix(in srgb, var(--accent) 25%, transparent); stroke-width: 1; }
+.holo .stage { position: absolute; inset: 14% 18%; display: flex; align-items: center; justify-content: center; transform-style: preserve-3d; animation: holo-turn 9s ease-in-out infinite alternate; }
+.holo img { max-width: 100%; max-height: 100%; object-fit: contain; filter: grayscale(1) brightness(1.15) contrast(1.25) drop-shadow(0 0 6px var(--accent));
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 50%, transparent 72%); mask-image: radial-gradient(ellipse at center, #000 50%, transparent 72%); opacity: 0.92; }
+/* the colour comes from a tint over the grey picture, so every look gets its own hologram */
+.holo .stage::after { content: ''; position: absolute; inset: 0; background: var(--accent); mix-blend-mode: multiply; pointer-events: none;
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 50%, transparent 72%); mask-image: radial-gradient(ellipse at center, #000 50%, transparent 72%); }
+.holo::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--bg) 35%, transparent) 0 1px, transparent 1px 3px); animation: holo-scan 6s linear infinite; }
+.holo .noship { width: 40%; height: 70%; fill: none; stroke: var(--accent); stroke-width: 1.2; opacity: 0.7; }
+.holo.hurt .stage::after { background: var(--warn); } .holo.crit .stage::after { background: var(--bad); } .holo.crit .stage { animation: holo-turn 9s ease-in-out infinite alternate, blink 1s steps(2) infinite; }
+.holo .hv, .holo .hs { position: absolute; bottom: 8px; display: flex; flex-direction: column; line-height: 1; z-index: 2; }
+.holo .hv { left: 10px; } .holo .hs { right: 10px; text-align: right; }
+.holo .hv b, .holo .hs b { font-size: 26px; font-weight: 600; color: var(--text); } .holo.small .hv b, .holo.small .hs b { font-size: 18px; }
+.holo .hv small, .holo .hs small { font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--soft); margin-top: 3px; }
+.holo .credit { position: absolute; top: 4px; right: 8px; font-size: 9px; color: var(--dim); font-style: normal; z-index: 2; }
+.holo-panel { padding: 4px 6px; }
+@keyframes holo-turn { from { transform: rotateY(-24deg) rotateX(8deg); } to { transform: rotateY(24deg) rotateX(-4deg); } }
+@keyframes holo-scan { to { background-position: 0 30px; } }
+@media (max-height: 700px) and (min-width: 1100px) { .holo-panel { display: none; } }
+@media (prefers-reduced-motion: reduce) { .holo .stage, .holo::after { animation: none; } }
