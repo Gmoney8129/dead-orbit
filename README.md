@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.47.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.48.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 
 **Contents**
 
+- [What's new in 1.48](#whats-new-in-148): SOS, refinery timers, 30-second location updates, crew directions; overlay layouts and profiles, your own themes, pictures, fonts and sounds, profile cards, dashboard widgets, a quick actions bar, ship paint and weapons, a music player
 - [What's new in 1.47](#whats-new-in-147): crew locations on the in-game overlay (Ctrl+Shift+8)
 - [What's new in 1.46](#whats-new-in-146): share your location with the crew and get directions to them, clear directions in game (Ctrl+Shift+X)
 - [What's new in 1.45](#whats-new-in-145): the crew code from the Discord bot (`/code`), invite codes that last 24 hours
@@ -67,6 +68,28 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.48
+
+**Crew tools**
+- **Keep my location updated.** In **Locations › Crew**, turn on automatic updates and your shared spot follows you every 30 seconds after your last /showlocation, while you're on a planet or moon. You never have to type in game chat for it.
+- **SOS.** One button (or "send an SOS" to the AI) tells the whole crew you need help, with where you are. It shows as a red card over the game and a red pin on the map for 30 minutes, with directions to you. "I'm OK" cancels it. **Ctrl+Shift+H** shows or hides the SOS card in game.
+- **Send directions to the crew.** Squad Leaders and up can send the route they're on to everyone (📢 Send to crew). Turn on **Follow crew directions** to get them over the game automatically.
+- **Refinery timers.** **Mining › Refinery timers**, or say "refinery timer 2h 30m at ARC-L1 for gold" to the AI. You get a sound and a note over the game when one is done. **Ctrl+Shift+9** shows or hides the Timers card.
+
+**Make it yours**
+- **Game overlay look.** In **Settings › Game Overlay Look**, drag cards anywhere over the game, give each card its own colour, see-through, size or compact look, and save profiles (Mining, Combat and Hauling are ready-made). **Ctrl+Shift+K** switches profile in game.
+- **Make your own theme** and share it with a `DORB-THEME:` code. Donor themes can't be copied.
+- **My picture:** your own background picture, with blur and darkness sliders.
+- **Fonts:** Sci-fi, Clean, or Large text. **A sound for each alert:** countdowns, SOS calls, refinery timers, Comms messages.
+- **Profile card:** a banner, what you do, favourite ship, a status line, a name colour, a badge you earned (rank, donor, missions, bug reports, duels, founder), and your own map pin icon and colour. It shows on the Crew Roster, in Comms and on the map.
+- **Dashboard widgets:** next mission, refinery timers, crew online, SOS calls, best trade run and a clock. **⚙ Customize** picks, orders or hides them.
+- **Quick actions bar** in the top bar: SOS, Share, Timer, AI, Bookmark, Overlay, Clear directions, Search. Pick yours in **Settings › Tab Bar**.
+- **Starship paint and weapons:** paint schemes or your own hull and trim colours, a laser colour, and four explosion styles (Classic fire, Plasma, Firework, Nova).
+- **Music player** in the top bar: ⏮ ▶/⏸ ⏭ and the song name. Click the name for your song list, volume, repeat, and **＋ Add songs** (OGG, MP3, M4A, WAV, FLAC). Songs you add stay on your PC; the app never uploads them, and it never starts playing by itself. Desktop app only.
+- **Donor Gold and Rainbow RGB** paints, lasers and name colours are for people who donated, like the donor themes. An Administrator turns it on for you.
+
+Dead Orbit 1.13 and later on Windows update themselves to 1.48. No crew server SQL.
 
 ## What's new in 1.47
 

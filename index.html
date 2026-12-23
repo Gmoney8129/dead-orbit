@@ -52,6 +52,7 @@
   <link rel="stylesheet" href="shared/mobile.css" />
 </head>
 <body class="web">
+  <div id="bg-pic" hidden></div>
   <canvas id="starfield"></canvas>
   <div id="scene-bg"></div>
 
@@ -76,6 +77,8 @@
       <button class="btn-secondary" data-go="fleet">My Fleet</button>
       <button class="btn-secondary" data-go="settings">Settings</button>
     </nav>
+    <div class="quickbar" id="quickbar" hidden></div>
+    <div class="music" id="music" hidden></div>
     <button class="discord-btn" id="discord-btn" title="Join the Dead Orbit Discord" aria-label="Join the Dead Orbit Discord"></button>
     <button class="presence-btn" id="presence-btn"></button>
     <div class="crew-badge" id="crew-badge" title="Crew roster"></div>
@@ -93,17 +96,24 @@
   <script src="shared/cursor.js"></script>
   <script src="shared/ui.js"></script>
   <script src="shared/themes.js"></script>
+  <script src="shared/profiles-ui.js"></script>
+  <script src="shared/quickbar.js"></script>
+  <script src="shared/music.js"></script>
   <script src="shared/lock.js"></script>
   <script src="shared/app.js"></script>
   <script src="shared/data-sync.js"></script>
   <script src="shared/ships.js"></script>
   <script src="shared/fleet.js"></script>
+  <script src="dashboard/widgets.js"></script>
   <script src="dashboard/dashboard.js"></script>
   <script src="countdown/countdown.js"></script>
   <script src="countdown/launch.js"></script>
   <script src="supplies/supplies.js"></script>
   <script src="setup/setup.js"></script>
   <script src="crew/crew.js"></script>
+  <script src="settings/overlay-look.js"></script>
+  <script src="settings/look-panels.js"></script>
+  <script src="settings/profile-panel.js"></script>
   <script src="settings/settings.js"></script>
   <script src="comms/comms.js"></script>
   <script src="shared/mining-data.js"></script>

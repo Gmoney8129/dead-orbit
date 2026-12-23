@@ -223,9 +223,10 @@ window.FX = (() => {
     eased.y += (mouse.y - eased.y) * 0.04;
     warp += (warpTarget - warp) * Math.min(1, dt * 1.5);
 
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-    if (nebula) {
+    // your own picture behind (Settings › Background › My picture): stars only, over it
+    if (picture) ctx.clearRect(0, 0, W, H);
+    else { ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H); }
+    if (nebula && !picture) {
       const t = now / 1000;
       const ox = -W * 0.1 + Math.sin(t * 0.02) * W * 0.04 - (eased.x - 0.5) * 30;
       const oy = -H * 0.1 + Math.cos(t * 0.017) * H * 0.04 - (eased.y - 0.5) * 30;
@@ -332,10 +333,33 @@ window.FX = (() => {
   // ---- Sound cues (synthesized, no audio files) ----
   let audio = null;
   let soundOn = true;
+  // Sounds you pick per alert (Settings › Sounds): countdown, SOS, timers, messages
+  let picture = false;
+  const CUE_DEFAULT = { countdown: 'alert', sos: 'klaxon', timers: 'chime', messages: 'tick' };
+  let cues = {};
+  function tone(f0, f1, vol, dur, type, at = 0) {
+    const t = audio.currentTime + at, o = audio.createOscillator(), g = audio.createGain();
+    o.connect(g); g.connect(audio.destination);
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol * volume / 0.7, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.start(t); o.stop(t + dur + 0.03);
+  }
+  const PACK = {
+    chirp: () => { tone(900, 2400, 0.07, 0.07, 'square'); tone(2400, 1200, 0.05, 0.09, 'square', 0.09); }, // radio chirp
+    klaxon: () => { for (let i = 0; i < 3; i++) { tone(440, 440, 0.07, 0.22, 'sawtooth', i * 0.32); tone(330, 330, 0.07, 0.08, 'sawtooth', i * 0.32 + 0.22); } },
+    chime: () => { tone(880, 880, 0.08, 1.1, 'sine'); tone(1320, 1320, 0.05, 0.9, 'sine', 0.12); tone(1760, 1760, 0.03, 0.7, 'sine', 0.24); },
+    beep: () => { tone(1000, 1000, 0.06, 0.09, 'square'); tone(1000, 1000, 0.06, 0.09, 'square', 0.16); },
+  };
+  function cue(ev) {
+    const k = cues[ev] || CUE_DEFAULT[ev] || 'tick';
+    if (k === 'off') return;
+    sound(k);
+  }
   function sound(kind) {
     if (!soundOn || volume <= 0) return;
     try {
       audio = audio || new AudioContext();
+      if (PACK[kind]) return PACK[kind]();
       const t = audio.currentTime;
       const o = audio.createOscillator();
       const g = audio.createGain();
@@ -393,10 +417,14 @@ window.FX = (() => {
       paintNebula(); still();
     },
     // Background: 'stars' (the starfield and nebula) or 'planet' (the same, plus a ringed planet and a moon).
+    // My picture: the starfield draws only stars, over the picture layer (#bg-pic)
+    setPicture: (on) => { const v = !!on; if (v === picture) return; picture = v; still(); },
     setScene: (v) => { const s = v === 'planet' ? 'planet' : 'stars'; if (s === scene) return; scene = s; paintPlanet(); still(); },
     setStars: (d) => { const v = Math.min(2, Math.max(0, Number(d))); if (!Number.isFinite(v) || v === density) return; density = v; resize(); still(); },
     setVolume: (v) => { volume = Math.min(1, Math.max(0, Number(v) || 0)); },
     setMotion: (on) => { motion = !!on; document.body.classList.toggle('no-motion', !on); last = performance.now(); schedule(); still(); },
     setSound: (on) => (soundOn = !!on),
+    cue,
+    setCues: (c) => { cues = c && typeof c === 'object' ? { ...c } : {}; },
   };
 })();

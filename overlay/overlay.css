@@ -20,6 +20,11 @@ body { font-family: 'Exo 2', system-ui, sans-serif; color: #e8f6ff; --s: 1; }
 .card.nav h4 { color: #ffcf80; }
 .card.qt { border-left-color: #b48cff; }
 .card.crew { border-left-color: #6be3ff; }
+.card.timers { border-left-color: #5be89a; }
+.card.timers h4 { color: #8ff0b8; }
+.card.timers .ready { color: #5be89a; font-weight: 600; }
+.card.sos { border-left-color: #ff4d5e; background: rgba(60, 8, 14, 0.82); }
+.card.sos h4 { color: #ff8a95; }
 .card.crew h4 { color: #9ff0ff; }
 .card.crew .row + .row.dim { margin-bottom: 3px; }
 .card.qt h4 { color: #cdb4ff; }
@@ -61,3 +66,11 @@ body { font-family: 'Exo 2', system-ui, sans-serif; color: #e8f6ff; --s: 1; }
 .pin-cols { display: grid; grid-template-columns: repeat(var(--n, 6), 1fr); gap: 2px calc(4px * var(--s)); }
 .pin-cols span { display: flex; flex-direction: column; align-items: center; font: 600 calc(11.5px * var(--s)) Orbitron, sans-serif; color: #fff; white-space: nowrap; }
 .pin-cols small { font: 600 calc(9.5px * var(--s)) 'Exo 2', sans-serif; color: #8aa3b4; }
+/* Settings › Game Overlay Look: cards on their own spot, colours and compact cards */
+.free { position: absolute; inset: 0; }
+.free-card { position: absolute; width: calc(290px * var(--s)); }
+.card.tinted h4 { color: var(--cc); }
+.card.compact { padding: calc(5px * var(--s)) calc(8px * var(--s)); }
+.card.compact .dim { display: none; }
+.card.compact h4 { margin-bottom: 1px; }
+.pin-g { font-style: normal; }

@@ -255,6 +255,8 @@ Views.comms = (() => {
 
   const emptyState = () => `<div class="empty chat-empty"><span class="orb">Channel quiet</span>No transmissions yet. Say hello to ${esc(channelName(channel))}.</div>`;
 
+  // a crew mate's card changed (name colour, badge): repaint what's showing
+  window.addEventListener('profiles', () => { if (root && root.isConnected) loadMessages(false); });
   function bubble(m, prev, animate) {
     const meId = App.S.me && App.S.me.id;
     const u = App.S.users.find((x) => x.id === m.user_id);
@@ -276,7 +278,7 @@ Views.comms = (() => {
       <div class="msg ${mine ? 'mine' : ''} ${grouped && !newDay ? 'grouped' : ''} ${animate ? 'incoming' : ''}">
         <span class="avatar xs msg-av">${esc(initials(name))}</span>
         <div class="msg-body">
-          ${grouped && !newDay ? '' : `<div class="msg-meta"><b>${esc(name)}</b>${u && u.callsign ? `<span class="msg-call orb">${esc(u.callsign)}</span>` : ''}${u ? UI.rankBadge(u.role) : ''}${mine ? '<span class="msg-you">you</span>' : ''}<time>${esc(fmt.time(m.created_at))}</time></div>`}
+          ${grouped && !newDay ? '' : `<div class="msg-meta"><b>${u && window.ProfileUI ? ProfileUI.name(u.id, name) : esc(name)}</b>${u && u.callsign ? `<span class="msg-call orb">${esc(u.callsign)}</span>` : ''}${u ? UI.rankBadge(u.role) : ''}${mine ? '<span class="msg-you">you</span>' : ''}<time>${esc(fmt.time(m.created_at))}</time></div>`}
           <div class="msg-text">${esc(m.body)}</div>${ackLine}
         </div>
         ${canDel ? `<button class="msg-del" data-del="${m.id}" title="Delete">${icons.trash}</button>` : ''}

@@ -2230,6 +2230,72 @@ window.Assistant = (function AssistantModule() {
     return done(`➤ Directions to <b>${esc(s.fromName)}</b> show over the game now: they're ${say(s, w)}.`, src, page, 'about');
   }
 
+  // SOS and crew directions from the helper: "send an SOS", "mayday", "I'm OK" / "cancel my SOS",
+  // "send these directions to the crew". Needs the app (not the bot).
+  async function crewActQ(q, ctx = {}, q0 = q) {
+    if (ctx.public || !(window.App && App.call)) return null;
+    const t = plain(q0);
+    const page = { kind: 'Page', name: 'Locations', go: ['go', 'locations', { tool: 'crew' }], alt: [] };
+    const src = ['Locations › Crew.'];
+    const L = '^' + NAV_LEAD;
+    if (new RegExp(L + '(?:send (?:an |a )?(?:sos|distress(?: call| signal)?|help call)(?: to (?:the )?crew)?|sos|mayday(?: mayday)*)$').test(t)) {
+      let x;
+      try { x = await App.call('shares.sos', ''); } catch (e) { return done(esc(e.message), src, page, 'about'); }
+      return done(`🚨 <b>SOS sent.</b> The crew sees it now${x.text ? ', with directions to you' : ' (no /showlocation yet: type <b>/showlocation</b> so they can find you)'}. Say “I'm OK” to cancel it.`, src, page, 'about');
+    }
+    if (new RegExp(L + '(?:cancel (?:the |my )?(?:sos|distress call)|stop (?:the |my )?sos|i m ok(?:ay)?|im ok(?:ay)?|i am ok(?:ay)?|i m safe|i am safe|im safe|false alarm|all good now)$').test(t)) {
+      let had = false;
+      try { had = await App.call('shares.sosEnd'); } catch (e) { return done(esc(e.message), src, page, 'about'); }
+      return done(had ? 'SOS cancelled. Glad you’re OK.' : 'You have no SOS out.', src, page, 'about');
+    }
+    if (new RegExp(L + '(?:send|share|push|give)(?: the| my| these| those| our)? (?:directions?|route|waypoint|destination|nav(?:igation)?(?: target)?|course)(?: to| with| for) (?:the |my |our )?(?:crew|everyone|everybody|team|squad|group|all)$').test(t)) {
+      let x;
+      try { x = await App.call('shares.route', null); } catch (e) { return done(esc(e.message), src, page, 'about'); }
+      return done(`📢 Sent <b>${esc(x.name)}</b> on ${esc(x.body)} to the crew: everyone following crew directions has it over the game now.`, src, page, 'about');
+    }
+    return null;
+  }
+
+  // Refinery timers from the AI or helper: "refinery timer 2h 30m at ARC-L1 for gold", "set a timer
+  // for 45 minutes", "remind me in 1h", "my timers". The app keeps them (Mining › Refinery timers).
+  function durMin(t) {
+    t = String(t || '').trim();
+    let m;
+    if ((m = t.match(/^(\d{1,3}):(\d{1,2})$/))) return +m[1] * 60 + +m[2];
+    let total = 0, any = false;
+    for (const [, n, u] of t.matchAll(/(\d+(?:\.\d+)?)\s*(d|days?|h|hrs?|hours?|m|mins?|minutes?)\b/g)) { any = true; total += +n * (/^d/.test(u) ? 1440 : /^h/.test(u) ? 60 : 1); }
+    if (any && !t.replace(/(\d+(?:\.\d+)?)\s*(d|days?|h|hrs?|hours?|m|mins?|minutes?)\b/g, '').replace(/\b(and|an?)\b|[ ,]/g, '').trim()) return total;
+    return null;
+  }
+  async function timerQ(q, ctx = {}, q0 = q) {
+    if (ctx.public || !(window.App && App.call)) return null;
+    const raw = String(q0).toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ').trim();
+    const page = { kind: 'Page', name: 'Mining', go: ['go', 'mining', { tab: 'timers' }], alt: [] };
+    const src = ['Your timers: Mining › Refinery timers.'];
+    const fmt = (ms) => { const m = Math.max(0, Math.round(ms / 60e3)); return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m} min`; };
+    if (/^(?:(?:show|list|check|what are|see) )?(?:me )?(?:my |the )?(?:refinery |refining )?timers$|^(?:how long|how much time)(?: is)?(?: left)?(?: on| until| till)? (?:my |the )?refinery(?: job| jobs)?(?: done)?$|^is my refinery(?: job)? (?:done|ready)$/.test(raw)) {
+      let list = [];
+      try { list = ((await App.call('timers.list')) || {}).list || []; } catch { return null; }
+      const now = Date.now();
+      return done(list.length ? list.map((t) => `⏱ <b>${esc(t.name)}</b>${t.where ? ` at ${esc(t.where)}` : ''}: ${t.ends <= now ? '<b>ready</b>' : `${fmt(t.ends - now)} left (done ${new Date(t.ends).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })})`}`).join('<br>') : 'No refinery timers running. Say “refinery timer 2h 30m at ARC-L1”.', src, page, 'about');
+    }
+    const m = raw.match(/^(?:please |hey |ok )?(?:start|set|add|make|create|new|put)?(?: up)? ?(?:a |an |me a )?(?:refinery|refining|refine) ?(?:timer|job|countdown)?(?: for| of| in)? (.+)$/) || raw.match(/^(?:please )?(?:start|set|add|make|create) (?:a |an |me a )?(?:timer|countdown) (?:for |of )?(.+)$/) || raw.match(/^remind me in (.+)$/);
+    if (!m) return null;
+    let rest = ' ' + m[1] + ' ', where = '', name = '';
+    const w = rest.match(/ at ([a-z][^,]*?)(?= for |\s*$)/);
+    if (w && durMin(w[1]) == null) { where = w[1].trim(); rest = rest.replace(w[0], ' '); }
+    const n = rest.match(/ for ([a-z][^,]*?)(?= at | in |\s*$)/);
+    if (n && durMin(n[1]) == null) { name = n[1].trim(); rest = rest.replace(n[0], ' '); }
+    const mins = durMin(rest.replace(/\b(?:for|in|of)\b/g, ' ').trim());
+    if (mins == null || mins <= 0) return null;
+    const refs = ((window.SC_MINING || {}).refineries || []).map((r) => r.name);
+    if (where) where = refs.find((r) => r.toLowerCase().startsWith(where) || r.toLowerCase().includes(where)) || where.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+    if (name) name = name.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+    let t;
+    try { t = await App.call('timers.add', { name: name || 'Refinery job', where, minutes: mins }); } catch (e) { return done(esc(e.message), src, page, 'about'); }
+    return done(`⏱ Timer started: <b>${esc(t.name)}</b>${t.where ? ` at ${esc(t.where)}` : ''}, done at <b>${new Date(t.ends).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</b> (${fmt(t.ends - Date.now())}). I'll tell you when it's ready, over the game too.`, src, page, 'about');
+  }
+
   async function navGo(q, ctx = {}, q0 = q) {
     if (!window.SC_NAV || !window.NavTime) return null;
     const t = plain(q), N = window.NavTime;
@@ -2777,9 +2843,9 @@ window.Assistant = (function AssistantModule() {
     // a place of two or more words asked on its own ("rod's fuel 'n supplies") is that place, not the crew's supplies
     { const pq = plain(q), pn = window.SC_NAV && navIn(pq);
       if (pn && pn.w === pq && pq.includes(' ') && !Search.query(q, 8).some((h) => h.kind !== 'Location' && plain(h.name) === pq)) { const r = await navQ('where is ' + pq); if (r) return r; } }
-    for (const f of [scanQ, bookmarkQ, crewLocQ, navGo, ...first, arithmetic, aboutApp, appGuide, execHangar, navQ, crewData, craftQ, blueprintRep, myFleet, shipDps, partQuery, gearQuery, fuelQ, oreQ, shipsAt, placeTrade, wikeloTrade, wikeloAbout, wikeloShips, trips, cargoWhere, tradeRuns, tradeMath, shopMath, compare, shipFact, shipQuery]) {
+    for (const f of [scanQ, bookmarkQ, crewActQ, timerQ, crewLocQ, navGo, ...first, arithmetic, aboutApp, appGuide, execHangar, navQ, crewData, craftQ, blueprintRep, myFleet, shipDps, partQuery, gearQuery, fuelQ, oreQ, shipsAt, placeTrade, wikeloTrade, wikeloAbout, wikeloShips, trips, cargoWhere, tradeRuns, tradeMath, shopMath, compare, shipFact, shipQuery]) {
       if (ctx.public && (f === crewData || f === myFleet)) continue; // Discord: game data only, never the crew's own
-      const r = await (f === navGo || f === bookmarkQ || f === crewLocQ ? f(q, ctx, q0) : f(q, ctx));
+      const r = await (f === navGo || f === bookmarkQ || f === crewLocQ || f === crewActQ || f === timerQ ? f(q, ctx, q0) : f(q, ctx));
       if (r) return r;
     }
     let { intent, by } = await intentOf(q);

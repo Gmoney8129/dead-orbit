@@ -92,7 +92,7 @@ Views.mining = (() => {
           <div><h1>Mining Survey</h1><div class="sub">Star Citizen ${esc(String(D.version || '').replace(/-(live|ptu).*$/i, ''))} · ${D.ores.length} ores · ${PLACES.length} locations</div></div>
           <div class="grow"></div>
           <div class="mn-tabs" role="tablist">
-            ${[['ores', 'Ores'], ['places', 'Locations'], ['gear', 'Lasers & gear'], ['scan', 'What did I scan?'], ['sheet', 'Cheat sheet']].map(([k, l]) => `<button class="mn-tab ${st.tab === k ? 'on' : ''}" data-mtab="${k}">${l}</button>`).join('')}
+            ${[['ores', 'Ores'], ['places', 'Locations'], ['gear', 'Lasers & gear'], ['scan', 'What did I scan?'], ['sheet', 'Cheat sheet'], ['timers', 'Refinery timers']].map(([k, l]) => `<button class="mn-tab ${st.tab === k ? 'on' : ''}" data-mtab="${k}">${l}</button>`).join('')}
           </div>
           ${DataSync.button('mining')}
         </div>
@@ -118,7 +118,58 @@ Views.mining = (() => {
     else if (st.tab === 'places') paintPlaces(body);
     else if (st.tab === 'gear') paintGear(body);
     else if (st.tab === 'scan') paintScan(body);
+    else if (st.tab === 'timers') paintTimers(body);
     else paintSheet(body);
+  }
+
+  // ---------- refinery timers (src/logic/timers): start one when you drop ore off, get told when it's done ----------
+  let timerList = [], timerClock = null, timerCan = true;
+  const hms = (ms) => { const s = Math.max(0, Math.round(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return d ? `${d}d ${h}h ${String(m).padStart(2, '0')}m` : h ? `${h}h ${String(m).padStart(2, '0')}m ${String(x).padStart(2, '0')}s` : `${m}m ${String(x).padStart(2, '0')}s`; };
+  async function loadTimers() {
+    try { timerList = ((await App.call('timers.list')) || {}).list || []; timerCan = true; } catch { timerList = []; timerCan = false; }
+    if (root && root.isConnected && st.tab === 'timers') paintTimerList();
+  }
+  window.addEventListener('timers', () => loadTimers());
+  function paintTimerList() {
+    const box = root && root.querySelector('#mn-timer-list');
+    if (!box) { clearInterval(timerClock); timerClock = null; return; }
+    const now = Date.now();
+    box.innerHTML = timerList.length ? timerList.map((t) => {
+      const done = t.ends <= now, pct = Math.min(100, Math.max(0, ((now - t.start) / Math.max(1, t.ends - t.start)) * 100));
+      return `<div class="mn-timer ${done ? 'done' : ''}"><div class="mn-timer-main"><b>${esc(t.name)}</b><small>${t.where ? esc(t.where) + ' · ' : ''}${done ? 'ready since ' + new Date(t.ends).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'done at ' + new Date(t.ends).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</small><div class="mn-timer-bar"><i style="width:${pct.toFixed(1)}%"></i></div></div>
+        <div class="mn-timer-left">${done ? '✓ Ready' : hms(t.ends - now)}</div><button class="mn-chip" data-timer-x="${esc(t.id)}" title="Remove">✕</button></div>`;
+    }).join('') + (timerList.some((t) => t.ends <= now) ? '<button class="btn-secondary" data-timer-clear>Clear finished</button>' : '')
+      : '<p class="hint">No timers yet. When you drop ore off at a refinery, start one with the time the refinery shows.</p>';
+    if (!timerClock) timerClock = setInterval(paintTimerList, 1000);
+  }
+  function paintTimers(body) {
+    const refs = (D.refineries || []).map((r) => r.name);
+    body.innerHTML = `<div class="panel mn-timers">
+      <div class="panel-title">Refinery timers</div>
+      <p class="hint">Start one when you drop ore off: type the time the refinery terminal shows. Dead Orbit tells you when it's done (a notification, a note over the game, and the <b>Timers</b> card while you play, ${esc('Ctrl+Shift+9')}). Or ask the AI: “refinery timer 2h 30m at ARC-L1”.</p>
+      <form class="mn-timer-form" id="mn-timer-form">
+        <label><span>What</span><input class="holo" name="name" maxlength="60" placeholder="Quantainium, Gold, crew job…" /></label>
+        <label><span>Where</span><input class="holo" name="where" maxlength="60" list="mn-refs" placeholder="Refinery" /><datalist id="mn-refs">${refs.map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist></label>
+        <label><span>Time left</span><input class="holo" name="time" maxlength="20" placeholder="2h 30m" required /></label>
+        <button class="btn-primary" type="submit">Start timer</button>
+      </form>
+      <div id="mn-timer-list" class="mn-timer-list"></div>
+    </div>`;
+    body.querySelector('#mn-timer-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = Object.fromEntries(new FormData(e.target));
+      try { const t = await App.call('timers.add', f); UI.toast('Timer started', `${t.name}: done at ${new Date(t.ends).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`, 'success'); e.target.reset(); loadTimers(); }
+      catch (er) { UI.toast('Refinery timer', er.message, 'error'); }
+    });
+    body.querySelector('#mn-timer-list').addEventListener('click', async (e) => {
+      const x = e.target.closest('[data-timer-x]'), c = e.target.closest('[data-timer-clear]');
+      try {
+        if (x) { await App.call('timers.remove', x.dataset.timerX); loadTimers(); }
+        else if (c) { await App.call('timers.clearDone'); loadTimers(); }
+      } catch (er) { UI.toast('Refinery timer', er.message, 'error'); }
+    });
+    paintTimerList();
+    loadTimers();
   }
 
   // ---------- filters shared by Ores and Locations ----------

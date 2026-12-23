@@ -13,14 +13,21 @@ Views.dashboard = (() => {
     const now = new Date();
     month = month || new Date(now.getFullYear(), now.getMonth(), 1);
     selected = selected || new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    // Customize: widgets row on top, and the sections you kept (src/ui/dashboard/widgets.js)
+    const hid = window.DashWidgets ? DashWidgets.cfg().hidden : [];
+    const show = (k) => !hid.includes(k);
+    const colW = { events: 'minmax(300px, 360px)', calendar: '1fr', actions: 'minmax(250px, 290px)' };
+    const vis = ['events', 'calendar', 'actions'].filter(show);
+    const cols = vis.length === 1 ? '1fr' : vis.map((k, i) => (!show('calendar') && i === 0 ? '1fr' : colW[k])).join(' ');
     root.innerHTML = `
-      <div class="dash">
+      <div class="dash ${hid.length ? 'dash-trim' : ''}" style="grid-template-columns:${cols}">
         <svg class="constellation" id="dash-links"></svg>
-        <section class="panel dash-events" style="--i:0">
+        ${window.DashWidgets ? DashWidgets.html() : ''}
+        ${show('events') ? `<section class="panel dash-events" style="--i:0">
           <div class="panel-title">Upcoming Missions<span class="grow"></span><span class="count" id="ev-count"></span></div>
           <div class="scroll ev-list" id="ev-list"></div>
-        </section>
-        <section class="panel dash-cal" style="--i:1">
+        </section>` : ''}
+        ${show('calendar') ? `<section class="panel dash-cal" style="--i:1">
           <div class="panel-title">Star Calendar<span class="grow"></span>
             <button class="btn-ghost" data-mon="-1" aria-label="Previous month">${icons.chevL}</button>
             <span class="orb cal-month" id="cal-month"></span>
@@ -31,8 +38,8 @@ Views.dashboard = (() => {
           <div class="cal-grid" id="cal-grid"></div>
           <div class="cal-detail" id="cal-detail"></div>
           <div class="cal-tip" id="cal-tip"></div>
-        </section>
-        <section class="panel dash-actions" style="--i:2">
+        </section>` : ''}
+        ${show('actions') ? `<section class="panel dash-actions" style="--i:2">
           <div class="panel-title">Quick Actions</div>
           <div class="qa">
             <div class="qa-ring">${primary(`${icons.plus} Create Event`, `data-go="setup" ${App.can('missions') ? '' : 'disabled title="Needs the missions permission"'}`)}</div>
@@ -42,8 +49,9 @@ Views.dashboard = (() => {
             <button class="qa-btn" data-go="crew"><span class="qa-orbit"></span>${icons.crew}<span>Crew Roster</span></button>
           </div>
           <div class="next-launch" id="next-launch"></div>
-        </section>
+        </section>` : ''}
       </div>`;
+    if (window.DashWidgets) DashWidgets.wire(root, () => render(root));
 
     root.querySelectorAll('[data-mon]').forEach((b) =>
       b.addEventListener('click', () => {
@@ -56,7 +64,7 @@ Views.dashboard = (() => {
         paintCalendar();
       })
     );
-    const grid = root.querySelector('#cal-grid');
+    const grid = root.querySelector('#cal-grid') || document.createElement('div'); // the calendar can be hidden (Customize)
     grid.addEventListener('click', (e) => {
       const d = e.target.closest('.day');
       if (!d) return;
@@ -75,7 +83,7 @@ Views.dashboard = (() => {
       tip.classList.add('show');
     });
     grid.addEventListener('mouseleave', () => root.querySelector('#cal-tip').classList.remove('show'));
-    root.querySelector('#ev-list').addEventListener('click', (e) => {
+    if (root.querySelector('#ev-list')) root.querySelector('#ev-list').addEventListener('click', (e) => {
       const c = e.target.closest('.card');
       if (c) App.go('countdown', { id: c.dataset.id });
     });
@@ -105,6 +113,7 @@ Views.dashboard = (() => {
 
   function paintEvents() {
     const list = root.querySelector('#ev-list');
+    if (!list) return;
     const upcoming = App.S.events.filter((e) => e.starts_at > Date.now());
     const recent = App.S.events.filter((e) => e.starts_at <= Date.now()).slice(-3).reverse();
     root.querySelector('#ev-count').textContent = `${upcoming.length} scheduled`;
@@ -160,6 +169,7 @@ Views.dashboard = (() => {
   }
 
   function paintCalendar() {
+    if (!root.querySelector('#cal-month')) return;
     root.querySelector('#cal-month').textContent = month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }).toUpperCase();
     const grid = root.querySelector('#cal-grid');
     const start = new Date(month);
@@ -178,6 +188,7 @@ Views.dashboard = (() => {
 
   function paintDetail() {
     const box = root.querySelector('#cal-detail');
+    if (!box) return;
     const evs = eventsOn(selected);
     const label = selected.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
     if (!evs.length) {
@@ -200,6 +211,7 @@ Views.dashboard = (() => {
   function paintNext() {
     const next = App.S.events.find((e) => e.starts_at > Date.now());
     const box = root.querySelector('#next-launch');
+    if (!box) return;
     if (!next) { box.innerHTML = `<div class="nl-label orb">Next launch</div><div class="nl-none">Nothing on the board.</div>`; return; }
     const p = fmt.parts(next.starts_at - Date.now());
     box.innerHTML = `<div class="nl-label orb">Next launch</div><div class="nl-name">${esc(next.name)}</div>
@@ -208,6 +220,7 @@ Views.dashboard = (() => {
 
   function tick() {
     if (!root || !root.isConnected) return;
+    if (window.DashWidgets) DashWidgets.tick(root);
     const now = Date.now();
     for (const e of App.S.events) {
       const t = root.querySelector(`[data-t="${e.id}"]`);

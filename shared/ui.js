@@ -123,7 +123,7 @@ window.UI = (() => {
   const primary = (label, attrs = '') => `<button class="btn-primary" ${attrs}>${orbitDots}${label}</button>`;
 
   // ---------- Toasts ----------
-  function toast(title, text = '', level = 'info', onClick = null, ms = 5200) {
+  function toast(title, text = '', level = 'info', onClick = null, ms = 5200, quiet = false) {
     const box = $('#toasts');
     const el = document.createElement('div');
     el.className = `toast ${level}`;
@@ -137,7 +137,7 @@ window.UI = (() => {
     box.prepend(el);
     while (box.children.length > 5) box.lastChild.remove();
     setTimeout(close, ms);
-    FX.sound(level === 'error' ? 'error' : level === 'alert' ? 'alert' : 'tick');
+    if (!quiet) FX.sound(level === 'error' ? 'error' : level === 'alert' ? 'alert' : 'tick');
   }
 
   // ---------- Modal confirm ----------

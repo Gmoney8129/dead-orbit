@@ -574,3 +574,95 @@ body.no-motion *, body.no-motion *::before, body.no-motion *::after { animation-
 .ann-foot { display: flex; align-items: center; gap: 12px; }
 .ann-foot small { color: var(--muted); }
 .ann-foot .ann-ok { margin-left: auto; }
+
+/* Settings › Background › My picture: your picture behind the stars, blurred and darkened to taste */
+#bg-pic { position: fixed; inset: -24px; z-index: 0; background: center / cover no-repeat; }
+#bg-pic::after { content: ''; position: absolute; inset: 0; background: rgba(3, 4, 8, var(--dim, 0.35)); }
+#bg-pic:not([hidden]) + #starfield { background: transparent; }
+
+/* Settings › Font: Clean (easy to read) and Large text */
+body.font-clean, body.font-clean *:not(svg):not(svg *) { font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif !important; }
+body.font-clean h1, body.font-clean h2, body.font-clean .panel-title, body.font-clean .label { letter-spacing: 0.04em !important; }
+body.font-large { font-size: 16px; }
+body.font-large .hint, body.font-large small, body.font-large .sub, body.font-large .label, body.font-large .field > label { font-size: max(1em, 13.5px) !important; }
+body.font-large .panel-title { font-size: 15px !important; }
+
+/* Crew profile cards (src/ui/shared/profiles-ui.js): banners, name colours, badges */
+.pb-nebula { --pb: linear-gradient(120deg, #2a1350, #0d2a5c 55%, #3a1f5d); }
+.pb-sunset { --pb: linear-gradient(120deg, #ff7a3d, #c2246b 55%, #3b1446); }
+.pb-aurora { --pb: linear-gradient(120deg, #0a5a46, #1ec08a 50%, #0d3a5a); }
+.pb-crimson { --pb: linear-gradient(120deg, #4a0612, #b3152f 55%, #2a0408); }
+.pb-ocean { --pb: linear-gradient(120deg, #021a3a, #0a6aa8 55%, #03283f); }
+.pb-gold { --pb: linear-gradient(120deg, #3d2a06, #d9a32c 50%, #5a3d08); }
+.pb-void { --pb: linear-gradient(120deg, #050507, #2a2a30 55%, #0a0a0c); }
+.pb-hazard { --pb: repeating-linear-gradient(135deg, #f2c200 0 14px, #141414 14px 28px); }
+.pb-synth { --pb: linear-gradient(120deg, #2a0a40, #ff4fd8 50%, #1a2a8a); }
+.pb-forest { --pb: linear-gradient(120deg, #0d2a12, #3f7a2a 55%, #1a3a10); }
+.pcard { border: 1px solid rgba(var(--accent-rgb), 0.25); border-radius: 10px; overflow: hidden; background: rgba(5, 8, 14, 0.7); max-width: 360px; }
+.pc-banner { height: 64px; background: var(--pb); position: relative; }
+.pcard.small .pc-banner { height: 34px; }
+.pc-pin { position: absolute; right: 10px; bottom: -14px; width: 30px; height: 30px; display: grid; place-items: center; font-size: 17px; background: #070a12; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 50%; }
+.pc-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; }
+.pc-name { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 16px; }
+.pc-role { font-size: 11px; padding: 1px 8px; border-radius: 10px; border: 1px solid rgba(var(--accent-rgb), 0.45); color: var(--accent); }
+.pc-status { color: var(--muted); font-style: italic; font-size: 13px; }
+.pc-ship { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.pc-ship small { display: block; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; }
+.pc-ship .spic-thumb { width: 64px; height: 36px; }
+.pc-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.pbadge { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; padding: 1px 7px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); color: #cfe3f0; white-space: nowrap; font-family: 'Exo 2', sans-serif; letter-spacing: 0; text-transform: none; font-weight: 500; }
+.pbadge.on { border-color: var(--accent); color: var(--accent); }
+.pn-cyan { color: #6be3ff; } .pn-green { color: #5be89a; } .pn-gold { color: #ffcf4a; } .pn-orange { color: #ff9a3d; } .pn-red { color: #ff5a6e; }
+.pn-pink { color: #ff7ad9; } .pn-violet { color: #b98cff; } .pn-white { color: #ffffff; }
+.pn-donor-gold { background: linear-gradient(100deg, #8a5a10, #ffe08a 35%, #ffcf4a 50%, #fff4c8 60%, #a8741a); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
+.pn-rainbow { background: linear-gradient(90deg, #ff4f9a, #ffb347, #f9f871, #5be89a, #39d0ff, #b388ff, #ff4f9a); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; animation: pn-rb 6s linear infinite; }
+body.no-motion .pn-rainbow { animation: none; }
+@keyframes pn-rb { to { background-position: 300% 0; } }
+/* on the Crew Roster card */
+.cc-prof { margin: 8px 12px 0; padding: 8px 10px; border-radius: 8px; background: linear-gradient(rgba(5, 8, 14, 0.72), rgba(5, 8, 14, 0.72)), var(--pb); display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+.cc-prof-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cc-prof-ship { display: flex; align-items: center; gap: 8px; }
+.cc-prof-ship .spic-thumb { width: 56px; height: 32px; }
+
+/* Quick actions bar in the top bar (src/ui/shared/quickbar.js) */
+.quickbar { display: flex; gap: 6px; flex-shrink: 0; }
+.quickbar[hidden] { display: none; }
+.qb-btn { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border-radius: 15px; border: 1px solid rgba(var(--accent-rgb), 0.35); background: rgba(var(--accent-rgb), 0.06); color: var(--text); cursor: pointer; font-size: 12px; }
+.qb-btn i { font-style: normal; color: var(--accent); }
+.qb-btn:hover { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.14); }
+.qb-btn.on { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.22); }
+.qb-btn.qb-sos { border-color: rgba(255, 77, 94, 0.55); }
+.qb-btn.qb-sos i { color: #ff6b7a; }
+.qb-btn.qb-sos.on { background: rgba(255, 40, 60, 0.3); border-color: #ff4d5e; animation: qb-pulse 1.4s ease-in-out infinite; }
+body.no-motion .qb-btn.qb-sos.on { animation: none; }
+@keyframes qb-pulse { 50% { box-shadow: 0 0 14px rgba(255, 77, 94, 0.7); } }
+@media (max-width: 1500px) { .qb-btn span { display: none; } .qb-btn { padding: 0 9px; } }
+
+/* Music player in the top bar (src/ui/shared/music.js) */
+.music { position: relative; display: flex; align-items: center; gap: 2px; flex-shrink: 0; height: 32px; padding: 0 4px 0 2px; border-radius: 16px; border: 1px solid rgba(var(--accent-rgb), 0.3); background: rgba(var(--accent-rgb), 0.05); }
+.music[hidden] { display: none; }
+.music.on { border-color: rgba(var(--accent-rgb), 0.7); box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.25); }
+.mu-btn { width: 26px; height: 26px; border-radius: 50%; border: 0; background: transparent; color: var(--text); cursor: pointer; font-size: 12px; line-height: 1; }
+.mu-btn:hover:not(:disabled) { background: rgba(var(--accent-rgb), 0.18); color: var(--accent); }
+.mu-btn:disabled { opacity: 0.35; cursor: default; }
+.mu-play { color: var(--accent); font-size: 13px; }
+.mu-name { position: relative; max-width: 130px; height: 26px; padding: 0 8px 3px; border: 0; background: transparent; color: var(--text); font-size: 12px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mu-name:hover { color: var(--accent); }
+.mu-prog { position: absolute; left: 8px; right: 8px; bottom: 2px; height: 2px; border-radius: 1px; background: rgba(255, 255, 255, 0.1); }
+.mu-prog i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 1px; }
+.mu-pop { position: absolute; top: calc(100% + 8px); right: 0; width: 320px; z-index: 60; padding: 12px 14px; background: rgba(6, 10, 18, 0.97) !important; backdrop-filter: blur(10px); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6); display: flex; flex-direction: column; gap: 10px; }
+.mu-pop-h { display: flex; justify-content: space-between; align-items: baseline; }
+.mu-pop-h small { color: var(--muted); font-size: 11px; }
+.mu-list { display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow-y: auto; }
+.mu-li { display: flex; align-items: center; border-radius: 6px; }
+.mu-li.cur { background: rgba(var(--accent-rgb), 0.12); }
+.mu-song { flex: 1; min-width: 0; text-align: left; padding: 6px 8px; border: 0; background: transparent; color: var(--text); cursor: pointer; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mu-song:hover { color: var(--accent); }
+.mu-x { border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 4px 8px; }
+.mu-x:hover { color: #ff6b7a; }
+.mu-vol { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.mu-vol input { flex: 1; }
+.mu-vol b { min-width: 34px; text-align: right; color: var(--accent); font-weight: 600; }
+.mu-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.mu-acts .btn-ghost { font-size: 11.5px; padding: 0 10px; min-height: 0; height: 26px; }
+@media (max-width: 1500px) { .mu-name { max-width: 90px; } }

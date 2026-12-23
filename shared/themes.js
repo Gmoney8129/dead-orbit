@@ -27,7 +27,16 @@ window.Themes = (() => {
   const isDonor = (n) => DONORS.includes(n);
 
   const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
-  const get = (name) => LIST[name] || LIST.Dark;
+  // Your own themes (Settings › Make your own): { name, accent, bg, panel, alpha, nebula }
+  let CUSTOM = {};
+  const mix = (c, k) => c.map((v) => Math.max(0, Math.min(255, Math.round(v * k))));
+  function fromCustom(t) {
+    const [pr, pg, pb] = rgb(t.panel), neb = rgb(t.nebula || t.accent), acc = rgb(t.accent);
+    return ['Your own theme', t.accent, `rgba(${pr}, ${pg}, ${pb}, ${t.alpha ?? 0.4})`, [mix(neb, 0.75), mix(neb, 0.4), mix(acc, 0.35)], t.bg, { custom: true, text: t.text || '' }];
+  }
+  function setCustom(list) { CUSTOM = {}; for (const t of Array.isArray(list) ? list : []) if (t && t.name && !LIST[t.name]) CUSTOM[t.name] = fromCustom(t); }
+  const get = (name) => LIST[name] || CUSTOM[name] || LIST.Dark;
+  const known = (name) => !!(LIST[name] || CUSTOM[name]);
 
   const SET = ['--accent', '--accent-rgb', '--ok', '--urgent', '--panel', '--panel-edge', '--bg', '--panel-floor'];
   // Rainbow RGB: the accent walks slowly round the colour wheel (no flashing). Moving is the
@@ -85,7 +94,8 @@ window.Themes = (() => {
     if (opacity == null) b.removeProperty('--panel-floor');
     else b.setProperty('--panel-floor', `rgba(5, 6, 10, ${(0.15 + opacity * 0.8).toFixed(2)})`);
     document.body.classList.remove(...[...document.body.classList].filter((c) => c.startsWith('theme-')));
-    document.body.classList.add('theme-' + (LIST[name] ? name : 'Dark').toLowerCase().replace(/\s+/g, '-'));
+    document.body.classList.add('theme-' + (LIST[name] ? name : CUSTOM[name] ? 'custom' : 'Dark').toLowerCase().replace(/\s+/g, '-'));
+    if (x.text) b.setProperty('--text', x.text); else b.removeProperty('--text');
     if (window.FX && FX.setNebula) FX.setNebula(t[3], t[4], [r, g, bl]);
     rainbow(!!x.rainbow);
   }
@@ -101,5 +111,5 @@ window.Themes = (() => {
       <b style="background:${neb[0]}"></b></span>`;
   }
 
-  return { LIST, names: () => Object.keys(LIST), get, apply, preview, rgb, DONORS, isDonor, wheel };
+  return { LIST, names: () => Object.keys(LIST), customNames: () => Object.keys(CUSTOM), get, known, setCustom, apply, preview, rgb, DONORS, isDonor, wheel };
 })();

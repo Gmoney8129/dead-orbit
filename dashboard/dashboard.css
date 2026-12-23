@@ -1,5 +1,5 @@
 /* Mission Control Panel */
-.dash { position: relative; display: grid; grid-template-columns: minmax(300px, 360px) 1fr minmax(250px, 290px); gap: 34px; height: 100%; }
+.dash { position: relative; display: grid; grid-template-columns: minmax(300px, 360px) 1fr minmax(250px, 290px); grid-template-rows: auto minmax(0, 1fr); gap: 18px 34px; height: 100%; }
 .dash > .panel { display: flex; flex-direction: column; min-height: 0; z-index: 1; }
 .constellation { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 .constellation .cl polyline { fill: none; stroke: rgba(var(--accent-rgb), 0.3); stroke-width: 1; stroke-dasharray: 3 5; }
@@ -213,3 +213,23 @@ body.theme-eclipse .cal-grid .day { background: rgba(255, 138, 0, 0.01); }
   radial-gradient(ellipse 26% 14% at 28% 38%, #39d98a 0 35%, transparent 45%, #39d98a 55%, transparent 62%),
   radial-gradient(ellipse 18% 12% at 72% 70%, #7cff9e 0 40%, transparent 60%),
   linear-gradient(170deg, #7a35b8, #3a1468); }
+
+/* Widgets row (src/ui/dashboard/widgets.js) */
+.dash-widgets { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; position: relative; z-index: 3; }
+.dw { flex: 1 1 170px; max-width: 280px; min-height: 74px; padding: 9px 12px; border: 1px solid var(--panel-edge); border-radius: 10px; background: var(--panel-floor, rgba(5, 8, 14, 0.55)); display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
+.dw:hover { border-color: rgba(var(--accent-rgb), 0.6); }
+.dw-h { font-family: 'Orbitron'; font-size: 9.5px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
+.dw-b small { color: var(--muted); font-size: 12px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dw-big { font-size: 20px; color: var(--accent); display: block; line-height: 1.15; }
+.dw-big small { font-size: 11px; color: var(--muted); display: inline; }
+.dw-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; }
+.dw-row b { color: var(--accent); font-family: 'Orbitron'; font-size: 12px; }
+.dw-sos span { color: #ff8a95; }
+.dw-cust { align-self: center; height: 32px; padding: 0 12px; border-radius: 16px; border: 1px dashed rgba(var(--accent-rgb), 0.45); background: transparent; color: var(--muted); cursor: pointer; font-size: 12px; }
+.dw-cust:hover { color: var(--accent); border-color: var(--accent); }
+.dw-edit { position: absolute; right: 0; top: calc(100% + 8px); width: 340px; z-index: 30; padding: 14px; }
+.dw-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.dw-li { display: flex; align-items: center; gap: 4px; }
+.dw-li .chk { flex: 1; }
+.dw-li .btn-ghost { padding: 0 8px; min-height: 0; height: 24px; }
+.dash-trim .constellation { display: none; }

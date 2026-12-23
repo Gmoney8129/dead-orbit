@@ -9,7 +9,8 @@
 .mn-tab.on { color: var(--accent); border-color: var(--accent); background: rgba(var(--accent-rgb), 0.12); box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.2); }
 
 .mn-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(330px, 420px) 1fr; gap: 20px; }
-.mn-body.mn-gear, .mn-body.mn-sheet { grid-template-columns: 1fr; }
+.mn-body.mn-gear, .mn-body.mn-sheet, .mn-body.mn-timers { grid-template-columns: 1fr; }
+.mn-body.mn-timers { align-content: start; }
 .mn-list-panel { display: flex; flex-direction: column; min-height: 0; padding: 12px; }
 .mn-detail, .mn-gear, .mn-sheet { overflow-y: auto; min-height: 0; padding: 18px 20px; }
 .mn-credit { flex: none; margin-top: 10px; font-size: 11px; color: var(--muted); text-align: center; }
@@ -137,3 +138,21 @@
 .mn-crewpin small { opacity: .7; }
 .mn-crewpin-l { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .mn-crewpin .grow { flex: 1; }
+
+/* Refinery timers */
+.mn-timers { max-width: 980px; width: 100%; }
+.mn-timer-form { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 0.8fr) auto; gap: 10px; align-items: end; margin: 10px 0 14px; }
+.mn-timer-form label { min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted, #9ab); }
+.mn-timer-list { display: flex; flex-direction: column; gap: 8px; }
+.mn-timer { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; background: rgba(255, 255, 255, 0.03); }
+.mn-timer-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mn-timer-main small { color: var(--muted, #9ab); }
+.mn-timer-bar { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.mn-timer-bar i { display: block; height: 100%; background: var(--accent, #39d0ff); }
+.mn-timer-left { font: 600 16px Orbitron, sans-serif; min-width: 120px; text-align: right; }
+.mn-timer.done { border-color: rgba(80, 230, 140, 0.5); }
+.mn-timer.done .mn-timer-left { color: #5be89a; }
+.mn-timer.done .mn-timer-bar i { background: #5be89a; }
+.mn-timer-form input { width: 100%; box-sizing: border-box; }
+.mn-timer-form .btn-primary { white-space: nowrap; }
+@media (max-width: 760px) { .mn-timer-form { grid-template-columns: 1fr; } }

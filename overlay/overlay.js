@@ -19,21 +19,56 @@
   }
 
   // ---- crew locations (Locations › Crew in the app): who is sharing, how far and which way ----
-  let crewLive = [];
+  let crewLive = [], crewSos = [];
+  // refinery timers (Mining › Refinery timers): running ones count down here
+  let timerList = [];
+  async function loadTimers() { try { timerList = ((await window.orbit.call('timers.list')) || {}).list || []; } catch { timerList = []; } soon(); }
+  const hm = (ms) => { const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}:${String(x).padStart(2, '0')}`; };
+  function timersCard() {
+    const now = Date.now(), list = timerList.filter((t) => t.ends > now - 10 * 60e3).slice(0, 5); // finished ones stay 10 minutes
+    if (!list.length) return '';
+    return card('timers', 'Timers', `${list.filter((t) => t.ends > now).length} running`, list.map((t) => `<div class="row"><span><b>${esc(t.name)}</b></span><span class="${t.ends <= now ? 'ready' : ''}">${t.ends <= now ? '✓ Ready' : hm(t.ends - now)}</span></div>${t.where ? `<div class="dim">${esc(t.where)}</div>` : ''}`).join(''));
+  }
   const crewCache = new Map();
   const crewWhere = (s) => {
     const k = s.id + '|' + s.at;
     if (!crewCache.has(k)) { let w = null; try { w = NT.fromGame(s.text, s.at, s.system || undefined); } catch {} crewCache.set(k, w); }
     return crewCache.get(k);
   };
+  // each person's map pin (Settings › Your Profile Card): its icon and colour before their name
+  let cardsOf = {};
+  const GLYPH = { dot: '●', star: '★', ship: '✈', skull: '☠', pick: '⛏', cross: '✚', diamond: '◆', bolt: 'ϟ', crown: '♛', heart: '♥' };
+  const who = (s) => { const c = cardsOf[s.from], p = (c && c.pin) || {}; return `<i class="pin-g" style="color:${/^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : '#6be3ff'}">${GLYPH[p.icon] || '●'}</i> <b>${esc(s.fromName)}</b>`; };
   async function loadCrew() {
     let list = [];
     try { list = ((await window.orbit.call('shares.list')) || {}).list || []; } catch { list = []; }
+    try { cardsOf = ((await window.orbit.call('profiles.all')) || {}).cards || {}; } catch {}
     const seen = new Set();
+    crewSos = list.filter((x) => x.kind === 'sos' && !x.mine).slice(0, 4);
     crewLive = list.filter((x) => x.kind === 'live' && !x.mine).sort((a, b) => b.updated_at - a.updated_at).filter((x) => !seen.has(x.from) && seen.add(x.from)).slice(0, 6);
     soon();
   }
   const ago = (t) => { const m = Math.round((Date.now() - t) / 60e3); return m < 1 ? 'now' : m < 60 ? m + ' min' : Math.round(m / 60) + ' h'; };
+  // how far and which way to someone's spot from yours (same planet or moon), or where they are
+  function wayTo(w, spot, r) {
+    if (!w) return { where: 'not on the maps', way: '' };
+    if (w.inSpace) return { where: w.near ? `in space · ${km(w.near.km)} from ${esc(w.near.name)}` : 'in space', way: '' };
+    if (spot && !spot.inSpace && NT.norm(spot.body) === NT.norm(w.body)) {
+      const b = NT.body(w.body), rt = NG.route((b && b.r) || 1, spot.lat, spot.lon, w.lat, w.lon);
+      const turn = r.heading == null || !r.inVehicle ? null : ((rt.bearing - r.heading + 540) % 360) - 180;
+      if (rt.km < 0.05) return { where: '<b>right here</b>', way: '' };
+      return { where: `<b>${km(rt.km)}</b> · ${Math.round(rt.bearing)}° ${NG.compass(rt.bearing)}`, way: turn == null ? '' : Math.abs(turn) < 3 ? 'ahead' : `${turn > 0 ? 'right' : 'left'} ${Math.round(Math.abs(turn))}°` };
+    }
+    return { where: `on ${esc(w.body)}`, way: '' };
+  }
+  // SOS calls from the crew: always shown, red, on top
+  function sosCard(spot, r) {
+    const rows = crewSos.map((s) => {
+      const x = s.text ? wayTo(crewWhere(s), spot, r) : { where: 'no /showlocation yet', way: '' };
+      return `<div class="row"><span><b>${esc(s.fromName)}</b></span><span>${x.where}</span></div><div class="row dim"><span>${ago(s.created_at)}${s.note ? ' · ' + esc(s.note) : ''}</span><span>${esc(x.way)}</span></div>`;
+    }).join('');
+    return card('sos', '🚨 SOS', crewSos.length === 1 ? 'needs help' : crewSos.length + ' need help', rows + '<div class="dim">Say “take me to” their name for directions</div>');
+  }
   function crewCard(spot, r) {
     const rows = crewLive.map((s) => {
       const w = crewWhere(s);
@@ -46,12 +81,33 @@
         where = `<b>${km(rt.km)}</b> · ${Math.round(rt.bearing)}° ${NG.compass(rt.bearing)}`;
         if (turn != null) way = Math.abs(turn) < 3 ? 'ahead' : `${turn > 0 ? 'right' : 'left'} ${Math.round(Math.abs(turn))}°`;
       } else where = `on ${esc(w.body)}`;
-      return `<div class="row"><span><b>${esc(s.fromName)}</b></span><span>${where}</span></div><div class="row dim"><span>${ago(s.updated_at)}</span><span>${esc(way)}</span></div>`;
+      return `<div class="row"><span>${who(s)}</span><span>${where}</span></div><div class="row dim"><span>${ago(s.updated_at)}</span><span>${esc(way)}</span></div>`;
     }).join('');
     return card('crew', 'Crew', `${crewLive.length} sharing`, rows + '<div class="dim">Say “take me to” a name for directions</div>');
   }
 
-  function card(cls, title, note, body) { return `<div class="card ${cls}"><h4>${esc(title)}<i>${esc(note || '')}</i></h4>${body}</div>`; }
+  // which Settings card each card is (for its spot and look): Settings › Game Overlay Look
+  const CARD_OF = { '': 'location', nav: 'nav', hint: 'nav', qt: 'quantum', alert: 'vitals', crew: 'crew', timers: 'timers', sos: 'sos' };
+  function card(cls, title, note, body) { return `<div class="card ${cls}" data-id="${CARD_OF[cls] || cls}"><h4>${esc(title)}<i>${esc(note || '')}</i></h4>${body}</div>`; }
+  // a card's own look: colour (left edge and title), see-through, size, compact
+  const rgbOf = (h) => { const n = parseInt(h.slice(1), 16); return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`; };
+  function lookFor(id) { const s = prefs.style || {}; return { ...(s['*'] || {}), ...(s[id] || {}) }; }
+  function dress(el, id) {
+    const k = lookFor(id), st = el.style;
+    el.classList.toggle('compact', !!k.compact);
+    if (k.size) st.setProperty('--s', ((prefs.scale || 1) * k.size).toFixed(3)); else st.removeProperty('--s');
+    if (k.color) { st.borderLeftColor = k.color; st.setProperty('--cc', k.color); el.classList.add('tinted'); } else { st.borderLeftColor = ''; st.removeProperty('--cc'); el.classList.remove('tinted'); }
+    if (k.alpha != null) st.background = el.classList.contains('sos') ? `rgba(60, 8, 14, ${k.alpha})` : `rgba(4, 10, 18, ${k.alpha})`; else st.background = '';
+    if (k.color && k.alpha != null) st.borderColor = `rgba(${rgbOf(k.color)}, 0.35)`;
+  }
+  // a card dragged to its own spot (fractions of the game window)
+  function placeAt(el, id) {
+    const p = (prefs.layout || {})[id];
+    if (!p) return false;
+    el.style.position = 'absolute'; el.style.left = (p.x * 100).toFixed(2) + '%'; el.style.top = (p.y * 100).toFixed(2) + '%';
+    el.style.right = 'auto'; el.style.bottom = 'auto'; el.style.transform = 'none';
+    return true;
+  }
 
   function draw() {
     const c = prefs.cards || {};
@@ -99,7 +155,10 @@
       if (clearKey() && !(d && d.arrived)) body += `<div class="dim">${esc(clearKey())}: clear directions</div>`;
       out.push(card('nav', 'Directions', target.body, body));
     }
-    // crew members sharing where they are
+    // refinery timers
+    if (c.timers !== false) { const tc = timersCard(); if (tc) out.push(tc); }
+    // SOS calls (always), then crew members sharing where they are
+    if (crewSos.length) out.unshift(sosCard(spot, r));
     if (c.crew !== false && crewLive.length) out.push(crewCard(spot, r));
     // no destination yet: say how to get directions, so the overlay never looks dead
     if (c.nav !== false && !target && (status.state === 'connected' || spot)) {
@@ -135,6 +194,14 @@
     const cards = $('cards');
     cards.className = 'cards ' + (prefs.corner || 'top-right');
     cards.innerHTML = out.join('');
+    // cards with their own spot leave the stack; every card gets its look
+    const free = $('free');
+    free.innerHTML = '';
+    for (const el of [...cards.querySelectorAll('.card[data-id]')]) {
+      const id = el.dataset.id;
+      dress(el, id);
+      if ((prefs.layout || {})[id]) { const w = document.createElement('div'); w.className = 'free-card'; free.appendChild(w); w.appendChild(el); placeAt(w, id); }
+    }
 
     // pinned rows (Mining › Cheat sheet, shift+click in the app): always up on the right side
     const pins = $('pins'), list = prefs.pins || [];
@@ -148,12 +215,16 @@
         if (cards.children.length && cb.bottom + gap > pb.top && !/bottom/.test(prefs.corner)) { pins.style.top = (cb.bottom + gap) + 'px'; pins.style.transform = 'none'; }
         if (cards.children.length && /bottom/.test(prefs.corner) && pb.bottom + gap > cb.top) { pins.style.top = Math.max(8, cb.top - gap - pb.height) + 'px'; pins.style.transform = 'none'; }
       }
+      pins.style.left = ''; pins.style.right = '';
+      placeAt(pins, 'pins');
+      pins.querySelectorAll('.card').forEach((el) => dress(el, 'pins'));
     } else { pins.hidden = true; pins.innerHTML = ''; }
 
     // heading tape (near a planet, with a heading)
     const tape = $('tape');
     if (c.guide !== false && r.heading != null && r.inVehicle) {
       tape.hidden = false;
+      if (!placeAt(tape, 'guide')) for (const k of ['position', 'left', 'top', 'right', 'bottom', 'transform']) tape.style[k] = '';
       const w = tape.clientWidth || 420, span = 90; // degrees across
       let h = '';
       for (let a = Math.ceil((r.heading - span / 2) / 5) * 5; a <= r.heading + span / 2; a += 5) {
@@ -221,9 +292,12 @@
   o.on('telemetry-status', (s) => { status = s || {}; if (status.state !== 'connected') frame = null; soon(); });
   o.on('showlocation', (l) => { fix(l); soon(); });
   o.on('nav-target', (t) => { target = t; soon(); });
-  o.on('share', (x) => { if (!x || !x.kind || x.kind === 'live') loadCrew(); });
+  o.on('share', (x) => { if (!x || !x.kind || x.kind === 'live' || x.kind === 'sos') loadCrew(); });
   loadCrew();
   setInterval(loadCrew, 30e3); // rows synced from the crew, and the "min ago" times
+  o.on('timers', () => loadTimers());
+  loadTimers();
+  setInterval(() => { if (timerList.length) soon(); }, 1000); // the countdowns
   // a card key was pressed: say what it did for two seconds
   let noteT = null;
   o.on('overlay-note', (n) => {

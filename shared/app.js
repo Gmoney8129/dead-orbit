@@ -62,6 +62,7 @@ window.App = (() => {
     S.me = boot.me;
     S.users = boot.users;
     S.prefs = boot.prefs;
+    if (window.ProfileUI) ProfileUI.load(); // crew profile cards: name colours, badges, map pins
     S.lan = boot.lan;
     S.cloud = boot.cloud;
     S.events = events;
@@ -141,9 +142,32 @@ window.App = (() => {
   }
 
   let zoom = 1;
+  // Settings › Background › My picture: loaded once from the data folder, then kept
+  let bgPic = undefined;
+  async function paintPicture(p) {
+    const el = document.getElementById('bg-pic');
+    const want = p.scene === 'picture' && S.boot && S.boot.platform !== 'web';
+    if (want && bgPic === undefined) { bgPic = null; try { bgPic = await call('app.background'); } catch { bgPic = null; } }
+    const on = want && !!bgPic;
+    if (el) {
+      el.hidden = !on;
+      if (on) {
+        el.style.backgroundImage = `url("${bgPic}")`;
+        el.style.filter = `blur(${+p.bgBlur || 0}px)`;
+        el.style.setProperty('--dim', p.bgDim == null ? 0.35 : p.bgDim);
+      }
+    }
+    if (FX.setPicture) FX.setPicture(on);
+  }
   function applyPrefs() {
     const p = S.prefs;
-    Themes.apply(p.theme || 'Dark', { accent: p.accent || '', opacity: p.opacity == null ? null : p.opacity });
+    Themes.setCustom(p.customThemes || []);
+    Themes.apply(Themes.known(p.theme) ? p.theme : 'Dark', { accent: p.accent || '', opacity: p.opacity == null ? null : p.opacity });
+    // the font (Settings › Font) and a sound per alert (Settings › Sounds)
+    document.body.classList.toggle('font-clean', p.font === 'clean' || p.font === 'large');
+    document.body.classList.toggle('font-large', p.font === 'large');
+    if (FX.setCues) FX.setCues(p.sounds || {});
+    paintPicture(p);
     FX.setMotion(p.motion !== false);
     FX.setSound(p.sound !== false);
     FX.setStars(p.stars == null ? 1 : p.stars);
@@ -156,8 +180,11 @@ window.App = (() => {
     if (window.ShipCursor) {
       ShipCursor.enemies(p.enemies !== false);
       if (ShipCursor.model) ShipCursor.model(['gunship', 'capital'].includes(p.shipModel) && !(S.me && S.me.rainbow) ? 'fighter' : p.shipModel || 'fighter');
+      if (ShipCursor.paint) ShipCursor.paint(p.shipPaint || {}, p.weapon || {}, !!(S.me && S.me.rainbow));
       ShipCursor.set(p.shipCursor !== false);
     }
+    if (window.QuickBar) QuickBar.paint();
+    if (window.Music) Music.init();
     UI.fmt.setClock24(!!p.clock24);
   }
 
@@ -498,12 +525,18 @@ window.App = (() => {
   function wire() {
     window.orbit.on('changed', scheduleReload);
     window.orbit.on('alert', (a) => {
-      toast(a.title, a.body, 'alert', a.eventId ? () => go('countdown', { id: a.eventId }) : null, 9000);
+      FX.cue('countdown');
+      toast(a.title, a.body, 'alert', a.eventId ? () => go('countdown', { id: a.eventId }) : null, 9000, true);
       const v = Views[S.view];
       if (v && v.onAlert) v.onAlert(a);
     });
     window.orbit.on('toast', (t) => toast(t.level === 'error' ? 'Sync problem' : 'Transmission received', t.text, t.level));
-    window.orbit.on('open', (o) => go(o.view, { id: o.eventId, channel: o.channel }));
+    window.orbit.on('open', (o) => go(o.view, o.params || { id: o.eventId, channel: o.channel }));
+    // refinery timers (src/logic/timers): Mining refreshes its list; a finished one pops up
+    window.orbit.on('timers', (x) => {
+      window.dispatchEvent(new CustomEvent('timers', { detail: x }));
+      if (x && x.done) { FX.cue('timers'); toast(x.title, x.body, 'alert', () => go('mining', { tab: 'timers' }), 10000, true); }
+    });
     // "Open in …" pressed in the in-game helper.
     window.orbit.on('goto', (o) => { if (o && o.view) go(o.view, o.params || {}); });
     window.orbit.on('message', (m) => {
@@ -511,7 +544,8 @@ window.App = (() => {
       if (S.view === 'comms' && v.onMessage && v.onMessage(m)) return; // already looking at it
       S.unread[m.channel] = (S.unread[m.channel] || 0) + 1;
       paintUnread();
-      toast(`${m.from} · ${m.channelName}`, m.body, 'info', () => go('comms', { channel: m.channel }), 6000);
+      FX.cue('messages');
+      toast(`${m.from} · ${m.channelName}`, m.body, 'info', () => go('comms', { channel: m.channel }), 6000, true);
     });
     window.orbit.on('announce', (a) => queueAnnouncement(a));
     window.orbit.on('bug', (b) => {
@@ -522,7 +556,8 @@ window.App = (() => {
     // a saved spot or HUD pins shared with the crew (src/logic/shares): screens showing the crew lists refresh
     window.orbit.on('share', (x) => {
       window.dispatchEvent(new CustomEvent('crew-share', { detail: x }));
-      if (x && x.title) toast(x.title, x.body, 'info', () => go(x.kind === 'pins' ? 'mining' : 'locations', x.kind === 'spot' ? { tool: 'saved' } : x.kind === 'live' ? { tool: 'crew' } : {}), 8000);
+      if (x && x.kind === 'sos' && x.title) FX.cue('sos');
+      if (x && x.title) toast(x.title, x.body, x.kind === 'sos' ? 'alert' : 'info', () => go(x.kind === 'pins' ? 'mining' : 'locations', x.kind === 'spot' ? { tool: 'saved' } : ['live', 'sos', 'route'].includes(x.kind) ? { tool: 'crew' } : {}), x.kind === 'sos' ? 15000 : 8000, x.kind === 'sos');
     });
     window.orbit.on('challenge', (c) => {
       if (S.view === 'challenges' && Views.challenges.refresh) Views.challenges.refresh();
@@ -646,6 +681,6 @@ window.App = (() => {
 
   addEventListener('DOMContentLoaded', boot);
 
-  return { S, call, can, go, load, reload: scheduleReload, focusEvent, linkLeft, linkReminder, userName, applyPrefs, paintBadge, paintUnread, setRequestBadge, refreshBugBadge, recentErrors: () => errors.slice(),
+  return { S, call, can, go, load, reload: scheduleReload, focusEvent, linkLeft, linkReminder, userName, applyPrefs, setPicture: (d) => { bgPic = d || null; paintPicture(S.prefs); }, paintBadge, paintUnread, setRequestBadge, refreshBugBadge, recentErrors: () => errors.slice(),
     TABS, tabOrder, paintTabs, isOnline, lastSeen, paintPresence, DISCORD_URL, openDiscord, DONATE_URL, openDonate };
 })();

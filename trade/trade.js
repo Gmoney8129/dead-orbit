@@ -495,5 +495,7 @@ Views.trade = (() => {
     else if (t.matches('[data-tsys]')) { st.tsys = t.value; save(); paintGoods(); }
   }
 
-  return { render };
+  // the dashboard's Trade route widget: the best run with the planner's current filters
+  function topRun() { if (!D) loadData(); if (!IX) return null; const r = routesFor(IX.list, 1)[0]; return r ? { com: r.c.name, from: r.a.t.name, fromSys: r.a.t.sys, to: r.b.t.name, toSys: r.b.t.sys, margin: r.margin, units: r.units, profit: r.profit, id: r.c.id } : null; }
+  return { render, topRun };
 })();

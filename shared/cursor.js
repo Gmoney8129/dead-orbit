@@ -160,7 +160,7 @@ window.ShipCursor = (() => {
         if (!on) return;
         const g = gunAt(i);
         const tx = m.x + (spread ? (Math.random() - 0.5) * spread : 0), ty = m.y + (spread ? (Math.random() - 0.5) * spread : 0);
-        lasers.push({ x0: g.x, y0: g.y, x1: tx, y1: ty, t: 0, hit: false, col: model.beam });
+        lasers.push({ x0: g.x, y0: g.y, x1: tx, y1: ty, t: 0, hit: false, col: laserCol(model.beam) });
         wake();
       };
       if (model.ripple && k) setTimeout(shoot, k * model.ripple); else shoot();
@@ -321,6 +321,7 @@ window.ShipCursor = (() => {
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(r.x0, r.y0, 22, 0, Math.PI * 2); ctx.fill();
   }
   function blast(x, y) {
+    if (weaponCfg.boom && weaponCfg.boom !== 'classic') return boomFx(x, y, false);
     burst(x, y, 34, 250, 0.75, 'o');
     burst(x, y, 16, 150, 0.9, 'r');
     rings.push({ x, y, t: 0, r: 46, life: 0.45, col: '255,170,80' });
@@ -571,9 +572,7 @@ window.ShipCursor = (() => {
     if (f.boss) { kills += 10; try { localStorage.setItem('enemy.kills', String(kills)); } catch {} bossDown(f); return; }
     kills += 1;
     try { localStorage.setItem('enemy.kills', String(kills)); } catch {}
-    burst(f.x, f.y, 46, 280, 0.9, 'o');
-    burst(f.x, f.y, 24, 160, 1.1, 'r');
-    rings.push({ x: f.x, y: f.y, t: 0, r: 70, life: 0.55, col: '255,150,60' });
+    boomFx(f.x, f.y, true);
     texts.push({ x: f.x, y: f.y - 20, t: 0, s: `KILL +1 · ${kills} total` });
     if (window.FX) FX.sound('boom');
   }
@@ -594,7 +593,7 @@ window.ShipCursor = (() => {
     ctx.globalCompositeOperation = 'lighter';
     for (const p of parts) {
       const a = 1 - p.t / p.life;
-      ctx.fillStyle = p.col === 'r' ? `rgba(255,${120 + 100 * a | 0},90,${a})`
+      ctx.fillStyle = p.col && p.col.length > 1 ? `rgba(${p.col},${a})` : p.col === 'r' ? `rgba(255,${120 + 100 * a | 0},90,${a})`
         : p.col === 'o' ? `rgba(255,${70 + 170 * a | 0},${40 * a | 0},${a})`
         : p.col === 'e' ? `rgba(255,60,40,${a * 0.7})` : p.col === 's' ? `rgba(170,175,190,${a * 0.28})` : p.col === 'b' ? `rgba(${170 + 85 * a | 0},${180 + 60 * a | 0},255,${a})` : `rgba(${accent},${a * 0.8})`;
       ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (0.5 + a * 0.5), 0, Math.PI * 2); ctx.fill();
@@ -624,6 +623,7 @@ window.ShipCursor = (() => {
       ctx.beginPath(); ctx.moveTo(b.x - ux * 12, b.y - uy * 12); ctx.lineTo(b.x, b.y); ctx.stroke();
     }
     for (const r of rings) {
+      if (r.t < 0) continue; // a ring that starts a moment later (explosion styles)
       const k = r.t / r.life;
       ctx.strokeStyle = `rgba(${r.col},${(1 - k) * 0.85})`;
       ctx.lineWidth = 3 * (1 - k) + 0.6;
@@ -683,7 +683,7 @@ window.ShipCursor = (() => {
     // Engine flames, longer with speed, flickering.
     const fl = (5 + Math.min(14, sp * 0.03) + (Math.sin(now / 37) + Math.sin(now / 23)) * 1.2) * (model.flame || 1);
     flames(ctx, model, fl);
-    model.hull(ctx, accent, now, turretAim());
+    model.hull(ctx, trimRgb(accent), now, turretAim());
     ctx.restore();
   }
   function flames(c, md, fl) {
@@ -705,8 +705,59 @@ window.ShipCursor = (() => {
     return wrap(Math.atan2(ty - ship.y, tx - ship.x) - ship.hd);
   }
 
+  // ---- paint and weapons (Settings → Starship paint / Weapons) ----
+  // A scheme repaints the hull (every model's metal() gradient) and its trim (the accent lines and
+  // canopy); Donor Gold and Rainbow RGB are for donors (checked by the core and in applyPrefs).
+  const SCHEMES = {
+    arctic: [['#ffffff', '#dfe8f0', '#9fb0c0'], '95,200,255'], gunmetal: [['#8a94a3', '#5a6370', '#2c323b'], '255,138,61'],
+    desert: [['#efdcae', '#c2a46a', '#7a6236'], '208,72,42'], navy: [['#5a7ab8', '#24407a', '#0f1f45'], '255,210,63'],
+    crimson: [['#e86874', '#a8202f', '#5a0c16'], '255,255,255'], jungle: [['#86a666', '#4a6a32', '#26381a'], '232,194,90'],
+    hazard: [['#ffe14a', '#e8b80a', '#8a6a00'], '30,30,30'], midnight: [['#474d66', '#1c1f2e', '#0a0b12'], '179,136,255'],
+    gold: [['#fff1b8', '#e0a82e', '#7a5310'], '255,244,200'],
+  };
+  let paintCfg = { scheme: 'factory' }, weaponCfg = { laser: '', boom: 'classic' };
+  const hexRgb = (h) => { const n = parseInt(String(h).slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const shade = (rgb, k) => `rgb(${rgb.map((v) => Math.max(0, Math.min(255, Math.round(k > 1 ? v + (255 - v) * (k - 1) : v * k)))).join(',')})`;
+  const rbNow = (off = 0) => (window.Themes && Themes.wheel ? Themes.wheel(((performance.now() / 15e3) * 360 + off) % 360) : [255, 80, 160]);
+  function hullPaint() {
+    const s = paintCfg.scheme;
+    if (s === 'custom' && paintCfg.hull) { const c = hexRgb(paintCfg.hull); return [shade(c, 1.35), shade(c, 1), shade(c, 0.55)]; }
+    if (s === 'rainbow') { const c = rbNow(); return [shade(c, 1.3), shade(c, 0.9), shade(c, 0.45)]; }
+    return SCHEMES[s] ? SCHEMES[s][0] : null;
+  }
+  function trimRgb(acc) {
+    const s = paintCfg.scheme;
+    if (s === 'custom') return paintCfg.trim ? hexRgb(paintCfg.trim).join(',') : acc;
+    if (s === 'rainbow') return rbNow(180).join(',');
+    return SCHEMES[s] ? SCHEMES[s][1] : acc;
+  }
+  function laserCol(own) {
+    const l = weaponCfg.laser;
+    if (l === 'rainbow') return rbNow(Math.random() * 60).join(',');
+    if (l === 'gold') return '255,207,74';
+    if (/^#[0-9a-f]{6}$/i.test(l || '')) return hexRgb(l).join(',');
+    return own;
+  }
+  // an explosion in the style you picked: classic fire, blue plasma, a firework, a white nova
+  function boomFx(x, y, big) {
+    const k = big ? 1 : 0.7, st = weaponCfg.boom;
+    if (st === 'plasma') {
+      burst(x, y, 40 * k, 260, 0.8, 'b'); burst(x, y, 16 * k, 120, 1, '120,180,255');
+      rings.push({ x, y, t: 0, r: 60 * k, life: 0.5, col: '120,190,255' }, { x, y, t: -0.12, r: 90 * k, life: 0.6, col: '190,150,255' });
+    } else if (st === 'firework') {
+      for (const c of ['255,80,160', '255,210,63', '91,232,154', '57,208,255']) burst(x, y, 14 * k, 300, 1.1, c);
+      rings.push({ x, y, t: 0, r: 80 * k, life: 0.6, col: '255,255,255' });
+    } else if (st === 'nova') {
+      burst(x, y, 22 * k, 200, 0.6, '255,255,255'); burst(x, y, 18 * k, 120, 0.9, 'o');
+      rings.push({ x, y, t: 0, r: 120 * k, life: 0.45, col: '255,255,255' }, { x, y, t: -0.08, r: 70 * k, life: 0.5, col: '255,230,180' });
+    } else {
+      burst(x, y, 46 * k, 280, 0.9, 'o'); burst(x, y, 24 * k, 160, 1.1, 'r');
+      rings.push({ x, y, t: 0, r: 70 * k, life: 0.55, col: '255,150,60' });
+    }
+  }
+
   // ---- the ships (Settings → Starship); hulls drawn nose along +x, in ship units ----
-  const metal = (c, top, mid, bot, y0 = -12, y1 = 12) => { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, top); g.addColorStop(0.5, mid); g.addColorStop(1, bot); return g; };
+  const metal = (c, top, mid, bot, y0 = -12, y1 = 12) => { const p = hullPaint(); if (p) [top, mid, bot] = p; const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, top); g.addColorStop(0.5, mid); g.addColorStop(1, bot); return g; };
   function skin(c, acc, fill, glowA = 0.7) {
     c.fillStyle = fill; c.shadowColor = `rgba(${acc},${glowA})`; c.shadowBlur = 8; c.fill(); c.shadowBlur = 0;
     c.lineWidth = 1; c.strokeStyle = 'rgba(5,8,14,0.85)'; c.stroke();
@@ -904,7 +955,7 @@ window.ShipCursor = (() => {
     const span = md.big ? 60 : 34, k = Math.min(w, h) / span;
     c.save(); c.translate(w / 2 + (md.big ? 3 : 2) * k, h / 2); c.rotate(-0.5); c.scale(k, k);
     flames(c, md, md.big ? 9 : 6);
-    md.hull(c, accent, performance.now(), 0);
+    md.hull(c, trimRgb(accent), performance.now(), 0);
     c.restore();
   }
 
@@ -1144,6 +1195,16 @@ window.ShipCursor = (() => {
       else { lastTarget = null; draw(performance.now()); wake(); planSpawn(true); }
     },
     tint(rgb) { accent = rgb; }, // Rainbow RGB theme
+    // Settings → Starship paint and Weapons (donor ones only when donor is true)
+    paint(p = {}, w = {}, donor = false) {
+      const s = ['factory', 'custom', ...Object.keys(SCHEMES), 'rainbow'].includes(p.scheme) ? p.scheme : 'factory';
+      paintCfg = { scheme: (s === 'gold' || s === 'rainbow') && !donor ? 'factory' : s, hull: p.hull || '', trim: p.trim || '' };
+      const l = w.laser || '';
+      weaponCfg = { laser: (l === 'gold' || l === 'rainbow') && !donor ? '' : l, boom: ['classic', 'plasma', 'firework', 'nova'].includes(w.boom) ? w.boom : 'classic' };
+      if (on) { draw(performance.now()); wake(); }
+    },
+    get paintCfg() { return { ...paintCfg }; },
+    boomTest(x, y) { boomFx(x, y, true); wake(); }, // the Settings preview button
     // Settings → Starship: which ship you fly ('capital' is for donors; the caller checks).
     model(id) { const was = model; useModel(id); if (model !== was && on) { lasers.length = 0; draw(performance.now()); wake(); } },
     get models() { return MODEL_IDS.map((id) => ({ id, name: MODELS[id].name, note: MODELS[id].note, donor: !!MODELS[id].donor })); },

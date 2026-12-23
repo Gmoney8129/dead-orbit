@@ -162,3 +162,9 @@ body.ship-cursor [data-noshoot] { cursor: crosshair !important; }
 .nv-crew { margin-top: 14px; }
 .nv-crew .label small { opacity: .65; font-weight: 400; margin-left: 6px; text-transform: none; letter-spacing: 0; }
 .nv-crewrow .nv-name small { white-space: normal; }
+
+/* SOS calls (Locations › Crew) and the header chip */
+.nv-sos { border-color: rgba(255, 77, 94, 0.55) !important; background: rgba(255, 40, 60, 0.08); }
+.nv-sos .nv-name b { color: #ff8a95; }
+.nv-sosbox { border-color: rgba(255, 77, 94, 0.4); }
+.nv-soschip { border-color: #ff4d5e !important; color: #ffb3ba !important; background: rgba(255, 40, 60, 0.12) !important; }

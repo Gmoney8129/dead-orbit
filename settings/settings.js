@@ -31,7 +31,8 @@ Views.settings = (() => {
                 <input type="radio" name="theme" value="${esc(t)}" ${(p.theme || 'Dark') === t ? 'checked' : ''}>
                 ${Themes.preview(t)}
                 <b>${esc(t)}</b><small>${esc(Themes.get(t)[0])}</small>
-              </label>`)).join('')}</div>
+              </label>`)).join('')}${window.LookPanels ? LookPanels.themeCards(p) : ''}</div>
+            ${window.LookPanels ? LookPanels.themeExtras() : ''}
             <div class="accent-row" id="accent-row" ${Themes.isDonor(p.theme) ? 'hidden' : ''}>
               <span class="label">Accent colour</span>
               <input type="color" id="p-accent" value="${p.accent || Themes.get(p.theme)[1]}" title="Pick any colour for buttons, glows and highlights">
@@ -43,9 +44,11 @@ Views.settings = (() => {
               <div class="scene-pick" id="p-scene">
                 <button type="button" data-scene="stars" class="${p.scene === 'planet' ? '' : 'on'}"><i class="sc-ico sc-stars"></i>Stars</button>
                 <button type="button" data-scene="planet" class="${p.scene === 'planet' ? 'on' : ''}"><i class="sc-ico sc-planet"></i>Planet</button>
+                ${web ? '' : `<button type="button" data-scene="picture" class="${p.scene === 'picture' ? 'on' : ''}"><i class="sc-ico sc-pic"></i>My picture</button>`}
               </div>
               <span class="accent-note">Works with every theme</span>
             </div>
+            ${window.LookPanels ? LookPanels.pictureRow(p) : ''}
           </section>
 
           <section class="panel" style="--i:0">
@@ -71,8 +74,13 @@ Views.settings = (() => {
               <label class="ship-card ${(p.shipModel || 'fighter') === s.id ? 'on' : ''} ${s.donor ? 'donor' : ''}" title="${esc(s.note)}">
                 <input type="radio" name="shipmodel" value="${s.id}" ${(p.shipModel || 'fighter') === s.id ? 'checked' : ''}>
                 <canvas data-shipprev="${s.id}"></canvas><b>${esc(s.name)}</b><small>${esc(s.note)}</small></label>`)).join('')}</div>` : ''}
+            ${window.LookPanels ? LookPanels.shipHtml(p) : ''}
             <button class="btn-ghost" id="disp-reset" style="margin-top:14px">Reset display to defaults</button>
           </section>
+
+          ${window.LookPanels ? LookPanels.fontSoundPanel(p) : ''}
+
+          ${!web && App.S.boot.platform === 'win32' && window.OverlayLook ? OverlayLook.html() : ''}
 
           <section class="panel" style="--i:1">
             <div class="panel-title">Tab Bar</div>
@@ -80,6 +88,8 @@ Views.settings = (() => {
             <div class="field"><span class="label">Open on start</span><div id="p-start"></div></div>
             <div class="tab-list" id="tab-list"></div>
             <button class="btn-ghost" id="tabs-reset">Reset order and show all</button>
+            ${window.QuickBar ? `<div class="label" style="margin-top:16px">Quick actions bar <small>up to 6 buttons in the top bar, in the order you pick them</small></div>
+            <div class="mn-chips qb-pick">${Object.entries(QuickBar.ACTIONS).filter(([, a]) => !(a[3] && web)).map(([id, a]) => { const i = (p.quick || []).indexOf(id); return `<button type="button" class="mn-chip ${i >= 0 ? 'on' : ''}" data-qbpick="${id}" title="${esc(a[2])}">${i >= 0 ? `<b>${i + 1}</b> ` : ''}${a[1]} ${esc(a[0])}</button>`; }).join('')}</div>` : ''}
           </section>
 
           ${web ? '' : `<section class="panel" style="--i:1">
@@ -158,6 +168,8 @@ Views.settings = (() => {
             <div class="console-actions"><button class="btn-secondary" id="pf-save">Save name</button><span class="hint pf-note" id="pf-note"></span></div>
           </section>
 
+          ${window.ProfilePanel ? ProfilePanel.html() : ''}
+
           <section class="panel" style="--i:4">
             <div class="panel-title">Rank & Permissions</div>
             <div class="me-row"><span class="avatar">${esc(UI.initials(App.S.me.name))}</span><div><b>${esc(App.S.me.name)}</b>${UI.rankBadge(App.S.me.role)}</div></div>
@@ -231,6 +243,10 @@ Views.settings = (() => {
 
     UI.$$('#p-scene [data-scene]', root).forEach((b) => b.addEventListener('click', async () => {
       UI.$$('#p-scene [data-scene]', root).forEach((x) => x.classList.toggle('on', x === b));
+      const bgp = root.querySelector('#bgp');
+      if (bgp) bgp.hidden = b.dataset.scene !== 'picture';
+      // My picture with none picked yet: pick one first
+      if (b.dataset.scene === 'picture' && !(await App.call('app.background').catch(() => null))) { root.querySelector('[data-bgpick]').click(); return; }
       await savePrefs({ scene: b.dataset.scene });
       FX.sound('confirm');
     }));
@@ -277,6 +293,15 @@ Views.settings = (() => {
       UI.toast('Clock set', e.target.checked ? '24-hour: 13:00' : '12-hour: 1:00 PM');
     });
     if (!web) { wireHelper(savePrefs); wireDiscord(); }
+    if (window.OverlayLook) OverlayLook.wire(root);
+    if (window.LookPanels) LookPanels.wire(root, savePrefs);
+    if (window.ProfilePanel) ProfilePanel.wire(root);
+    UI.$$('[data-qbpick]', root).forEach((b) => b.addEventListener('click', async () => {
+      const id = b.dataset.qbpick, cur = App.S.prefs.quick || [];
+      if (!cur.includes(id) && cur.length >= 6) return UI.toast('Quick actions', 'Up to 6 buttons: take one off first.', 'info');
+      await savePrefs({ quick: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] });
+      render(root);
+    }));
     wireProfile();
     root.querySelector('#n-on').addEventListener('change', (e) => savePrefs({ notifications: { enabled: e.target.checked } }));
     root.querySelector('#n-desk').addEventListener('change', async (e) => {

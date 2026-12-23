@@ -166,8 +166,10 @@ Views.locations = (() => {
     }
     if (!st.hide.includes('spots')) for (const s of spots) if (s.body === b.n && !s.place) { const ll = N.latLon(b, s.p); out.push({ n: s.name, t: 'Your spot', lat: ll.lat, lon: ll.lon, color: '#ffffff', rank: 9, spot: true }); }
     if (!st.hide.includes('spots')) for (const s of crew) if (s.body === b.n && !s.place && !(s.mine && spots.some((x) => x.body === s.body && x.name === s.name))) { const ll = N.latLon(b, s.p); out.push({ n: s.name, t: `Shared by ${s.fromName}`, lat: ll.lat, lon: ll.lon, color: '#ffd36b', rank: 9, spot: true }); }
+    // crew members who sent an SOS, red and first
+    for (const s of crewSos) { const w = s.text ? liveWhere(s) : null; if (!s.mine && w && !w.inSpace && w.body === b.n) out.push({ n: `🚨 ${s.fromName}`, t: `SOS · ${ago(s.created_at)}`, lat: w.lat, lon: w.lon, color: '#ff4d5e', rank: -2, spot: true, crew: true }); }
     // where crew members are (their shared /showlocation), cyan; your own shows as the "You" pin
-    for (const s of crewLive) { const w = liveWhere(s); if (!s.mine && w && !w.inSpace && w.body === b.n) out.push({ n: s.fromName, t: `Crew location · ${ago(s.updated_at)}`, lat: w.lat, lon: w.lon, color: LIVE_COLOR, rank: -1, spot: true, crew: true }); }
+    for (const s of crewLive) { const w = liveWhere(s); if (!s.mine && w && !w.inSpace && w.body === b.n) { const pp = pinOf(s.from); out.push({ n: `${pp.glyph} ${s.fromName}`, t: `Crew location · ${ago(s.updated_at)}`, lat: w.lat, lon: w.lon, color: pp.color, rank: -1, spot: true, crew: true }); } }
     return out;
   }
   function paintBody() {
@@ -363,8 +365,12 @@ Views.locations = (() => {
   // ---- spots shared with the crew (src/logic/shares): everyone sees them, under Saved spots and on the map ----
   let crew = [], crewCan = false, crewLoaded = false;
   // where crew members are: their shared /showlocation (kind "live"), and whether you share yours
-  let crewLive = [], liveOn = false;
+  let crewLive = [], liveOn = false, liveAuto = false;
+  // SOS calls and directions the crew leaders sent (src/logic/shares), and your own settings for them
+  let crewSos = [], crewRoutes = [], sosOn = false, follow = true, canLead = false;
   const LIVE_COLOR = '#6be3ff';
+  // each person's own map pin (Settings › Your Profile Card)
+  const pinOf = (uid) => (window.ProfileUI ? ProfileUI.pin(uid) : { glyph: '●', color: LIVE_COLOR });
   const liveCache = new Map();
   // placed from the raw line at the time it was typed (planets turn, so the line alone isn't enough)
   function liveWhere(s) {
@@ -378,10 +384,12 @@ Views.locations = (() => {
       crew = (r.list || []).filter((x) => x.kind === 'spot');
       // the newest one per person (an old one can linger from another PC)
       const seen = new Set();
+      crewSos = (r.list || []).filter((x) => x.kind === 'sos');
+      crewRoutes = (r.list || []).filter((x) => x.kind === 'route');
       crewLive = (r.list || []).filter((x) => x.kind === 'live').sort((a, b) => b.updated_at - a.updated_at).filter((x) => !seen.has(x.from) && seen.add(x.from)).sort((a, b) => (b.mine - a.mine) || (b.updated_at - a.updated_at));
       crewCan = !!r.canShare;
     } catch { crew = []; crewLive = []; }
-    try { liveOn = !!(await App.call('shares.liveStatus')).on; } catch { liveOn = false; }
+    try { const ls = await App.call('shares.liveStatus'); liveOn = !!ls.on; liveAuto = !!ls.auto; sosOn = !!ls.sos; follow = ls.follow !== false; canLead = !!ls.canLead; } catch { liveOn = false; }
     crewLoaded = true;
     if (!root || !root.isConnected) return;
     paintFlat();
@@ -402,8 +410,8 @@ Views.locations = (() => {
     const b = w && !w.inSpace ? N.body(w.body) : null;
     const go = !s.mine && desktop() && liveTarget(s);
     return `<div class="nv-row nv-crewrow"><div class="nv-main" ${b || (w && w.inSpace && w.near && N.place(w.near.name)) ? `data-livemap="${esc(s.id)}" title="Show it on the map"` : ''}>
-      <i class="nv-k" style="background:${LIVE_COLOR}"></i>
-      <div class="nv-name"><b>📍 ${esc(who)}</b><small>${where} · ${ago(s.updated_at)}</small></div>
+      <i class="nv-k" style="background:${pinOf(s.from).color}"></i>
+      <div class="nv-name"><b>📍 ${esc(who)}</b><small>${where} · ${ago(s.updated_at)}${s.est ? ' · <span title="Moved on from their last /showlocation by Game Telemetry, updated every 30 s">tracking</span>' : ''}</small></div>
       <div class="nv-time">${b ? timeCell(b.n, N.fromLatLon(b, w.lat, w.lon, 0)) : timeCell(w && w.near ? w.near.name : '')}</div>
       ${go ? `<button class="nv-star" data-livego="${esc(s.id)}" title="Directions to ${esc(who)} over the game${w.inSpace ? ` (to ${esc(w.near.name)}, the nearest marker)` : ''}">➤</button>` : ''}
       ${b && !s.mine ? `<button class="nv-star" data-livesave="${esc(s.id)}" title="Save this spot to my spots">★</button>` : ''}
@@ -416,6 +424,36 @@ Views.locations = (() => {
     const key = ((o.cardKeys || {}).crew || '').replace('Control', 'Ctrl');
     return `<div style="margin-top:10px"><button class="mn-chip ${on ? 'on' : ''}" data-ocard="crew" title="The Crew card over the game: who is sharing, how far and which way${key ? ` (in game: ${esc(key)})` : ''}">${on ? '✓ ' : ''}Show crew locations over the game${key ? ` <small>${esc(key)}</small>` : ''}</button></div>`;
   }
+  // an SOS: who, where (with directions there), and the ✕ for the sender ("I'm OK") or a moderator
+  function sosRow(s) {
+    const w = s.text ? liveWhere(s) : null, who = s.mine ? 'You' : s.fromName;
+    const where = !s.text ? 'no /showlocation yet: ask where they are' : !w ? 'spot not on our maps' : w.inSpace ? `in space${w.near ? ` · ${esc(fmtKm(w.near.km))} from ${esc(w.near.name)}` : ''}` : `${bodyLine(w.body)} · ${w.lat.toFixed(2)}°, ${w.lon.toFixed(2)}°`;
+    const go = !s.mine && desktop() && s.text && liveTarget(s);
+    return `<div class="nv-row nv-crewrow nv-sos"><div class="nv-main" ${w && (!w.inSpace || (w.near && N.place(w.near.name))) ? `data-sosmap="${esc(s.id)}" title="Show it on the map"` : ''}>
+      <i class="nv-k" style="background:#ff4d5e"></i>
+      <div class="nv-name"><b>🚨 ${esc(who)} ${s.mine ? 'sent an SOS' : 'needs help'}</b><small>${where} · ${ago(s.created_at)}${s.note ? ' · ' + esc(s.note) : ''}</small></div>
+      ${go ? `<button class="nv-star" data-sosgo="${esc(s.id)}" title="Directions to ${esc(who)} over the game">➤</button>` : ''}
+      ${s.canRemove ? `<button class="nv-star on" data-unshare="${esc(s.id)}" title="${s.mine ? "I'm OK: cancel my SOS" : 'Take it down'}">✕</button>` : ''}</div></div>`;
+  }
+  function routeRow(s) {
+    return `<div class="nv-row nv-crewrow"><div class="nv-main">
+      <i class="nv-k" style="background:#ffb547"></i>
+      <div class="nv-name"><b>📢 ${esc(s.name)}</b><small>${s.mine ? 'You sent it' : 'From ' + esc(s.fromName)} · ${bodyLine(s.body)} · ${ago(s.created_at)}</small></div>
+      ${desktop() ? `<button class="nv-star" data-routego="${esc(s.id)}" title="Use these directions over the game">➤</button>` : ''}
+      ${s.canRemove ? `<button class="nv-star on" data-unshare="${esc(s.id)}" title="${s.mine ? 'Take my directions down' : 'Take it down'}">✕</button>` : ''}</div></div>`;
+  }
+  function sosHtml() {
+    const box = crewCan ? `<div class="nv-cbox nv-sosbox"><b>Need help?</b>
+      <p class="hint">${sosOn ? 'Your SOS is out: the crew sees where you are and gets directions to you. Cancel it when you’re safe.' : 'Sends the crew an SOS with where you are (your last /showlocation, moved on by Game Telemetry). It pops up for everyone, over the game too, for 30 minutes.'}${desktop() && App.S.boot.platform === 'win32' ? ` In game: <b>${esc(((((game.status || {}).overlay || {}).prefs || {}).cardKeys || {}).sos ? (((game.status.overlay.prefs.cardKeys.sos))).replace('Control', 'Ctrl') : 'Ctrl+Shift+H')}</b>, again to cancel.` : ''}</p>
+      <button class="${sosOn ? 'btn-secondary' : 'btn-danger'}" data-sos="${sosOn ? 0 : 1}">${sosOn ? "✓ I'm OK: cancel my SOS" : '🚨 Send SOS'}</button></div>` : '';
+    return `${box}${crewSos.length ? `<div class="nv-list">${crewSos.map(sosRow).join('')}</div>` : ''}`;
+  }
+  function routesHtml() {
+    const lead = canLead && desktop() && game.target ? `<button class="mn-chip nv-sm" data-routesend title="Everyone in the crew who follows crew directions gets these over the game">📢 Send my directions (${esc(game.target.name)}) to the crew</button>` : canLead ? '<p class="hint">Set directions to a place (➤), then send them to the whole crew from here or the 📢 chip at the top.</p>' : '';
+    return `<div class="nv-crew"><div class="label">Crew directions <small>a Squad Leader or higher sends everyone the same destination</small></div>
+      ${crewRoutes.length ? `<div class="nv-list">${crewRoutes.map(routeRow).join('')}</div>` : '<p class="hint">No directions sent to the crew right now.</p>'}
+      <div class="mn-chips" style="margin-top:6px">${desktop() ? `<button class="mn-chip nv-sm ${follow ? 'on' : ''}" data-follow="${follow ? 0 : 1}" title="When a crew leader sends directions, they replace yours over the game">${follow ? '✓ ' : ''}Follow crew directions</button>` : ''}${lead}</div></div>`;
+  }
   function crewToolHtml() {
     if (!crewLoaded) { loadCrew(); return '<p class="hint">Loading the crew…</p>'; }
     const mine = crewLive.find((s) => s.mine);
@@ -425,11 +463,13 @@ Views.locations = (() => {
         <p class="hint">While it's on, every time you type <b>/showlocation</b> in the game chat, the crew sees where you are here and as a cyan pin on the map, and can get directions to you. Your spot stays as it was until your next /showlocation, and stops showing 6 hours after the last one.</p>
         <button class="mn-chip ${liveOn ? 'on' : ''}" data-liveshare="${liveOn ? 0 : 1}">${liveOn ? '📡 Sharing my location: on' : '📡 Share my location'}</button>
         ${liveOn ? (mine ? ` <small>Last sent ${ago(mine.updated_at)}. Type /showlocation to send it again.</small>` : ' <small>Type /showlocation in the game chat to send it.</small>') : ''}
+        <div style="margin-top:10px"><button class="mn-chip ${liveAuto ? 'on' : ''}" data-liveauto="${liveAuto ? 0 : 1}" title="Between your /showlocation fixes, Dead Orbit follows your ship with Game Telemetry (speed and heading) and sends the crew where you are every 30 seconds">${liveAuto ? '✓ ' : ''}🛰 Keep it updated every 30 s while I fly</button>
+        <p class="hint" style="margin:6px 0 0">Needs <b>Game Telemetry</b> on (Game link) and one /showlocation to start from. Works on planets and moons; in space and on foot it waits for your next /showlocation, which also corrects it.${game.status && game.status.state === 'connected' ? '' : ' <b>Game Telemetry isn’t connected right now.</b>'}</p></div>
         ${overlayCrewChip()}</div>`;
     const others = crewLive.filter((s) => !s.mine);
-    return `${box}<div class="nv-crew"><div class="label">Crew locations <small>from their /showlocation · cyan pins on the map · ➤ for directions</small></div>
+    return `${sosHtml()}${box}<div class="nv-crew"><div class="label">Crew locations <small>from their /showlocation · cyan pins on the map · ➤ for directions</small></div>
       ${crewLive.length ? `<div class="nv-list">${crewLive.map(liveRow).join('')}</div>` : ''}
-      ${others.length ? '' : '<p class="hint">Nobody else in the crew is sharing their location right now.</p>'}</div>${crewHtml()}`;
+      ${others.length ? '' : '<p class="hint">Nobody else in the crew is sharing their location right now.</p>'}</div>${routesHtml()}${crewHtml()}`;
   }
   window.addEventListener('crew-share', () => { if (root && root.isConnected) loadCrew(); else crewLoaded = false; });
   const ago = (t) => { const m = Math.round((Date.now() - t) / 60e3); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' }); };
@@ -529,9 +569,10 @@ Views.locations = (() => {
     if (!t) return '';
     const k = (((game.status || {}).overlay || {}).prefs || {}).cardKeys || {};
     const key = (k.clear || '').replace('Control', 'Ctrl');
-    return `<span class="mn-chip nv-sm on nv-navchip" title="Directions over the game">➤ ${esc(t.name)}</span><button class="mn-chip nv-sm" data-navclear title="Clear directions${key ? ` (in game: ${esc(key)})` : ''}">✕ Clear directions</button>`;
+    return `<span class="mn-chip nv-sm on nv-navchip" title="Directions over the game">➤ ${esc(t.name)}</span>${canLead ? '<button class="mn-chip nv-sm" data-routesend title="Send these directions to the whole crew">📢 Send to crew</button>' : ''}<button class="mn-chip nv-sm" data-navclear title="Clear directions${key ? ` (in game: ${esc(key)})` : ''}">✕ Clear directions</button>`;
   };
-  const shareChip = () => (crewCan && desktop() ? `<button class="mn-chip nv-sm ${liveOn ? 'on' : ''}" data-tool="crew" title="${liveOn ? 'The crew sees where you are each time you type /showlocation' : 'Let the crew see where you are'}">📡 ${liveOn ? 'Sharing' : 'Share'}</button>` : '');
+  const sosChip = () => { const n = crewSos.filter((x) => !x.mine).length; return n ? `<button class="mn-chip nv-sm nv-soschip" data-tool="crew" title="Open Locations › Crew">🚨 ${n === 1 ? esc(crewSos.find((x) => !x.mine).fromName) + ' needs help' : n + ' SOS calls'}</button>` : ''; };
+  const shareChip = () => sosChip() + (crewCan && desktop() ? `<button class="mn-chip nv-sm ${liveOn ? 'on' : ''}" data-tool="crew" title="${liveOn ? 'The crew sees where you are each time you type /showlocation' : 'Let the crew see where you are'}">📡 ${liveOn ? 'Sharing' : 'Share'}</button>` : '');
   // ---- game link: /showlocation, telemetry and the overlay ----
   const desktop = () => !!(App.S.boot && App.S.boot.platform !== 'web' && window.orbit && window.orbit.on);
   const navable = (p) => { const b = p && N.body(p.b); return !!(p && p.p && b && b.r && b.q && !N.offGround(p, b, N.latLon(b, p.p))); };
@@ -608,10 +649,10 @@ Views.locations = (() => {
           <label><small>Size</small> <select data-opref="scale">${[[0.8, 'Small'], [1, 'Normal'], [1.25, 'Large'], [1.5, 'Huge']].map(([v, l]) => `<option ${Math.abs((o.scale || 1) - v) < 0.01 ? 'selected' : ''} value="${v}">${l}</option>`).join('')}</select></label>
           <label><small>Hide / show key</small> <select data-opref="hideKey">${(o.keys || ['Control+Shift+N']).map((k) => `<option ${o.hideKey === k ? 'selected' : ''} value="${esc(k)}">${k ? esc(k.replace('Control', 'Ctrl')) : 'None'}</option>`).join('')}</select></label>
         </div>
-        <div class="mn-chips">${card('location', 'Your spot')}${card('nav', 'Directions')}${card('diamond', 'Diamond')}${card('pins', 'Pinned')}${card('crew', 'Crew')}${card('guide', 'Heading tape')}${card('quantum', 'Quantum')}${card('alerts', 'Ground warnings')}${card('vitals', 'Low oxygen, health, fuel')}<button class="btn-secondary nv-sm" data-oall title="Turn the overlay and every card on${ck.all ? ' (in game: ' + esc(keyName(ck.all)) + ')' : ''}">Show all${ck.all ? ` <small>${esc(keyName(ck.all))}</small>` : ''}</button></div>
+        <div class="mn-chips">${card('location', 'Your spot')}${card('nav', 'Directions')}${card('diamond', 'Diamond')}${card('pins', 'Pinned')}${card('crew', 'Crew')}${card('timers', 'Timers')}${card('guide', 'Heading tape')}${card('quantum', 'Quantum')}${card('alerts', 'Ground warnings')}${card('vitals', 'Low oxygen, health, fuel')}<button class="btn-secondary nv-sm" data-oall title="Turn the overlay and every card on${ck.all ? ' (in game: ' + esc(keyName(ck.all)) + ')' : ''}">Show all${ck.all ? ` <small>${esc(keyName(ck.all))}</small>` : ''}</button></div>
         <details class="nv-keys"><summary>Hotkeys for each card</summary>
           <p class="hint">Press a card's key in game to show or hide it; <b>Show all</b> brings the overlay and every card back. They work while Star Citizen is in front too. Pick keys your game controls don't use.</p>
-          <div class="nv-acts">${['location', 'nav', 'diamond', 'pins', 'crew', 'mark', 'goto', 'clear', 'guide', 'quantum', 'alerts', 'vitals', 'all'].map(keySel).join('')}</div>
+          <div class="nv-acts">${['location', 'nav', 'diamond', 'pins', 'crew', 'mark', 'goto', 'clear', 'guide', 'quantum', 'alerts', 'vitals', 'timers', 'sos', 'profile', 'all'].map(keySel).join('')}</div>
         </details>
       </div>`}
       <div class="nv-cbox">
@@ -730,7 +771,7 @@ Views.locations = (() => {
 
   // ---- events ----
   function onClick(e) {
-    const t = e.target.closest('[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords],[data-navto],[data-navspot],[data-navpick],[data-navclear],[data-gpastego],[data-gshow],[data-gme],[data-gsave],[data-oon],[data-ocard],[data-oall],[data-mfdon],[data-mfdkey],[data-mfdbtn],[data-gkey],[data-gkeyreset],[data-copy],[data-sharespot],[data-navshare],[data-saveshare],[data-unshare],[data-liveshare],[data-livemap],[data-livego],[data-livesave]');
+    const t = e.target.closest('[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords],[data-navto],[data-navspot],[data-navpick],[data-navclear],[data-gpastego],[data-gshow],[data-gme],[data-gsave],[data-oon],[data-ocard],[data-oall],[data-mfdon],[data-mfdkey],[data-mfdbtn],[data-gkey],[data-gkeyreset],[data-copy],[data-sharespot],[data-navshare],[data-saveshare],[data-unshare],[data-liveshare],[data-liveauto],[data-livemap],[data-livego],[data-livesave],[data-sos],[data-sosgo],[data-sosmap],[data-routego],[data-routesend],[data-follow]');
     if (!t) return;
     const d = t.dataset;
     if (d.save != null) {
@@ -867,6 +908,40 @@ Views.locations = (() => {
       }).catch((er) => UI.toast('Share my location', er.message, 'error'));
       return;
     }
+    if (d.sos != null) {
+      const on = d.sos === '1';
+      App.call(on ? 'shares.sos' : 'shares.sosEnd', '').then(() => { sosOn = on; UI.toast(on ? '🚨 SOS sent' : 'SOS cancelled', on ? 'The crew sees it now, with directions to you. Type /showlocation if you can, so they find you.' : 'Glad you’re OK.'); loadCrew(); }).catch((er) => UI.toast('SOS', er.message, 'error'));
+      return;
+    }
+    if (d.routesend != null) {
+      e.stopPropagation();
+      App.call('shares.route', game.target || null).then((x) => { UI.toast('📢 Sent to the crew', `Everyone following crew directions now has ${x.name} over the game.`); loadCrew(); }).catch((er) => UI.toast('Crew directions', er.message, 'error'));
+      return;
+    }
+    if (d.follow != null) {
+      App.call('shares.follow', d.follow === '1').then((x) => { follow = !!x; paintTool(); }).catch((er) => UI.toast('Crew directions', er.message, 'error'));
+      return;
+    }
+    if (d.routego) { e.stopPropagation(); const s = crewRoutes.find((x) => x.id === d.routego); if (s) setTarget({ name: s.name, body: s.body, sys: s.sys, p: s.p }); return; }
+    if (d.sosgo || d.sosmap) {
+      e.stopPropagation();
+      const s = crewSos.find((x) => x.id === (d.sosgo || d.sosmap));
+      if (!s) return;
+      if (d.sosgo) { const t = liveTarget(s); if (t) setTarget({ ...t, name: t.name.replace("'s location", ' (SOS)') }); return; }
+      // the same as a crew location: open the planet with the spot centred
+      const w = liveWhere(s); if (!w) return;
+      if (w.inSpace) { const p = w.near && N.place(w.near.name); if (p) { st.sys = p.sys; st.body = p.b; open = p.n; st.tool = 'places'; paintAll(); } return; }
+      const b = N.body(w.body); if (!b) return;
+      st.sys = b.sys; st.body = b.n; root.querySelectorAll('[data-sys]').forEach((x) => x.classList.toggle('on', x.dataset.sys === st.sys));
+      paintSub(); paintSysMap(); paintBody();
+      if (pv) { pick = { lat: w.lat, lon: w.lon }; pv.focus(w.lat, w.lon, false); pv.set({ spot: { lat: w.lat, lon: w.lon } }); paintSpot(); }
+      return;
+    }
+    if (d.liveauto != null) {
+      const on = d.liveauto === '1';
+      App.call('shares.liveAuto', on).then((x) => { liveAuto = !!x; paintTool(); UI.toast(on ? 'Tracking on' : 'Tracking off', on ? (liveOn ? 'While you fly, the crew sees where you are every 30 seconds.' : 'Turn on Share my location too, and the crew sees where you are every 30 seconds while you fly.') : 'Your location only updates when you type /showlocation.'); }).catch((er) => UI.toast('Tracking', er.message, 'error'));
+      return;
+    }
     if (d.livego || d.livemap || d.livesave) {
       e.stopPropagation();
       const s = crewLive.find((x) => x.id === (d.livego || d.livemap || d.livesave)), w = s && liveWhere(s);
@@ -894,7 +969,7 @@ Views.locations = (() => {
     }
     if (d.unshare) {
       e.stopPropagation();
-      App.call('shares.remove', d.unshare).then(() => { const mineLive = crewLive.some((x) => x.id === d.unshare && x.mine); crew = crew.filter((x) => x.id !== d.unshare); crewLive = crewLive.filter((x) => x.id !== d.unshare); if (mineLive) liveOn = false; paintTool(); paintFlat(); paintHere(); UI.toast(mineLive ? 'Stopped sharing' : 'Share removed', mineLive ? 'The crew no longer sees your location.' : 'It no longer shows for the crew.'); })
+      App.call('shares.remove', d.unshare).then(() => { const mineLive = crewLive.some((x) => x.id === d.unshare && x.mine); crew = crew.filter((x) => x.id !== d.unshare); crewLive = crewLive.filter((x) => x.id !== d.unshare); if (crewSos.some((x) => x.id === d.unshare && x.mine)) sosOn = false; crewSos = crewSos.filter((x) => x.id !== d.unshare); crewRoutes = crewRoutes.filter((x) => x.id !== d.unshare); if (mineLive) liveOn = false; paintTool(); paintFlat(); paintHere(); UI.toast(mineLive ? 'Stopped sharing' : 'Share removed', mineLive ? 'The crew no longer sees your location.' : 'It no longer shows for the crew.'); })
         .catch((err) => UI.toast('Share', err.message, 'error'));
       return;
     }
@@ -976,5 +1051,5 @@ Views.locations = (() => {
   // the in-game helper saves bookmarks too (another window): keep Saved spots in step
   window.addEventListener('storage', (e) => { if (e.key === 'nav.spots') refreshSpots(); });
 
-  return { render, kindOf, KINDS };
+  return { render, kindOf, KINDS, bookmarkKey: (id) => bookmarkKey(id) };
 })();

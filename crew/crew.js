@@ -305,6 +305,7 @@ Views.crew = (() => {
           <div class="cc-id"><b>${esc(u.name)}</b><span class="orb">${esc(u.callsign || '—')}</span>${UI.rankBadge(u.role)}<small class="cc-seen" data-seen="${u.id}"></small>${linked ? `<small class="cc-link ${linked.has(u.id) ? 'on' : ''}">${linked.has(u.id) ? 'Login linked' : 'No login linked'}</small>` : ''}</div>
           <div class="cc-ins">${UI.insignia(u.role)}</div>
         </div>
+        ${window.ProfileUI ? profileStrip(u) : ''}
         <div class="cc-code orb">${u.id.slice(0, 8).toUpperCase()}</div>
         ${ranks ? (openId === u.id ? editor(u) : `<div class="cc-actions"><button class="btn-ghost" data-act="manage">${icons.edit} Rank & permissions</button>${Object.keys(u.overrides || {}).length ? '<span class="custom-note">custom permissions</span>' : ''}</div>`) : ''}
       </div>`).join('');
@@ -315,6 +316,20 @@ Views.crew = (() => {
     if (!grid.dataset.painted) { grid.dataset.painted = '1'; setTimeout(() => grid.classList.add('calm'), 2500); }
     paintPresence();
   }
+
+  // The person's profile card bits (src/ui/shared/profiles-ui.js): banner colour, what they do,
+  // status, favourite ship, badges
+  function profileStrip(u) {
+    const c = ProfileUI.card(u.id), list = ProfileUI.badges(u.id);
+    if (!c && list.length <= 1) return '';
+    const b = c || {};
+    return `<div class="cc-prof pb-${esc(b.banner || 'nebula')}">
+      ${b.role || b.status ? `<div class="cc-prof-line">${b.role ? `<span class="pc-role">${esc(b.role)}</span>` : ''}${b.status ? `<span class="pc-status">“${esc(b.status)}”</span>` : ''}</div>` : ''}
+      ${b.ship ? `<div class="cc-prof-ship">${window.ShipPic ? ShipPic.thumb(b.ship, '<span class="pc-shipico">✈</span>') : ''}<span>${esc(b.ship)}</span></div>` : ''}
+      <div class="pc-badges">${list.filter((x) => x.id !== 'rank').map((x) => `<span class="pbadge ${b.badge === x.id ? 'on' : ''}" title="${esc(x.label)}">${esc(x.icon)} ${esc(x.label)}</span>`).join('')}</div>
+    </div>`;
+  }
+  window.addEventListener('profiles', () => { if (root && root.isConnected) paintGrid(); });
 
   // Online dots and "last seen" on each card (also called when a heartbeat arrives).
   function paintPresence() {
