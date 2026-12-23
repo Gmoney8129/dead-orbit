@@ -439,7 +439,7 @@ Views.mining = (() => {
   }
 
   // ---------- pins: shift+click a cheat sheet row to keep it over the game (right side) ----------
-  const deskPins = () => !!(App.S.boot && App.S.boot.platform === 'win32' && window.orbit && window.orbit.on && App.call);
+  const deskPins = () => !!(App.S.boot && ['win32', 'linux'].includes(App.S.boot.platform) && window.orbit && window.orbit.on && App.call);
   let pinned = []; // the overlay's pins (main.js overlayPrefs().pins)
   const nx = (rs) => [1, 2, 3, 4, 5, 6].map((n) => [String(n), n0(rs * n)]);
   function pinFor(row) {

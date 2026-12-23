@@ -419,7 +419,7 @@ Views.locations = (() => {
   }
   // the Crew card over the game (the overlay): on or off, with its in-game key
   function overlayCrewChip() {
-    if (!App.S.boot || App.S.boot.platform !== 'win32') return '';
+    if (!App.S.boot || !['win32', 'linux'].includes(App.S.boot.platform)) return '';
     const o = (game.status && game.status.overlay && game.status.overlay.prefs) || {}, on = (o.cards || {}).crew !== false;
     const key = ((o.cardKeys || {}).crew || '').replace('Control', 'Ctrl');
     return `<div style="margin-top:10px"><button class="mn-chip ${on ? 'on' : ''}" data-ocard="crew" title="The Crew card over the game: who is sharing, how far and which way${key ? ` (in game: ${esc(key)})` : ''}">${on ? '✓ ' : ''}Show crew locations over the game${key ? ` <small>${esc(key)}</small>` : ''}</button></div>`;
@@ -444,7 +444,7 @@ Views.locations = (() => {
   }
   function sosHtml() {
     const box = crewCan ? `<div class="nv-cbox nv-sosbox"><b>Need help?</b>
-      <p class="hint">${sosOn ? 'Your SOS is out: the crew sees where you are and gets directions to you. Cancel it when you’re safe.' : 'Sends the crew an SOS with where you are (your last /showlocation, moved on by Game Telemetry). It pops up for everyone, over the game too, for 30 minutes.'}${desktop() && App.S.boot.platform === 'win32' ? ` In game: <b>${esc(((((game.status || {}).overlay || {}).prefs || {}).cardKeys || {}).sos ? (((game.status.overlay.prefs.cardKeys.sos))).replace('Control', 'Ctrl') : 'Ctrl+Shift+H')}</b>, again to cancel.` : ''}</p>
+      <p class="hint">${sosOn ? 'Your SOS is out: the crew sees where you are and gets directions to you. Cancel it when you’re safe.' : 'Sends the crew an SOS with where you are (your last /showlocation, moved on by Game Telemetry). It pops up for everyone, over the game too, for 30 minutes.'}${desktop() && ['win32', 'linux'].includes(App.S.boot.platform) ? ` In game: <b>${esc(((((game.status || {}).overlay || {}).prefs || {}).cardKeys || {}).sos ? (((game.status.overlay.prefs.cardKeys.sos))).replace('Control', 'Ctrl') : 'Ctrl+Shift+H')}</b>, again to cancel.` : ''}</p>
       <button class="${sosOn ? 'btn-secondary' : 'btn-danger'}" data-sos="${sosOn ? 0 : 1}">${sosOn ? "✓ I'm OK: cancel my SOS" : '🚨 Send SOS'}</button></div>` : '';
     return `${box}${crewSos.length ? `<div class="nv-list">${crewSos.map(sosRow).join('')}</div>` : ''}`;
   }
@@ -640,7 +640,7 @@ Views.locations = (() => {
         <div class="nv-acts"><input data-gpaste placeholder="Coordinates: x:… y:… z:…"/><button class="btn-secondary" data-gpastego>Use</button></div>
         <div id="nv-game-spot"></div>
       </div>
-      ${App.S.boot && App.S.boot.platform !== 'win32' ? `<div class="nv-cbox"><b>Overlay over the game</b><p class="hint">The cards over the game and their hotkeys need Windows: they follow the game's window with Windows' own tools. On Linux everything else here works: your spot from /showlocation, directions and distances, the game link readings and the second screen's readings below (its buttons press keys, which needs Windows too).</p></div>` : `<div class="nv-cbox">
+      ${App.S.boot && !['win32', 'linux'].includes(App.S.boot.platform) ? `<div class="nv-cbox"><b>Overlay over the game</b><p class="hint">The cards over the game and their hotkeys need the Windows or Linux desktop app. Everything else here works: your spot from /showlocation, directions and distances, the game link readings and the second screen's readings below (its buttons press keys, which needs the Windows or Linux app too).</p></div>` : `<div class="nv-cbox">
         <b>Overlay over the game</b>
         <p class="hint">Small cards over Star Citizen: your spot, directions to the place you picked with a diamond in the direction to fly, (➤ or "Directions over the game" on any place), rows you pinned from Mining › Cheat sheet (Shift+click), a heading tape, quantum travel and warnings (PULL UP, SINK RATE, TOO LOW, low oxygen). Clicks go straight through to the game, and it only shows while the game is in front. Play in Borderless or Windowed mode.</p>
         <div class="nv-acts">
@@ -650,6 +650,7 @@ Views.locations = (() => {
           <label><small>Hide / show key</small> <select data-opref="hideKey">${(o.keys || ['Control+Shift+N']).map((k) => `<option ${o.hideKey === k ? 'selected' : ''} value="${esc(k)}">${k ? esc(k.replace('Control', 'Ctrl')) : 'None'}</option>`).join('')}</select></label>
         </div>
         <div class="mn-chips">${card('location', 'Your spot')}${card('nav', 'Directions')}${card('diamond', 'Diamond')}${card('pins', 'Pinned')}${card('crew', 'Crew')}${card('timers', 'Timers')}${card('guide', 'Heading tape')}${card('quantum', 'Quantum')}${card('alerts', 'Ground warnings')}${card('vitals', 'Low oxygen, health, fuel')}<button class="btn-secondary nv-sm" data-oall title="Turn the overlay and every card on${ck.all ? ' (in game: ' + esc(keyName(ck.all)) + ')' : ''}">Show all${ck.all ? ` <small>${esc(keyName(ck.all))}</small>` : ''}</button></div>
+        ${App.S.boot && App.S.boot.platform === 'linux' ? `<p class="hint nv-linux" id="nv-linux"><b>On Linux:</b> it follows Star Citizen's window with the X11 tools <b>xprop</b> and <b>xwininfo</b> (package <b>x11-utils</b>; Arch: <b>xorg-xprop</b>, <b>xorg-xwininfo</b>), on X11 and on Wayland desktops (the game runs on XWayland under Wine / Proton). The second screen's buttons also need <b>xdotool</b>. Run the game in <b>Borderless</b> or <b>Windowed</b> mode. Steam Deck Game Mode: best effort.${(() => { const L = game.status && game.status.overlay && game.status.overlay.linux; return L && L.why ? `<br><b class="nv-linux-why">Not working right now: ${esc(L.why)}.</b>` : L && L.gamescope ? '<br>Gamescope found: the overlay is marked for Game Mode.' : ''; })()}</p>` : ''}
         <details class="nv-keys"><summary>Hotkeys for each card</summary>
           <p class="hint">Press a card's key in game to show or hide it; <b>Show all</b> brings the overlay and every card back. They work while Star Citizen is in front too. Pick keys your game controls don't use.</p>
           <div class="nv-acts">${['location', 'nav', 'diamond', 'pins', 'crew', 'mark', 'goto', 'clear', 'guide', 'quantum', 'alerts', 'vitals', 'timers', 'sos', 'profile', 'all'].map(keySel).join('')}</div>

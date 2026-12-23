@@ -124,7 +124,7 @@
 
   // ---- Controls: buttons that press a key in the game (through Dead Orbit, only while the
   // game is the window in front). Drawn once per set of buttons; only their state changes.
-  const WHY = { notfront: 'Star Citizen isn\'t the window in front.', nokey: 'This button has no keyboard key. Set one in Dead Orbit.', off: 'Buttons are off in Dead Orbit (Locations › Game link).', busy: 'One at a time.', watcher: 'Dead Orbit\'s key helper isn\'t running.', timeout: 'No answer from Dead Orbit.', windows: 'Buttons need Dead Orbit on Windows.', key: 'This link is old. Open the new one from Dead Orbit.', id: 'Unknown button.' };
+  const WHY = { notfront: 'Star Citizen isn\'t the window in front.', nokey: 'This button has no keyboard key. Set one in Dead Orbit.', off: 'Buttons are off in Dead Orbit (Locations › Game link).', busy: 'One at a time.', watcher: 'Dead Orbit\'s key helper isn\'t running.', timeout: 'No answer from Dead Orbit.', windows: 'Buttons need Dead Orbit on Windows or Linux.', xdotool: 'On Linux the buttons need xdotool (sudo apt install xdotool, or your distro\'s package).', linux: 'Dead Orbit couldn\'t start its Linux key helper.', key: 'This link is old. Open the new one from Dead Orbit.', id: 'Unknown button.' };
   const btn = (id) => (buttons || []).find((b) => b.id === id);
   // one key button; greyed out when buttons are off in Dead Orbit or the button has no key
   const kb = (id, text, cls = '') => {

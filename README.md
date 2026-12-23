@@ -2,14 +2,15 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.48.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.49.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
-It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a phone app on iPhone and Android. Each copy keeps its data encrypted on its own computer. Crews share data over the local network or over the internet with an invite code.
+It runs on Windows and Linux ([what Linux players need](#what-linux-players-need); macOS builds have to be made on a Mac), and as a phone app on iPhone and Android. Each copy keeps its data encrypted on its own computer. Crews share data over the local network or over the internet with an invite code.
 
 **Contents**
 
+- [What's new in 1.49](#whats-new-in-149): the overlay over the game, its hotkeys and the second screen's buttons on Linux
 - [What's new in 1.48](#whats-new-in-148): SOS, refinery timers, 30-second location updates, crew directions; overlay layouts and profiles, your own themes, pictures, fonts and sounds, profile cards, dashboard widgets, a quick actions bar, ship paint and weapons, a music player
 - [What's new in 1.47](#whats-new-in-147): crew locations on the in-game overlay (Ctrl+Shift+8)
 - [What's new in 1.46](#whats-new-in-146): share your location with the crew and get directions to them, clear directions in game (Ctrl+Shift+X)
@@ -68,6 +69,18 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.49
+
+- **The overlay over the game now works on Linux.** It follows Star Citizen's window on X11 and on Wayland desktops (Dead Orbit runs on XWayland there, like the game does under Wine / Proton), with every card, the diamond, pinned rows and overlay profiles. Steam Deck Game Mode: best effort.
+- **HUD hotkeys on Linux:** hide / show, each card's key, bookmarks, Clear directions, SOS and Next overlay profile, while the game is in front.
+- **Second-screen buttons on Linux:** they press your game keys with xdotool, only while Star Citizen is in front.
+- **What Linux players need:** the X11 tools `xprop` and `xwininfo`, plus `xdotool` for the second screen's buttons, and the game in Borderless or Windowed mode:
+  - Ubuntu, Mint or Debian: `sudo apt install x11-utils xdotool`
+  - Fedora: `sudo dnf install xprop xwininfo xdotool`
+  - Arch: `sudo pacman -S xorg-xprop xorg-xwininfo xdotool`
+  - If a tool is missing, **Locations › Game link** says which one.
+- Dead Orbit 1.13 and later on Windows update themselves to 1.49. No crew server SQL.
 
 ## What's new in 1.48
 
@@ -154,7 +167,7 @@ Dead Orbit 1.13 and later on Windows update themselves to 1.48. No crew server S
 - **The game link works on more PCs.**
   - **Star Citizen installed anywhere:** Dead Orbit reads the RSI Launcher's own log to see which folder it installed and launches the game from, so a game on any drive or in any folder is found by itself. The Game Log tab's folder box still works for anything unusual.
   - **Linux:** the game is found in every usual setup: the LUG helper / Lutris (~/Games), Lutris prefixes, Bottles (including Flatpak), Steam (Proton), Heroic and a WINEPREFIX of your own, including a custom game folder inside one. Telemetry, /showlocation, directions, distances and the second screen's readings work there.
-    - The overlay over the game, its hotkeys, the scan reader and the second screen's buttons need Windows: they follow the game's window and read the screen with Windows' own tools. On Linux, Locations › Game link says so instead of showing controls that do nothing.
+    - The overlay over the game, its hotkeys and the second screen's buttons work on Linux too, on X11 and on Wayland desktops (Dead Orbit and the game both run on XWayland there). They need the X11 tools `xprop` and `xwininfo` (Debian/Ubuntu/Mint: `sudo apt install x11-utils`; Fedora: `sudo dnf install xprop xwininfo`; Arch: `sudo pacman -S xorg-xprop xorg-xwininfo`), plus `xdotool` for the second screen's buttons. Play in Borderless or Windowed mode. Steam Deck Game Mode (gamescope) is best effort. Locations › Game link says what's missing if it can't follow the game. Starting Dead Orbit with `DEADORBIT_WAYLAND=1` keeps it on native Wayland, without the overlay.
   - **Scaled displays:** the overlay and the scan reader now line up with the game when Windows display scaling is 125 %, 150 % or more, and in Windowed mode they cover the game's picture, not its title bar.
 - **The scan reader sees blue numbers on pale rocks.** It looks at how blue the text is as well as how bright, so a signature over a light-coloured rock or a bright patch is read too.
 - **The Discord bot knows scan numbers:** ask `/ask I scanned 7770` and it says 2 Agricium rocks.
@@ -489,6 +502,24 @@ While the server checks ranks, LAN sync pauses on that computer, because rows fr
 ### Linux (x64)
 
 Unpack `DeadOrbit-linux-x64.tar.gz`, open a terminal in the `DeadOrbit` folder and run `./start-dead-orbit.sh`. `README-LINUX.txt` in that folder covers the `chrome-sandbox` fix that newer Ubuntu versions need, and the firewall ports for LAN sync. The Linux copy has no AI model, so its assistant reads questions by their wording alone. Search and answers still work.
+
+#### What Linux players need
+
+- Two small standard X11 tools, **`xprop`** and **`xwininfo`**, plus **`xdotool`** if you use the second screen's buttons:
+  - Ubuntu, Mint or Debian: `sudo apt install x11-utils xdotool`
+  - Fedora: `sudo dnf install xprop xwininfo xdotool`
+  - Arch: `sudo pacman -S xorg-xprop xorg-xwininfo xdotool`
+  - openSUSE: `sudo zypper install xprop xwininfo xdotool`
+- **The game in Borderless or Windowed mode.**
+- If a tool is missing, **Locations › Game link** says which one. `README-LINUX.txt` in the download has the same instructions.
+
+Also good to know:
+
+- X11 and Wayland desktops both work (on Wayland, Dead Orbit runs on XWayland, like the game does under Wine / Proton). Steam Deck Game Mode is best effort.
+- The see-through overlay needs your desktop's window effects (compositing) on, or it shows as a black box. GNOME, KDE, Cinnamon and most others have them on already. GNOME may keep a full-screen game above the overlay: if so, use Windowed mode.
+- Ubuntu 24.04 and newer: if Dead Orbit closes straight away, run the one-time `chrome-sandbox` fix in `README-LINUX.txt`.
+- LAN sync (same network only) needs UDP port 47801 and TCP port 47810 open in your firewall. Internet sync with an invite code needs nothing.
+- To keep Dead Orbit on native Wayland (no overlay), start it with `DEADORBIT_WAYLAND=1 ./start-dead-orbit.sh`.
 
 ### iPhone and Android
 

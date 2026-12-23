@@ -80,7 +80,7 @@ Views.settings = (() => {
 
           ${window.LookPanels ? LookPanels.fontSoundPanel(p) : ''}
 
-          ${!web && App.S.boot.platform === 'win32' && window.OverlayLook ? OverlayLook.html() : ''}
+          ${!web && ['win32', 'linux'].includes(App.S.boot.platform) && window.OverlayLook ? OverlayLook.html() : ''}
 
           <section class="panel" style="--i:1">
             <div class="panel-title">Tab Bar</div>
