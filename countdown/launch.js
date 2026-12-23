@@ -5,7 +5,7 @@ window.Launch = (() => {
   let timer = null;
   let ev = null;
   let open = false;
-  let launchedShown = false;
+  let launchedShown = false, counted = 0;
 
   const rocket = `<svg viewBox="0 0 120 300" class="rocket-svg">
     <defs><linearGradient id="rk" x1="0" x2="1"><stop offset="0" stop-color="#0b1020"/><stop offset=".45" stop-color="#26324f"/><stop offset="1" stop-color="#05060a"/></linearGradient></defs>
@@ -22,7 +22,7 @@ window.Launch = (() => {
     ev = App.S.events.find((e) => e.id === id) || App.focusEvent();
     if (!ev) return UI.toast('No mission to launch', 'Create a mission first.', 'error');
     open = true;
-    launchedShown = false;
+    launchedShown = false; counted = 0;
     box.className = 'launch on';
     document.body.classList.add('launching');
     box.innerHTML = `
@@ -61,11 +61,14 @@ window.Launch = (() => {
       box.dataset.u = left <= 3600e3 ? 'critical' : left <= 86400e3 ? 'warning' : 'nominal';
       box.querySelector('#lm-status').textContent = left <= 10e3 ? 'Ignition sequence' : left <= 60e3 ? 'Final countdown' : 'T-minus';
       if (left <= 10e3) FX.sound('tick');
+      const n = Math.ceil(left / 1000); // ten, nine, eight ... each once
+      if (n <= 10 && n !== counted) { counted = n; AlertVoice.say('n' + n); }
     } else {
       box.dataset.u = 'launched';
       box.querySelector('#lm-status').textContent = 'Liftoff · T+';
       if (!launchedShown) {
         launchedShown = true;
+        if (left > -5000) AlertVoice.say('liftoff');
         rk.classList.add('liftoff');
         FX.setWarp(1);
         FX.sound('alert');

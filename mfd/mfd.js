@@ -325,75 +325,20 @@
     try { sessionStorage.setItem('mfd.events', JSON.stringify(events)); } catch {}
     if (speak) say(speak);
   }
-  // spoken alerts (off until switched on in the header; the browser's own voice)
-  const said = {};
-  function say(text, force) {
-    if ((!voiceOn && !force) || !window.speechSynthesis) return;
-    const now = Date.now();
-    if (!force && said[text] && now - said[text] < 20000) return;
-    said[text] = now;
-    try { const u = new SpeechSynthesisUtterance(text); u.rate = 1.05; speechSynthesis.speak(u); } catch {}
-  }
-  let prev = null, prevEv = '';
-  function watch(f) {
-    if (!f || !f.frames) { prev = null; return; }
-    const v = f.vehicle && f.vehicle.state, a = f.actor || {}, st = a.state || {}, vi = a.vitals || {};
-    const q = v && v.quantum, fl = (v && v.flight) || {};
-    const where = st.location && st.location.hierarchy && st.location.hierarchy.length ? st.location.hierarchy[st.location.hierarchy.length - 1].name : '';
-    const c = st.contract && st.contract.details;
-    const o2 = gauge(vi.oxygen), hp = gauge(vi.health);
-    const now = {
-      ship: v ? v.name || v.class_name || 'a ship' : '', q: q ? q.state : '', qd: q && q.destination ? q.destination.name || q.destination.id : '',
-      landed: fl.state ? !!fl.state.is_landed : null, gear: fl.state ? fl.state.gear : '', mode: v && v.master_mode ? v.master_mode.mode : '',
-      hull: v ? v.health : null, sh: v ? shieldLevel(v) : null, where, arm: st.location ? !!st.location.armistice : null,
-      obj: c && c.objective ? c.objective.text : '', done: c ? c.done || 0 : null, title: c ? c.title : '', crime: st.crime_stat || 0, uec: st.uec, o2, hp,
-      warn: NG.warning(f),
-    };
-    const p = prev; prev = now;
-    // the last events part stays in every reading: only a new one is logged
-    const evj = JSON.stringify((f.events && f.events.list) || []), newEv = p && evj !== prevEv;
-    prevEv = evj;
-    if (newEv) for (const ev of (f.events && f.events.list) || []) {
-      const t = ev.type;
-      if (t === 'DEAD') logEvent('You died', 'bad'); else if (t === 'DOWNED') logEvent('You are downed', 'bad', 'You are downed');
-      else if (t === 'RESPAWN' || t === 'SPAWN') logEvent('Spawned', ''); else if (t === 'ENTER_SEAT') logEvent('Took a seat' + (now.ship ? ' in ' + now.ship : ''), '');
-      else if (t === 'LEAVE_SEAT') logEvent('Left the seat', '');
-    }
-    if (!p) return;
-    if (now.ship !== p.ship) logEvent(now.ship ? 'In ' + now.ship : 'Out of the ship', '');
-    if (now.q !== p.q) {
-      if (now.q === 'SPOOLING' || now.q === 'CALIBRATING') logEvent('Quantum spooling' + (now.qd ? ' to ' + now.qd : ''), '');
-      else if (now.q === 'TRAVELING') logEvent('Quantum jump' + (now.qd ? ' to ' + now.qd : ''), 'ok');
-      else if (p.q === 'TRAVELING') logEvent('Quantum jump finished' + (p.qd ? ' at ' + p.qd : ''), 'ok', 'Arrived');
-    }
-    if (now.landed != null && p.landed != null && now.landed !== p.landed) logEvent(now.landed ? 'Landed' : 'Took off', '');
-    if (now.gear && p.gear && now.gear !== p.gear && (now.gear === 'DEPLOYED' || now.gear === 'RETRACTED')) logEvent('Gear ' + words(now.gear), '');
-    if (now.mode && p.mode && now.mode !== p.mode) logEvent(words(now.mode).toUpperCase() + ' mode', '');
-    if (now.hull != null && p.hull != null) {
-      if (now.hull < 0.25 && p.hull >= 0.25) logEvent('Hull critical: ' + pct(now.hull), 'bad', 'Hull critical');
-      else if (now.hull < 0.5 && p.hull >= 0.5) logEvent('Hull damaged: ' + pct(now.hull), 'warn');
-    }
-    if (now.sh != null && p.sh != null && now.ship && now.ship === p.ship) {
-      if (now.sh < 0.1 && p.sh >= 0.1) logEvent('Shields down', 'bad', 'Shields down');
-      else if (now.sh < 0.3 && p.sh >= 0.3) logEvent('Shields low: ' + pct(now.sh), 'warn');
-    }
-    if (now.where && p.where && now.where !== p.where) logEvent('Now at ' + now.where, '');
-    if (now.arm != null && p.arm != null && now.arm !== p.arm) logEvent(now.arm ? 'Entered an armistice zone' : 'Left the armistice zone', now.arm ? 'ok' : 'warn');
-    if (now.title && now.title !== p.title) logEvent('Tracking: ' + now.title, '');
-    else if (now.obj && p.obj && now.obj !== p.obj) logEvent('New objective: ' + now.obj, '');
-    if (now.done != null && p.done != null && now.done > p.done && now.title === p.title) logEvent(`Objective done (${now.done})`, 'ok');
-    if (now.crime > p.crime) logEvent('Crime stat ' + now.crime, 'bad', 'Crime stat ' + now.crime);
-    if (now.uec != null && p.uec != null && now.uec !== p.uec) { const d = now.uec - p.uec; if (Math.abs(d) >= 1) logEvent(`${d > 0 ? '+' : '−'}${Math.abs(d).toLocaleString()} aUEC`, d > 0 ? 'ok' : ''); }
-    if (now.o2 != null && p.o2 != null && now.o2 < 0.25 && p.o2 >= 0.25) logEvent('Low oxygen: ' + pct(now.o2), 'bad', 'Low oxygen');
-    if (now.hp != null && p.hp != null && now.hp < 0.3 && p.hp >= 0.3) logEvent('Low health: ' + pct(now.hp), 'bad', 'Low health');
-    if (now.warn && now.warn !== p.warn) logEvent(now.warn, 'bad', now.warn.toLowerCase());
-  }
+  // spoken alerts (../shared/alert-voice.js; off until switched on in the header). On the PC that runs
+  // Dead Orbit the app says an alert itself when its own voice alerts are on, so this page keeps quiet.
+  let appVoice = null; // { on, who, vol, off }: Settings > Voice Alerts in Dead Orbit
+  const HERE = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+  const appSays = (id) => HERE && appVoice && appVoice.on && !appVoice.off.some((k) => AlertVoice.KINDS[k].includes(id));
+  function say(id) { if (voiceOn && !appSays(id)) AlertVoice.say(id); }
+  function useVoice() { AlertVoice.set({ on: voiceOn, muted: !!(appVoice && appVoice.muted), who: (appVoice && appVoice.who) || 'emma', vol: appVoice ? appVoice.vol : 0.9 }); }
+  const watch = FlightWatch.create(logEvent);
 
   // ---- crew: who is sharing where they are (Locations › Crew in Dead Orbit), SOS calls, timers ----
   let crew = [], timers = [], crewKnown = null;
   function crewSeen(list) {
     const ids = new Set(list.map((x) => x.kind + x.name + x.updated));
-    if (crewKnown) for (const x of list) if (x.kind === 'sos' && !crewKnown.has(x.kind + x.name + x.updated)) logEvent('SOS from ' + x.name + (x.note ? ': ' + x.note : ''), 'bad', 'S O S from ' + x.name);
+    if (crewKnown) for (const x of list) if (x.kind === 'sos' && !crewKnown.has(x.kind + x.name + x.updated)) logEvent('SOS from ' + x.name + (x.note ? ': ' + x.note : ''), 'bad', 'sos');
     crewKnown = ids;
   }
   const ago = (t) => { const m = Math.round((Date.now() - t) / 60e3); return !t ? '' : m < 1 ? 'now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
@@ -477,11 +422,12 @@
   const setTheme = (t) => { theme = THEMES.some((x) => x[0] === t) ? t : 'deck'; document.documentElement.dataset.theme = theme; localStorage.setItem('mfd.look', theme); };
   setTheme(theme);
   let voiceOn = localStorage.getItem('mfd.voice') === '1';
+  AlertVoice.base('/alert-voices/'); useVoice();
   function head() {
     const st = !conn ? ['', 'Offline'] : status.state === 'connected' ? ['live', 'Live'] : ['wait', status.state === 'no-game' ? 'No game' : 'Waiting'];
     const clock = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const h = `<span class="chip ${st[0]}"><i class="lamp"></i>${st[1]}</span><span class="clock">${clock}</span>` +
-      `<button data-voice class="${voiceOn ? 'on' : ''}" title="Spoken alerts: pull up, hull critical, shields down, low oxygen, SOS">${voiceOn ? 'Voice on' : 'Voice off'}</button>` +
+      `<button data-voice class="${voiceOn ? 'on' : ''}" title="Spoken alerts: pull up, hull critical, shields down, low oxygen, SOS${appVoice && appVoice.muted ? '. Muted in Dead Orbit: its speaker button or mute key brings them back' : ''}">${!voiceOn ? 'Voice off' : appVoice && appVoice.muted ? 'Voice muted' : 'Voice on'}</button>` +
       `<button data-pop title="Open this page in a window of its own">⧉</button>` +
       `<button data-theme-next title="Change the look">${esc((THEMES.find((x) => x[0] === theme) || THEMES[0])[1])}</button>`;
     if ($('head').dataset.h !== h) { $('head').dataset.h = h; $('head').innerHTML = h; }
@@ -521,7 +467,7 @@
   $('page').addEventListener('click', (e) => { const b = e.target.closest('[data-key]'); if (b && !b.disabled) pressButton(b); });
   const popOut = (p) => window.open(`${location.pathname}?k=${encodeURIComponent(key)}&page=${encodeURIComponent(p)}`, '_blank', 'popup,width=1000,height=560');
   $('head').addEventListener('click', (e) => {
-    if (e.target.closest('[data-voice]')) { voiceOn = !voiceOn; localStorage.setItem('mfd.voice', voiceOn ? '1' : '0'); if (voiceOn) say('Voice alerts on', true); $('head').dataset.h = ''; head(); return; }
+    if (e.target.closest('[data-voice]')) { voiceOn = !voiceOn; localStorage.setItem('mfd.voice', voiceOn ? '1' : '0'); useVoice(); if (voiceOn) AlertVoice.say('on', { force: true }); $('head').dataset.h = ''; head(); return; }
     if (e.target.closest('[data-pop]')) return popOut(page);
   });
   // right-click (or long-press) a tab: that page in a window of its own
@@ -540,6 +486,7 @@
   es.addEventListener('buttons', (e) => { buttons = JSON.parse(e.data) || null; soon(); });
   es.addEventListener('telemetry', (e) => { frame = JSON.parse(e.data); track.frame(frame); watch(frame); soon(); });
   es.addEventListener('crew', (e) => { const c = JSON.parse(e.data) || {}; crewSeen(c.crew || []); crew = c.crew || []; timers = c.timers || []; soon(); });
+  es.addEventListener('voice', (e) => { appVoice = JSON.parse(e.data) || null; useVoice(); $('head').dataset.h = ''; soon(); });
   es.addEventListener('telemetry-status', (e) => { status = JSON.parse(e.data) || {}; soon(); });
   es.addEventListener('nav-target', (e) => { target = JSON.parse(e.data); soon(); });
   es.addEventListener('showlocation', (e) => { fix(JSON.parse(e.data)); soon(); });

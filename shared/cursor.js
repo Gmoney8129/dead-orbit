@@ -57,10 +57,14 @@ window.ShipCursor = (() => {
   const toward = (a, b, step) => { const d = wrap(b - a); return Math.abs(d) <= step ? b : a + Math.sign(d) * step; };
   const lively = () => !document.body.classList.contains('no-motion');
 
+  // Something on the page that can be shot at (the 3D ship, data-range) hears where every shot lands.
+  let ranged = false;
+  const landed = (x, y, kind) => dispatchEvent(new CustomEvent('ship-shot', { detail: { x, y, kind } }));
   function classify(el) {
     if (el === lastTarget) return;
     lastTarget = el;
     const t = el && el.closest ? el : null;
+    ranged = !!(t && t.closest('[data-range]'));
     const was = hot, wasText = textMode;
     textMode = !!(t && t.closest(TEXT));
     let h = false;
@@ -85,7 +89,7 @@ window.ShipCursor = (() => {
     }
     lastMove = performance.now();
     classify(e.target);
-    if (downAt && Math.hypot(m.x - downAt.x, m.y - downAt.y) > 6) stopAuto(); // dragging, not strafing
+    if (downAt && !ranged && Math.hypot(m.x - downAt.x, m.y - downAt.y) > 6) stopAuto(); // dragging, not strafing
     wake();
   }, { passive: true });
   document.documentElement.addEventListener('mouseleave', () => { inside = false; stopAuto(); wake(); });
@@ -260,6 +264,7 @@ window.ShipCursor = (() => {
     rings.push({ x, y, t: 0, r: 55, life: 0.4, col: '255,170,80' });
     flashes.push({ x, y, t: 0 });
     for (const f of foes) if (f.hp > 0 && foeDist(f, x, y) < hitR(f) + 55) damage(f, 99);
+    landed(x, y, 'rail');
   }
   // ---- the gunship's heavy cannon (middle-click): one big shell, a bright tracer, that bursts on the
   // first enemy it meets or where you pointed ----
@@ -285,6 +290,7 @@ window.ShipCursor = (() => {
     rings.push({ x, y, t: 0, r: 40, life: 0.3, col: '255,240,220' });
     flashes.push({ x, y, t: 0 });
     for (const f of foes) if (f.hp > 0 && foeDist(f, x, y) < hitR(f) + 45) damage(f, 6);
+    landed(x, y, 'shell');
     if (window.FX) FX.sound('boom');
   }
   function stepShells(dt) {
@@ -340,6 +346,7 @@ window.ShipCursor = (() => {
       else if (!s.tgt && Math.hypot(tx - s.x, ty - s.y) < 16) {
         blast(s.x, s.y); s.done = true;
         for (const f of foes) if (f.hp > 0 && foeDist(f, s.x, s.y) < hitR(f) + 30) damage(f, 3);
+        landed(tx, ty, 'missile');
         if (window.FX) FX.sound('boom');
       } else if (s.t > 4) { blast(s.x, s.y); s.done = true; }
     }
@@ -398,7 +405,7 @@ window.ShipCursor = (() => {
         flashes.push({ x: l.x1, y: l.y1, t: 0 });
         burst(l.x1, l.y1, 7, 150, 0.35, 'r');
         const f = foes.find((o) => o.hp > 0 && lineHits(o, l.x0, l.y0, l.x1, l.y1));
-        if (f) damage(f);
+        if (f) damage(f); else landed(l.x1, l.y1, 'laser');
       }
     }
     stepFoes(dt);
@@ -1204,6 +1211,7 @@ window.ShipCursor = (() => {
       if (on) { draw(performance.now()); wake(); }
     },
     get paintCfg() { return { ...paintCfg }; },
+    wreck(x, y) { if (!on) return; boomFx(x, y, true); wake(); }, // the 3D ship blows up
     boomTest(x, y) { boomFx(x, y, true); wake(); }, // the Settings preview button
     // Settings → Starship: which ship you fly ('capital' is for donors; the caller checks).
     model(id) { const was = model; useModel(id); if (model !== was && on) { lasers.length = 0; draw(performance.now()); wake(); } },

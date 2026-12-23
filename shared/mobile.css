@@ -13,6 +13,8 @@
   .brand svg, .brand .app-logo { width: 34px; height: 34px; }
   .brand .name { font-size: 13px; letter-spacing: 0.22em; }
   .discord-btn { display: none; } /* in Settings on a phone */
+  .va-btn:not([hidden]) { display: flex; margin-left: auto; }
+  .va-btn:not([hidden]) ~ .presence-btn { margin-left: 0 !important; }
   .discord-btn + .presence-btn { margin-left: auto; }
   .crew-badge { padding: 4px; gap: 6px; }
   .crew-badge .who, .crew-badge > .insignia { display: none; }

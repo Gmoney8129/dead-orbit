@@ -51,6 +51,7 @@ Views.hangar = (() => {
       told.add(key);
       UI.toast(title, body);
       if (window.FX) FX.sound('alert');
+      if (window.AlertVoice) AlertVoice.say(key.startsWith('open') ? 'hangarOpen' : 'hangarSoon');
       App.call('hangar.notify', title, body).catch(() => {});
     };
     if (opens && st.alert > 0 && opens - now <= st.alert * 60e3 && opens - now > 0) say('pre' + Math.round(opens / 60e3), `Executive Hangar opens in ${Math.ceil((opens - now) / 60e3)} min`, `Opens at ${UI.fmt.time(opens)}. Head to PYAM now.`);

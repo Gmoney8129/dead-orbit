@@ -63,7 +63,25 @@ window.LookPanels = (() => {
       <div class="label" style="margin-top:14px">Sound for each alert</div>
       <div class="snd-list">${SOUND_EVENTS.map(([ev, l]) => `<div class="snd-row"><span>${l}</span><select class="holo" data-snd="${ev}">${SOUNDS.map(([k, n]) => `<option value="${k}" ${(s[ev] || 'default') === k ? 'selected' : ''}>${n}</option>`).join('')}</select><button class="btn-ghost" data-sndplay="${ev}" title="Play it">▶</button></div>`).join('')}</div>
       <p class="hint">Uses the Sound volume above. Console sound cues off silences these too.</p>
+      ${voiceRows(p)}
     </section>`;
+  }
+
+  // Spoken alerts (src/ui/shared/alert-voice.js)
+  const VOICE_KINDS = [['flight', 'Flight warnings', 'pull up, hull, shields, oxygen, arrived (needs the Game link)'], ['missions', 'Mission countdowns', 'and ten to one in Launch mode'], ['sos', 'SOS calls', ''], ['messages', 'Crew messages', 'announcements, requests and challenges too'], ['timers', 'Refinery and Executive Hangar', '']];
+  const myVoice = () => ({ on: false, muted: false, who: 'emma', vol: 0.9, off: [], ...(App.S.prefs.voice || {}) });
+  function voiceRows(p) {
+    const v = { on: false, who: 'emma', vol: 0.9, off: [], ...(p.voice || {}) }, web = App.S.boot.platform === 'web';
+    const tick = '<span class="box"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span>';
+    const key = web ? '' : ' or Ctrl+Shift+M in game';
+    return `<div class="label" style="margin:16px 0 8px">Voice alerts</div>
+      <label class="chk"><input type="checkbox" id="va-on" ${v.on ? 'checked' : ''}>${tick}Say alerts out loud</label>
+      <p class="hint" style="margin:4px 0 0 28px">To mute them for a while: the speaker in the top bar${key}.</p>
+      <div class="va" id="va" ${v.on ? '' : 'hidden'}>
+        <div class="va-who">${AlertVoice.VOICES.map(([id, n, d]) => `<button class="btn-ghost ${v.who === id ? 'on' : ''}" data-vawho="${id}" aria-pressed="${v.who === id}" title="Pick this voice and hear it"><b>${n}</b> ${d}</button>`).join('')}</div>
+        <label class="sl"><span>Voice volume</span><input type="range" id="va-vol" min="0" max="1" step="0.05" value="${v.vol}"><b>${Math.round(v.vol * 100)}%</b></label>
+        ${VOICE_KINDS.filter(([k]) => k !== 'flight' || !web).map(([k, n, d]) => `<label class="chk"><input type="checkbox" data-vakind="${k}" ${v.off.includes(k) ? '' : 'checked'}>${tick}${n}${d ? ` <small>${d}</small>` : ''}</label>`).join('')}
+      </div>`;
   }
 
   // Starship paint and weapons (src/ui/shared/cursor.js). Donor Gold and Rainbow RGB stay locked
@@ -154,7 +172,11 @@ window.LookPanels = (() => {
         Views.settings.render(root);
         if (window.ShipCursor && ShipCursor.on) ShipCursor.boomTest(innerWidth / 2, innerHeight / 2);
       } else if ('boomtest' in d) { if (window.ShipCursor && ShipCursor.on) ShipCursor.boomTest(innerWidth / 2, innerHeight / 2); else UI.toast('Explosions', 'Turn the starship cursor on to see it.', 'info'); }
-      else if (d.sndplay) { const v = root.querySelector(`[data-snd="${d.sndplay}"]`).value; const was = { ...(App.S.prefs.sounds || {}) }; FX.setCues({ ...was, [d.sndplay]: v }); FX.cue(d.sndplay); FX.setCues(was); }
+      else if (d.vawho) {
+        await save({ voice: { ...myVoice(), who: d.vawho } });
+        root.querySelectorAll('[data-vawho]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+        AlertVoice.set({ who: d.vawho }); AlertVoice.say('test', { force: true });
+      } else if (d.sndplay) { const v = root.querySelector(`[data-snd="${d.sndplay}"]`).value; const was = { ...(App.S.prefs.sounds || {}) }; FX.setCues({ ...was, [d.sndplay]: v }); FX.cue(d.sndplay); FX.setCues(was); }
     });
     box.addEventListener('input', (e) => {
       const t = e.target;
@@ -163,6 +185,7 @@ window.LookPanels = (() => {
         if (t.dataset.te === 'alpha') t.nextElementSibling.textContent = Math.round(t.value * 100) + '%';
         if (t.dataset.te !== 'name') preview();
       }
+      if (t.id === 'va-vol') { t.nextElementSibling.textContent = Math.round(t.value * 100) + '%'; AlertVoice.set({ vol: +t.value }); }
       if (t.id === 'bg-blur') { t.nextElementSibling.textContent = t.value + ' px'; const el = document.getElementById('bg-pic'); if (el) el.style.filter = `blur(${t.value}px)`; }
       if (t.id === 'bg-dim') { t.nextElementSibling.textContent = Math.round(t.value * 100) + '%'; const el = document.getElementById('bg-pic'); if (el) el.style.setProperty('--dim', t.value); }
     });
@@ -173,6 +196,9 @@ window.LookPanels = (() => {
       else if (t.id === 'bg-blur') save({ bgBlur: +t.value });
       else if (t.id === 'bg-dim') save({ bgDim: +t.value });
       else if (t.name === 'font') { root.querySelectorAll('.font-card').forEach((c) => c.classList.toggle('on', c.contains(t))); save({ font: t.value }); }
+      else if (t.id === 'va-on') { save({ voice: { ...myVoice(), on: t.checked } }); AlertVoice.set({ on: t.checked }); root.querySelector('#va').hidden = !t.checked; if (t.checked) AlertVoice.say('on', { force: true }); }
+      else if (t.id === 'va-vol') { save({ voice: { ...myVoice(), vol: +t.value } }); AlertVoice.say('test', { force: true }); }
+      else if (t.dataset.vakind) { const off = new Set(myVoice().off); off[t.checked ? 'delete' : 'add'](t.dataset.vakind); save({ voice: { ...myVoice(), off: [...off] } }); }
       else if (t.dataset.snd) save({ sounds: { ...(App.S.prefs.sounds || {}), [t.dataset.snd]: t.value } });
     });
   }

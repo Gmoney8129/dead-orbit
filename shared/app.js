@@ -109,6 +109,7 @@ window.App = (() => {
     if (!a || !a.id || (S.me && a.user_id === S.me.id)) return;
     if ((annShown && annShown.id === a.id) || annQueue.some((x) => x.id === a.id)) return;
     annQueue.push(a);
+    AlertVoice.say('announce');
     if (!annShown) showAnnouncement();
   }
   function showAnnouncement() {
@@ -159,6 +160,16 @@ window.App = (() => {
     }
     if (FX.setPicture) FX.setPicture(on);
   }
+  // the speaker in the top bar (when voice alerts are on): mutes them until pressed again
+  function paintVoice() {
+    const b = document.getElementById('va-btn'), v = S.prefs.voice || {}; if (!b) return;
+    b.hidden = !v.on; b.classList.toggle('muted', !!v.muted); b.setAttribute('aria-pressed', String(!!v.muted));
+    b.title = v.muted ? 'Voice alerts are muted: click to hear them again' : 'Mute voice alerts'; b.setAttribute('aria-label', b.title);
+    b.innerHTML = `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/>${v.muted ? '<path d="M16 9.5l5 5M21 9.5l-5 5"/>' : '<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.5a8 8 0 0 1 0 11"/>'}</svg>`;
+  }
+  async function muteVoice() {
+    try { S.prefs = await call('prefs.set', { voice: { ...(S.prefs.voice || {}), muted: !(S.prefs.voice || {}).muted } }); applyPrefs(); if (!S.prefs.voice.muted) AlertVoice.say('on', { force: true }); } catch (e) { toast('Voice alerts', e.message, 'error'); }
+  }
   function applyPrefs() {
     const p = S.prefs;
     Themes.setCustom(p.customThemes || []);
@@ -167,6 +178,8 @@ window.App = (() => {
     document.body.classList.toggle('font-clean', p.font === 'clean' || p.font === 'large');
     document.body.classList.toggle('font-large', p.font === 'large');
     if (FX.setCues) FX.setCues(p.sounds || {});
+    AlertVoice.set({ on: false, muted: false, who: 'emma', vol: 0.9, off: [], ...(p.voice || {}) });
+    paintVoice();
     paintPicture(p);
     FX.setMotion(p.motion !== false);
     FX.setSound(p.sound !== false);
@@ -524,8 +537,12 @@ window.App = (() => {
 
   function wire() {
     window.orbit.on('changed', scheduleReload);
+    { const b = document.getElementById('va-btn'); if (b) b.onclick = muteVoice; }
+    // muted or changed with the in-game key
+    window.orbit.on('voice', (v) => { if (!v || !S.prefs) return; S.prefs = { ...S.prefs, voice: v }; AlertVoice.set(v); paintVoice(); window.dispatchEvent(new CustomEvent('voice-prefs')); });
     window.orbit.on('alert', (a) => {
       FX.cue('countdown');
+      if (a.sec !== 0) AlertVoice.say(AlertVoice.LINES['t' + a.sec] ? 't' + a.sec : 'countdown'); else if (!Launch.isOpen()) AlertVoice.say('launch'); // Launch mode counts down itself
       toast(a.title, a.body, 'alert', a.eventId ? () => go('countdown', { id: a.eventId }) : null, 9000, true);
       const v = Views[S.view];
       if (v && v.onAlert) v.onAlert(a);
@@ -535,7 +552,7 @@ window.App = (() => {
     // refinery timers (src/logic/timers): Mining refreshes its list; a finished one pops up
     window.orbit.on('timers', (x) => {
       window.dispatchEvent(new CustomEvent('timers', { detail: x }));
-      if (x && x.done) { FX.cue('timers'); toast(x.title, x.body, 'alert', () => go('mining', { tab: 'timers' }), 10000, true); }
+      if (x && x.done) { FX.cue('timers'); AlertVoice.say('refinery'); toast(x.title, x.body, 'alert', () => go('mining', { tab: 'timers' }), 10000, true); }
     });
     // "Open in …" pressed in the in-game helper.
     window.orbit.on('goto', (o) => { if (o && o.view) go(o.view, o.params || {}); });
@@ -545,6 +562,7 @@ window.App = (() => {
       S.unread[m.channel] = (S.unread[m.channel] || 0) + 1;
       paintUnread();
       FX.cue('messages');
+      AlertVoice.say('message');
       toast(`${m.from} · ${m.channelName}`, m.body, 'info', () => go('comms', { channel: m.channel }), 6000, true);
     });
     window.orbit.on('announce', (a) => queueAnnouncement(a));
@@ -556,17 +574,22 @@ window.App = (() => {
     // a saved spot or HUD pins shared with the crew (src/logic/shares): screens showing the crew lists refresh
     window.orbit.on('share', (x) => {
       window.dispatchEvent(new CustomEvent('crew-share', { detail: x }));
-      if (x && x.kind === 'sos' && x.title) FX.cue('sos');
+      if (x && x.kind === 'sos' && x.title) { FX.cue('sos'); AlertVoice.say('sos'); }
       if (x && x.title) toast(x.title, x.body, x.kind === 'sos' ? 'alert' : 'info', () => go(x.kind === 'pins' ? 'mining' : 'locations', x.kind === 'spot' ? { tool: 'saved' } : ['live', 'sos', 'route'].includes(x.kind) ? { tool: 'crew' } : {}), x.kind === 'sos' ? 15000 : 8000, x.kind === 'sos');
     });
     window.orbit.on('challenge', (c) => {
       if (S.view === 'challenges' && Views.challenges.refresh) Views.challenges.refresh();
+      AlertVoice.say('challenge');
       toast(c.title, c.body, 'alert', () => go('challenges'), 8000);
     });
+    // the game's readings (Locations › Game link): hull, shields, ground, oxygen, said out loud
+    const flying = FlightWatch.create((text, level, line) => { if (line) AlertVoice.say(line); });
+    window.orbit.on('telemetry', flying);
     window.orbit.on('gamelog', (g) => { if (S.view === 'gamelog' && Views.gamelog.onLog) Views.gamelog.onLog(g); });
     window.orbit.on('request', (r) => {
       if (S.view === 'requests') { const v = Views.requests; if (v && v.refresh) v.refresh(); if (r.kind === 'new') call('requests.seen').catch(() => {}); }
       else if (r.kind === 'new') setRequestBadge((S.requestsNew || 0) + 1);
+      if (r.kind === 'new') AlertVoice.say('request');
       toast(r.title, r.body, r.kind === 'new' ? 'info' : 'alert', () => go('requests'), 7000);
     });
     window.orbit.on('lan-peers', (peers) => {

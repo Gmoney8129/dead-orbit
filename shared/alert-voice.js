@@ -1,0 +1,71 @@
+// Spoken alerts (window.AlertVoice), for the app and the cockpit screens. Every line below was
+// recorded once per voice with Kokoro (Apache 2.0; scripts/record-alert-voices.mjs) into
+// shared/alert-voices/<voice>/<line>.aac, so nothing is made up on the spot and nothing goes online.
+// A line with no recording is spoken by the system's own voice.
+(function (root) {
+  'use strict';
+  const LINES = {
+    // flying (the game's readings, src/ui/mfd/flight-watch.js)
+    pull: 'Pull up! Pull up!', sink: 'Sink rate!', low: 'Too low. Gear.', hull: 'Warning. Hull critical.', shields: 'Shields down!',
+    oxygen: 'Warning. Low oxygen.', health: 'Warning. Low health.', downed: 'You are downed.', arrived: 'Quantum jump complete. You have arrived.',
+    crime1: 'Crime stat, one.', crime2: 'Crime stat, two.', crime3: 'Crime stat, three.', crime4: 'Crime stat, four.', crime5: 'Crime stat, five.',
+    // missions
+    t604800: 'Mission countdown. Seven days to launch.', t259200: 'Mission countdown. Three days to launch.', t86400: 'Mission countdown. Twenty-four hours to launch.',
+    t43200: 'Mission countdown. Twelve hours to launch.', t3600: 'Mission countdown. One hour to launch.', t900: 'Mission countdown. Fifteen minutes to launch.',
+    countdown: 'Mission countdown alert.', launch: 'Launch! The mission is starting now.',
+    n10: 'Ten.', n9: 'Nine.', n8: 'Eight.', n7: 'Seven.', n6: 'Six.', n5: 'Five.', n4: 'Four.', n3: 'Three.', n2: 'Two.', n1: 'One.', liftoff: 'Liftoff!',
+    // the crew
+    sos: 'S.O.S. A crew member needs help.', message: 'New message.', announce: 'New announcement from command.', request: 'New crew request.', challenge: 'New challenge.',
+    // timers
+    refinery: 'Your refinery order is ready.', hangarSoon: 'The Executive Hangar opens soon.', hangarOpen: 'The Executive Hangar is open.',
+    // the switch and the settings' play button
+    on: 'Voice alerts on.', test: 'Dead Orbit online. All systems nominal.',
+  };
+  const VOICES = [['emma', 'Emma', 'British'], ['heart', 'Heart', 'American'], ['george', 'George', 'British'], ['michael', 'Michael', 'American'], ['atlas', 'Atlas', 'Ship AI']];
+  // what can be switched off by itself in Settings
+  const KINDS = {
+    flight: ['pull', 'sink', 'low', 'hull', 'shields', 'oxygen', 'health', 'downed', 'arrived', 'crime1', 'crime2', 'crime3', 'crime4', 'crime5'],
+    missions: ['t604800', 't259200', 't86400', 't43200', 't3600', 't900', 'countdown', 'launch', 'n10', 'n9', 'n8', 'n7', 'n6', 'n5', 'n4', 'n3', 'n2', 'n1', 'liftoff'],
+    sos: ['sos'], messages: ['message', 'announce', 'request', 'challenge'], timers: ['refinery', 'hangarSoon', 'hangarOpen'],
+  };
+  const URGENT = new Set(['pull', 'sink', 'hull', 'shields', 'sos', 'oxygen']); // these cut in; the rest wait their turn
+  if (typeof module === 'object' && module.exports) { module.exports = { LINES, VOICES, KINDS, URGENT }; return; }
+
+  const kindOf = {}; for (const [k, l] of Object.entries(KINDS)) for (const x of l) kindOf[x] = k;
+  let set = { on: false, muted: false, who: 'emma', vol: 0.9, off: [] }, base = 'shared/alert-voices/';
+  let player = null, now = null, queue = [];
+  const said = new Map();
+  // The browser's voice, for a line that can't be played
+  function speak(id, vol, done) {
+    const s = root.speechSynthesis; if (!s) return done();
+    try { const u = new SpeechSynthesisUtterance(LINES[id]); u.rate = 1.05; u.volume = vol; u.onend = u.onerror = done; s.speak(u); } catch { done(); }
+  }
+  function next() {
+    if (now || !queue.length) return;
+    const job = now = queue.shift(); let over = false;
+    const done = () => { if (over) return; over = true; clearTimeout(job.late); if (now === job) now = null; next(); };
+    job.stop = () => { over = true; clearTimeout(job.late); try { player.pause(); } catch {} if (root.speechSynthesis) speechSynthesis.cancel(); if (now === job) now = null; };
+    job.late = setTimeout(done, 9000); // never stuck on one line
+    // one player for all: a phone only lets a player that a tap started play by itself later
+    if (!player) player = new Audio();
+    player.onended = done; player.onerror = () => { if (!over) speak(job.id, job.vol, done); };
+    player.src = `${base}${job.who}/${job.id}.aac`; player.volume = job.vol;
+    const p = player.play(); if (p && p.catch) p.catch((e) => { if (!over && e.name !== 'AbortError' && !player.error) { if (e.name === 'NotAllowedError') done(); else speak(job.id, job.vol, done); } });
+  }
+  // say one line. force: the switch or a play button, whatever is set. -> whether it will be heard
+  function say(id, { force, who, again = 20000 } = {}) {
+    if (!LINES[id] || (!force && (!set.on || set.muted || set.off.includes(kindOf[id])))) return false;
+    const t = Date.now();
+    if (!force && said.has(id) && t - said.get(id) < again) return false;
+    said.set(id, t);
+    if (force || URGENT.has(id)) { queue = queue.filter((q) => URGENT.has(q.id)); if (now && (force || !URGENT.has(now.id))) now.stop(); }
+    queue.push({ id, who: who || set.who, vol: Math.max(0, Math.min(1, set.vol)) });
+    while (queue.length > 4) queue.splice(Math.max(0, queue.findIndex((q) => !URGENT.has(q.id))), 1); // old news
+    next(); return true;
+  }
+  root.AlertVoice = {
+    LINES, VOICES, KINDS, say,
+    set(v) { set = { ...set, ...v }; if (!set.on || set.muted) { queue = []; if (now) now.stop(); } },
+    get: () => ({ ...set }), base(b) { base = b; }, playing: () => (now ? now.id : null),
+  };
+})(typeof window === 'object' ? window : globalThis);

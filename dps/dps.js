@@ -1166,8 +1166,11 @@ Views.dps = (() => {
       ${sec('Flight blade and paint', groups.looks)}
 `;
     const seen3d = [];
-    walk(nodes, (n) => { const x = I[n.item]; if (x && x.cn && n.pp) seen3d.push([n.pp, x.cn]); });
-    if (window.Ship3D) Ship3D.mount(box, ship, seen3d, () => { if (SHIPS[st.ship] === ship && root.isConnected) paintShip(); });
+    // a Fixed SN Mount is erkul's name for "straight on the hardpoint": the game has no part for it, so its gun goes there
+    walk(nodes, (n) => { const x = I[n.item]; if (x && x.cn && n.pp) seen3d.push([n.pp.replace(/\/hardpoint_fixed_s\d+/g, ''), x.cn]); });
+    // what the 3D ship can take and what it is shot with (its own guns): the same numbers as the target practice
+    const range = { sh: t.hp || 0, hull: ship.hv || ship.hp || 0, dps: t.b || t.s || 0, mis: t.misN ? t.mis / t.misN : 0 };
+    if (window.Ship3D) Ship3D.mount(box, ship, seen3d, () => { if (SHIPS[st.ship] === ship && root.isConnected) paintShip(); }, range);
     paintCartBtn(ch);
     if (cart) cart.paint();
     st.pwPrev = null;

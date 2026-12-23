@@ -236,3 +236,10 @@ button.theme-card { font: inherit; color: inherit; text-align: left; }
 .gf-type { display: flex; gap: 8px; margin: 10px 0; }
 .gf-type input { flex: 1; min-width: 0; }
 #gf-auto[hidden] { display: none; }
+
+/* Voice alerts */
+.va { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 0 28px; }
+.va[hidden] { display: none; }
+.va-who { display: flex; flex-wrap: wrap; gap: 6px; }
+.va-who .on { border-color: var(--accent); color: var(--accent); }
+.va small { opacity: .65; margin-left: 4px; }

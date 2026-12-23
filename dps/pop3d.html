@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:" />
+  <title>Dead Orbit 3D ship</title>
+  <!-- The DPS Calculator's 3D ship in a window of its own (main.js opens it). The calculator sends it the
+       ship and its parts after every swap; ship3d.js draws it, the same as in the calculator. -->
+  <link rel="stylesheet" href="../../../node_modules/@fontsource/exo-2/400.css" />
+  <link rel="stylesheet" href="../../../node_modules/@fontsource/exo-2/600.css" />
+  <link rel="stylesheet" href="../shared/styles.css" />
+  <link rel="stylesheet" href="dps.css" />
+  <link rel="stylesheet" href="pop3d.css" />
+</head>
+<body class="pop3d">
+  <div class="spic-head"><div data-ship3d></div></div>
+  <script src="pop3d-boot.js"></script>
+  <script src="../shared/themes.js"></script>
+  <script src="../shared/cursor.js"></script>
+  <script src="../mfd/holo3d.js"></script>
+  <script src="ship3d.js"></script>
+  <script src="pop3d.js"></script>
+</body>
+</html>

@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.57.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.58.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.58](#whats-new-in-158): voice alerts with real voices, doors that open, pop out and shoot the 3D ship
 - [What's new in 1.57](#whats-new-in-157): the Idris-P's railgun and laser, and the stuck direction marker fixed
 - [What's new in 1.56](#whats-new-in-156): the Prospector's mining arm and drill and the Origin 100 series' nose bay in 3D
 - [What's new in 1.55](#whats-new-in-155): the guns you fit on the 3D ship, whole gun models, choose your Star Citizen folder, 3D fixes
@@ -77,6 +78,16 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.58
+
+- **Voice alerts in the app, with real voices.** Settings › Font & Sounds › Voice alerts: pick Emma, Heart, George, Michael or Atlas (Dead Orbit's own deep ship AI voice), and Dead Orbit says flight warnings (pull up, hull critical, shields down, low oxygen, arrived; needs the Game link), mission countdowns, SOS calls, crew messages, finished refinery orders and the Executive Hangar opening. Each kind can be switched off. The cockpit screens use the same voice. Off until you switch it on.
+- **Mute them any time**: the speaker in the top bar, or **Ctrl+Shift+M** in game. It mutes the cockpit screens too.
+- **Doors, ramps and hangars on the 3D ships are closed, and open.** They were holes you could see through. Click one to open it, or use **Open doors** for all of them; they move the way they do in the game.
+- **Pop out the 3D ship** into its own window, next to the one in the calculator. It follows every part you swap, can stay in front, and remembers its place.
+- **Shoot the 3D ship.** Press **Shoot** and fire with your cursor: the shield goes first, side by side on ships with quadrant shields, then the hull scorches and the ship blows up. It takes its own guns' damage, sped up or slowed down so it lasts about 8 seconds.
+- **The parts in the Idris-P's size 10 nose slot show on the 3D ship**: the laser, the railgun and the torpedo launcher.
+- The cockpit screens' Crew panel and refinery timers were always empty. They work now.
 
 ## What's new in 1.57
 
@@ -909,6 +920,7 @@ node scripts/make-schema-sql.js
 
 - **Model:** SmolLM2-135M-Instruct, Q4_K_M GGUF (105 MB, Apache 2.0), from huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF, sha256 `2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d`. Kept in `models\` (git-ignored) and shipped as `resources\models` (extraResources).
 - **Engine:** node-llama-cpp (MIT), CPU only, in the main process (`src/logic/ai/brain.js`, IPC `ai`). Its binaries are unpacked from the asar (`asarUnpack`). Install with `npm install --omit=optional` plus `@node-llama-cpp/win-x64`, so the CUDA and Vulkan builds are not pulled in.
+- **Spoken alerts:** recorded with Kokoro-82M (hexgrad, Apache 2.0). Only the recordings are in the app; `scripts/record-alert-voices.mjs` and `scripts/pack-alert-voices.js` make them.
 - **Voice model:** Whisper tiny English (OpenAI, MIT), the 8-bit ONNX export from huggingface.co/Xenova/whisper-tiny.en (`onnx/encoder_model_quantized.onnx`, `onnx/decoder_model_merged_quantized.onnx` and the JSON/tokenizer files beside them, about 42 MB). Kept in `models\whisper-tiny.en` (git-ignored).
 - **Voice engine:** transformers.js (`@huggingface/transformers`, Apache 2.0) with ONNX Runtime Web (MIT), CPU WebAssembly build, single-threaded, in the page (`src/ui/voice/voice.js`). Recording stops on a moment of quiet; the transcript is matched by sound against `Search.names()` so Star Citizen names come out right. Answers are read with the browser's `speechSynthesis`. The phone app's service worker keeps the voice files in their own cache (`deadorbit-voice-…`), fetched on first use, so app updates don't download them again.
 - **How it's used:** a model this small invents facts when it writes freely, so it never writes the answer. It turns the question into a meaning vector to tell what is being asked when cue words don't settle it. Search finds the thing, and `src/ui/shared/assistant.js` writes the answer from the app's data.

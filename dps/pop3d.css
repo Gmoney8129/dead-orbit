@@ -1,0 +1,5 @@
+/* The 3D ship's own window */
+body.pop3d { margin: 0; height: 100vh; overflow: hidden; background: #05060a; }
+body.pop3d .spic-head { position: fixed; inset: 0; margin: 0; padding: 0; border: 0; display: block; max-width: none; }
+body.pop3d [data-ship3d] { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; aspect-ratio: auto; border: 0; border-radius: 0; }
+body.pop3d .d3 { border: 0; border-radius: 0; }

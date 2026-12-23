@@ -1,6 +1,7 @@
 // The DPS Calculator's 3D ship (window.Ship3D): the ship you picked, drawn from the player's own game
 // files (src/core/ship-model.js, desktop app), in its own kind of shield. Turn it, zoom in on it, move
-// it about, or give it the whole window. No game on this PC, or on a phone: the picture stays.
+// it about, open its doors, shoot at it, or give it the whole window or a window of its own (pop3d.html,
+// which runs this same script). No game on this PC, or on a phone: the picture stays.
 (function () {
   'use strict';
   const shapes = new Map(); // ship name -> { buf, faces } | null; the last few looked at
@@ -8,6 +9,8 @@
   let on = true, spin = true, shield = true, guns = true;
   try { on = localStorage.getItem('dp.3d') !== '0'; spin = localStorage.getItem('dp.3dspin') !== '0'; shield = localStorage.getItem('dp.3dshield') !== '0'; guns = localStorage.getItem('dp.3dparts') !== '0'; } catch {}
   const keep = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch {} };
+  const POP = !!window.POP3D; // this is the window of its own
+  let popped = false; // and the main window: that one is open
   const KIND = { 1: 'Bubble shield · one round the whole ship', 4: 'Quadrant shields · one for each side' };
 
   function colours() {
@@ -24,9 +27,12 @@
         <button data-d3="in" title="Zoom in" aria-label="Zoom in">+</button><button data-d3="out" title="Zoom out" aria-label="Zoom out">−</button>
         <button data-d3="reset" title="Back to the whole ship (or double click it)">Reset</button>
         <button data-d3="spin" title="Turn slowly by itself">Spin</button><button data-d3="parts" title="Show the guns, turrets, missiles and other parts you fitted">Parts</button><button data-d3="shield" title="Show its shield">Shield</button>
-        <button data-d3="big" title="Use the whole window (Esc to close)">⛶ Big</button><button data-d3="pic" title="Back to the picture">Picture</button>
+        <button data-d3="doors" title="Open or close every door, ramp and hangar door (or click one on the ship)" hidden>Open doors</button>
+        <button data-d3="shoot" title="Shoot at the ship with your cursor: its shield goes first, then its hull">Shoot</button>
+        ${POP ? '<button data-d3="pin" title="Keep this window in front of the others">Keep in front</button>' : `<button data-d3="big" title="Use the whole window (Esc to close)">⛶ Big</button><button data-d3="pop" title="Also show it in a window of its own: put that on another screen and watch the parts change as you swap them">⧉ Pop out</button><button data-d3="pic" title="Back to the picture">Picture</button>`}
       </div>
-      <div class="d3-foot"><span>Drag to turn · wheel to zoom · right-drag to move</span><span>Shape from your game files · © Cloud Imperium</span></div>`;
+      <div class="d3-hud" hidden></div><div class="d3-tip" hidden></div>
+      <div class="d3-foot"><span class="d3-how"></span><span>Shape from your game files · © Cloud Imperium</span></div>`;
     const c = el.querySelector('canvas');
     try { view = window.Holo3D && Holo3D.create(c, { controls: true, solid: true }); } catch (e) { console.warn('3D ship: ' + e.message); }
     if (!view) { off = true; el = null; return false; }
@@ -34,19 +40,133 @@
       const b = e.target.closest('[data-d3]'); if (!b) return;
       const d = b.dataset.d3;
       if (d === 'in') view.zoomBy(1.5); else if (d === 'out') view.zoomBy(1 / 1.5); else if (d === 'reset') view.reset();
-      else if (d === 'spin') { spin = !spin; keep('dp.3dspin', spin); } else if (d === 'shield') { shield = !shield; keep('dp.3dshield', shield); }
+      else if (d === 'spin') { spin = !spin; keep('dp.3dspin', spin); } else if (d === 'shield') { shield = !shield; keep('dp.3dshield', shield); hud(); }
       else if (d === 'parts') { guns = !guns; keep('dp.3dparts', guns); }
+      else if (d === 'doors') { const l = view.doors(), open = l.some((x) => !x.open); view.door(null, open); }
+      else if (d === 'shoot') aim(!gun.on);
+      else if (d === 'pin') { pinned = !pinned; App.call('game.pop3dPin', pinned).catch(() => {}); }
+      else if (d === 'pop') { if (popped) App.call('game.pop3dClose').catch(() => {}); else popOut(); }
       else if (d === 'big') grow(!big); else if (d === 'pic') { grow(false); set(false); }
       lights();
     });
-    c.addEventListener('keydown', (e) => { const f = { '+': 1.25, '=': 1.25, '-': 0.8 }[e.key]; if (f) { e.preventDefault(); view.zoomBy(f); } });
+    c.addEventListener('keydown', (e) => {
+      const f = { '+': 1.25, '=': 1.25, '-': 0.8 }[e.key], t = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] }[e.key];
+      if (f) { e.preventDefault(); view.zoomBy(f); } else if (t) { e.preventDefault(); view.turn(...t); }
+    });
+    hands(c);
     return true;
   }
+
+  // ---- doors: point at one to see what it is, click it to open or close it
+  const tip = (t) => { const b = el && el.querySelector('.d3-tip'); if (!b) return; b.hidden = !t; if (t) b.textContent = t; };
+  function hands(c) {
+    let down = null, looked = 0;
+    c.addEventListener('pointerdown', (e) => { down = e.button === 0 ? [e.clientX, e.clientY] : null; });
+    c.addEventListener('pointerup', (e) => {
+      const d = down; down = null;
+      if (gun.on || !d || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 5 || !view.doors().length) return;
+      const hit = view.pick(e.clientX, e.clientY); if (!hit || !hit.door) return;
+      view.door(hit.door); point(hit.door); lights();
+    });
+    c.addEventListener('pointermove', (e) => {
+      const now = performance.now(); if (gun.on || e.buttons || now - looked < 110 || !view.doors().length) return;
+      looked = now; const hit = view.pick(e.clientX, e.clientY); point(hit && hit.door);
+    });
+    c.addEventListener('pointerleave', () => point(null));
+    // shots: the starship cursor's own (cursor.js says where they land), or with it off the plain mouse button
+    let hold = null, at = [0, 0];
+    const stop = () => { clearInterval(hold); hold = null; };
+    c.addEventListener('pointerdown', (e) => {
+      if (!gun.on || e.shiftKey || e.button || (window.ShipCursor && ShipCursor.on)) return;
+      at = [e.clientX, e.clientY]; shot(...at, 'laser'); stop(); hold = setInterval(() => (gun.on && c.isConnected ? shot(...at, 'laser') : stop()), 110);
+    });
+    c.addEventListener('pointermove', (e) => { at = [e.clientX, e.clientY]; });
+    for (const n of ['pointerup', 'pointercancel']) c.addEventListener(n, stop);
+  }
+  function point(id) {
+    const d = id && view.doors().find((x) => x.id === id);
+    view.hot(d ? id : null); el.querySelector('canvas').style.cursor = d ? 'pointer' : '';
+    tip(d ? `${d.name || 'Door'} · click to ${d.open ? 'close' : 'open'}` : '');
+  }
+  // 'hardpoint_door_rear_left' -> 'Rear left door'
+  function doorName(mount) {
+    let w = String(mount || '').split('/').pop().replace(/^hardpoint_/, '').split(/[_\s]+/).filter((x) => x && !/^(ext|exterior|scitem|helper|entity|\d+)$/.test(x)).map((x) => ({ l: 'left', r: 'right', door: 'door', cargodoor: 'cargo door', cargoramp: 'cargo ramp', fuelport: 'fuel port', baydoor: 'bay door', sidedoor: 'side door' }[x] || x));
+    if (w.includes('fuel') && !w.includes('port')) w.push('port');
+    const what = ['ramp', 'hatch', 'lift', 'elevator', 'door', 'port', 'collar', 'airlock'].find((x) => w.includes(x)) || (/(door|ramp|port)$/.test(w[w.length - 1] || '') ? '' : 'door');
+    w = [...w.filter((x) => x !== what), ...(what ? [what] : [])];
+    const s = w.join(' '); return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
+  // ---- shooting at it. It is shot with its own guns' damage, against its own shield and hull, only at
+  // another speed: whatever it is, it goes down in about 8 seconds (the panel says how much faster or slower).
+  const gun = { on: false, sides: [], hull: 1, dead: 0, downs: 0, last: 0, tick: null };
+  const SIDES = { 1: ['Shield'], 4: ['Front', 'Back', 'Left', 'Right'] }, SECS = 8;
+  let ship0 = null, nums = {}, pinned = false;
+  const calm = () => document.body.classList.contains('no-motion') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const force = () => {
+    const n = gun.sides.length, sh = n ? (nums.sh || 0) / n : 0, hull = nums.hull || 1000, dps = nums.dps || 600, own = !!nums.dps;
+    return { sh, hull, dps, own, fast: Math.max(0.05, (sh + hull) / dps / SECS) };
+  };
+  const levels = () => { view.set({ faces: gun.sides, hull: gun.hull, colors: gun.col }); };
+  function mend() { gun.sides = gun.sides.map(() => 1); gun.hull = 1; gun.dead = 0; view.clean(); levels(); hud(); }
+  function aim(b) {
+    gun.on = b; view.aim(b); point(null); if (b) shield = true; // you shoot what you see; switch it off to shoot the bare hull
+    const c = el.querySelector('canvas'); c.toggleAttribute('data-range', b); el.classList.toggle('shoot', b);
+    clearInterval(gun.tick); gun.tick = null;
+    if (b) gun.tick = setInterval(beat, 200); else { gun.downs = 0; mend(); }
+    hud(); lights();
+  }
+  // 5 seconds without a hit and the shield comes back, as in the game
+  function beat() {
+    if (!el || !el.isConnected) return;
+    if (!gun.dead && gun.sides.some((x) => x < 1) && performance.now() - gun.last > 5000) { gun.sides = gun.sides.map((x) => Math.min(1, x + 0.05)); levels(); hud(); }
+  }
+  function shot(x, y, kind) {
+    if (!gun.on || gun.dead || !view || !el || !el.isConnected) return;
+    const top = document.elementFromPoint(x, y); if (top !== el.querySelector('canvas')) return;
+    const hit = view.pick(x, y, { shield }); if (!hit) return;
+    const f = force(), hurt = (kind === 'missile' ? Math.max(nums.mis || 0, f.dps * 1.2) : f.dps * ({ rail: 2.5, shell: 1.5 }[kind] || 0.11)) * f.fast;
+    gun.last = performance.now();
+    if ('shield' in hit) { gun.sides[hit.shield] = Math.max(0, gun.sides[hit.shield] - hurt / (f.sh || 1)); if (gun.sides[hit.shield] < 0.004) gun.sides[hit.shield] = 0; view.struck(hit.shield); }
+    else { gun.hull = Math.max(0, gun.hull - hurt / f.hull); view.mark(hit.p, kind === 'laser' ? 1 : 2); if (gun.hull < 0.004) down(); }
+    levels(); hud();
+  }
+  function down() {
+    gun.hull = 0; gun.dead = performance.now(); gun.downs++;
+    const boom = () => { if (window.ShipCursor && ShipCursor.on && ShipCursor.wreck) { const [x, y] = view.middle(); ShipCursor.wreck(x, y); } if (window.FX) FX.sound('boom'); };
+    boom();
+    const mine = gun.dead, quick = calm(), step = () => {
+      if (gun.dead !== mine || !view) return;
+      const t = (performance.now() - mine) / 1000;
+      if (t < 1.5) view.blow(quick ? 1 : t / 1.5); else if (t < 2.6) view.blow(1);
+      else if (t < 3.6 && !quick) { if (gun.hull === 0) { gun.hull = 1; gun.sides = gun.sides.map(() => 1); view.clean(); levels(); hud(); } view.blow(1 - (t - 2.6)); }
+      else { mend(); return; }
+      requestAnimationFrame(step);
+    };
+    setTimeout(() => { if (gun.dead === mine && !quick) boom(); }, 260);
+    step();
+  }
+  function hud() {
+    const h = el && el.querySelector('.d3-hud'); if (!h) return;
+    h.hidden = !gun.on; if (!gun.on) return;
+    const f = force(), row = (n, v, k) => `<div class="d3-lv${v <= 0 ? ' gone' : v < 0.25 ? ' low' : ''}"><span>${n}</span><i><b style="width:${(v * 100).toFixed(1)}%"></b></i><em>${Math.round(v * k).toLocaleString('en-US')}</em></div>`;
+    const names = SIDES[gun.sides.length] || [], sides = shield ? gun.sides : [];
+    h.innerHTML = `${sides.map((v, i) => row(names[i], v, f.sh)).join('')}${row('Hull', gun.hull, f.hull)}<p>${gun.dead && gun.hull === 0 ? 'Destroyed' : f.own ? `Its own guns: ${Math.round(f.dps).toLocaleString('en-US')} dps` : 'It has no guns: 600 dps'}${f.fast >= 1.5 ? `, ${Math.round(f.fast).toLocaleString('en-US')}× faster` : f.fast <= 0.67 ? `, ${Math.round(1 / f.fast)}× slower` : ''}${gun.downs ? ` · ${gun.downs} shot down` : ''}</p>`;
+  }
+  addEventListener('ship-shot', (e) => { const d = e.detail || {}; shot(d.x, d.y, d.kind); });
+
+  // ---- a window of its own, which follows every swap made here
+  const forPop = () => ({ ship: { n: ship0.n, cn: ship0.cn || '', sf: ship0.sf || 0 }, parts: latest, range: nums });
+  function popOut() { App.call('game.pop3d', forPop()).then((ok) => { popped = !!ok; lights(); }).catch((e) => { if (window.UI && UI.toast) UI.toast('Pop out', e.message, 'warn'); }); }
+  if (!POP && window.orbit && orbit.on) orbit.on('pop3d', (m) => { popped = !!(m && m.open); lights(); });
   function lights() {
     if (!view) return;
     view.show({ spin, shield, parts: guns });
-    for (const [k, v] of [['spin', spin], ['parts', guns], ['shield', shield], ['big', big]]) { const b = el.querySelector(`[data-d3="${k}"]`); b.classList.toggle('on', v); b.setAttribute('aria-pressed', String(v)); }
-    el.querySelector('[data-d3="big"]').textContent = big ? '✕ Close' : '⛶ Big';
+    const ds = view.doors(), dz = el.querySelector('[data-d3="doors"]'), shut = ds.some((x) => !x.open);
+    dz.hidden = !ds.length; dz.textContent = shut ? 'Open doors' : 'Close doors';
+    el.querySelector('.d3-how').textContent = gun.on ? 'Hold the button to shoot · Shift+drag or the arrow keys turn it · wheel to zoom' : `Drag to turn · wheel to zoom · right-drag to move${ds.length ? ' · click a door to open it' : ''}`;
+    for (const [k, v] of [['spin', spin], ['parts', guns], ['shield', shield], ['big', big], ['doors', ds.some((x) => x.open)], ['shoot', gun.on], ['pop', popped], ['pin', pinned]]) { const b = el.querySelector(`[data-d3="${k}"]`); if (!b) continue; b.classList.toggle('on', v); b.setAttribute('aria-pressed', String(v)); }
+    if (!POP) { el.querySelector('[data-d3="big"]').textContent = big ? '✕ Close' : '⛶ Big'; el.querySelector('[data-d3="pop"]').textContent = popped ? '⧉ Close pop-out' : '⧉ Pop out'; }
   }
   const esc = (e) => { if (e.key === 'Escape' && big) { e.stopPropagation(); e.preventDefault(); grow(false); lights(); } };
   // the whole window: out of the panel (its effects would trap it), then back to its place
@@ -73,7 +193,8 @@
       if (late()) return;
       const now = performance.now(), at = new Map(parts.map(([q, c]) => [q, c]));
       was = { n: ship.n, at };
-      view.put(f.at.map(([k, m, i]) => ({ key: k, m, hull: i < 0, fresh: before && i >= 0 && before.get(parts[i][0]) !== parts[i][1] ? now : 0 })));
+      view.put(f.at.map(([k, m, i, q]) => ({ key: k, m, hull: i < 0, name: i < 0 ? doorName(q) : '', fresh: before && i >= 0 && before.get(parts[i][0]) !== parts[i][1] ? now : 0 })));
+      lights();
     } catch (e) { if (!late()) listKey = ''; console.warn('3D parts: ' + e.message); }
   }
   const bytes = (d) => { const u = d instanceof Uint8Array ? d : new Uint8Array(d.data || d); return u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength); };
@@ -84,17 +205,19 @@
     if (big) { /* it stays in front; the panel behind it was redrawn */ } else slot.append(el);
     if (shown !== ship.n) {
       shown = ship.n; listKey = ''; was = null; view.load(data.buf); view.reset();
-      view.set({ faces: ship.sf === 4 ? [1, 1, 1, 1] : ship.sf === 1 ? [1] : [], hull: 1, colors: colours() });
+      gun.sides = ship.sf === 4 ? [1, 1, 1, 1] : ship.sf === 1 ? [1] : []; gun.downs = 0; gun.col = colours(); mend();
       el.querySelector('.d3-kind').textContent = KIND[ship.sf] || 'No shield';
       el.querySelector('[data-d3="shield"]').hidden = !ship.sf;
-    } else view.set({ faces: ship.sf === 4 ? [1, 1, 1, 1] : ship.sf === 1 ? [1] : [], hull: 1, colors: colours() });
+    } else { gun.col = colours(); levels(); hud(); }
     lights();
     dress(ship, parts);
   }
   // after the calculator drew a ship: root holds [data-ship3d] round its picture; again() draws it once more.
   // parts: what is fitted, [[mount path, the part's class name]]
-  function mount(root, ship, parts, again) {
-    latest = parts;
+  // range: what it can take and deal, for the shooting ({ sh: shield, hull, dps, mis: one missile })
+  function mount(root, ship, parts, again, range) {
+    latest = parts; ship0 = ship; nums = range || {};
+    if (popped) App.call('game.pop3d', { ...forPop(), follow: true }).catch(() => {});
     slot = root.querySelector('[data-ship3d]'); repaint = again; wanted = ship.n;
     if (!slot || off || !window.Holo3D || (App.S.boot && App.S.boot.platform === 'web')) return;
     if (!on) { slot.insertAdjacentHTML('beforeend', '<button class="d3-open" title="See this ship in 3D">3D</button>'); slot.querySelector('.d3-open').onclick = () => set(true); return; }

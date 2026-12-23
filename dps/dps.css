@@ -416,3 +416,14 @@
 .d3-open { position: absolute; top: 8px; right: 8px; font-weight: 700; }
 .d3-wait { position: absolute; top: 8px; right: 8px; padding: 3px 9px; border-radius: 8px; background: rgba(4, 10, 18, 0.78); color: var(--muted); font-size: 11px; }
 .d3.big { position: fixed; inset: 0; z-index: 9000; border-radius: 0; border: 0; background: radial-gradient(ellipse at 50% 55%, #0a1a2a, #03070e 75%); -webkit-app-region: no-drag; }
+/* the 3D ship: doors, and shooting at it */
+.d3.shoot canvas { cursor: crosshair; }
+.d3-tip { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); padding: 4px 11px; border-radius: 999px; background: rgba(4, 10, 18, 0.86); border: 1px solid rgba(var(--accent-rgb), 0.4); color: var(--text); font-size: 12px; white-space: nowrap; pointer-events: none; }
+.d3-hud { position: absolute; left: 12px; bottom: 30px; width: min(250px, 46%); display: grid; gap: 4px; padding: 9px 11px; border-radius: 10px; background: rgba(4, 10, 18, 0.72); border: 1px solid rgba(var(--accent-rgb), 0.22); font-size: 11px; pointer-events: none; }
+.d3-hud[hidden], .d3-tip[hidden] { display: none; }
+.d3-lv { display: grid; grid-template-columns: 42px 1fr 56px; align-items: center; gap: 8px; }
+.d3-lv span { color: var(--muted); } .d3-lv em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+.d3-lv i { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.09); overflow: hidden; }
+.d3-lv b { display: block; height: 100%; background: var(--accent); }
+.d3-lv.low b { background: var(--bad); } .d3-lv.gone span, .d3-lv.gone em { color: var(--bad); }
+.d3-hud p { margin: 3px 0 0; color: var(--muted); font-size: 10.5px; }
