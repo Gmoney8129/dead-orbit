@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.50.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.51.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.51](#whats-new-in-151): Linux on Wayland loads again (native by default), Overlay on Wayland as a choice that turns itself off if it can't start
 - [What's new in 1.50](#whats-new-in-150): the built-in AI on Linux, the Linux overlay finds the game more often and stays over full-screen games on KDE, start-up says what it waits on, an overlay test button, a whole-screen fallback
 - [What's new in 1.49](#whats-new-in-149): the overlay over the game, its hotkeys and the second screen's buttons on Linux
 - [What's new in 1.48](#whats-new-in-148): SOS, refinery timers, 30-second location updates, crew directions; overlay layouts and profiles, your own themes, pictures, fonts and sounds, profile cards, dashboard widgets, a quick actions bar, ship paint and weapons, a music player
@@ -70,6 +71,12 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.51
+
+- **Linux on Wayland: the window loads again.** On some Wayland desktops (a KDE Plasma PC in 1.49 and 1.50) Dead Orbit's window couldn't draw on XWayland and never got past the loading screen. On Wayland it now runs natively by default.
+- **Overlay on Wayland** (Locations › Game link, Wayland desktops): the overlay needs Dead Orbit on XWayland, so it is a choice that restarts the app. If the window doesn't start within 25 seconds there, Dead Orbit turns it off by itself, starts natively again and says so.
+- Hotkeys on native Wayland go through the desktop's global shortcuts portal.
 
 ## What's new in 1.50
 
@@ -179,7 +186,7 @@ Dead Orbit 1.13 and later on Windows update themselves to 1.48. No crew server S
 - **The game link works on more PCs.**
   - **Star Citizen installed anywhere:** Dead Orbit reads the RSI Launcher's own log to see which folder it installed and launches the game from, so a game on any drive or in any folder is found by itself. The Game Log tab's folder box still works for anything unusual.
   - **Linux:** the game is found in every usual setup: the LUG helper / Lutris (~/Games), Lutris prefixes, Bottles (including Flatpak), Steam (Proton), Heroic and a WINEPREFIX of your own, including a custom game folder inside one. Telemetry, /showlocation, directions, distances and the second screen's readings work there.
-    - The overlay over the game, its hotkeys and the second screen's buttons work on Linux too, on X11 and on Wayland desktops (Dead Orbit and the game both run on XWayland there). They need the X11 tools `xprop` and `xwininfo` (Debian/Ubuntu/Mint: `sudo apt install x11-utils`; Fedora: `sudo dnf install xprop xwininfo`; Arch: `sudo pacman -S xorg-xprop xorg-xwininfo`), plus `xdotool` for the second screen's buttons. Play in Borderless or Windowed mode. Steam Deck Game Mode (gamescope) is best effort. Locations › Game link says what's missing if it can't follow the game. Starting Dead Orbit with `DEADORBIT_WAYLAND=1` keeps it on native Wayland, without the overlay.
+    - The overlay over the game, its hotkeys and the second screen's buttons work on Linux too, on X11 desktops, and on Wayland desktops with **Overlay on Wayland** turned on in Locations › Game link (Dead Orbit then runs on XWayland, like the game). They need the X11 tools `xprop` and `xwininfo` (Debian/Ubuntu/Mint: `sudo apt install x11-utils`; Fedora: `sudo dnf install xprop xwininfo`; Arch: `sudo pacman -S xorg-xprop xorg-xwininfo`), plus `xdotool` for the second screen's buttons. Play in Borderless or Windowed mode. Steam Deck Game Mode (gamescope) is best effort. Locations › Game link says what's missing if it can't follow the game. Starting Dead Orbit with `DEADORBIT_WAYLAND=1` keeps it on native Wayland, without the overlay.
   - **Scaled displays:** the overlay and the scan reader now line up with the game when Windows display scaling is 125 %, 150 % or more, and in Windowed mode they cover the game's picture, not its title bar.
 - **The scan reader sees blue numbers on pale rocks.** It looks at how blue the text is as well as how bright, so a signature over a light-coloured rock or a bright patch is read too.
 - **The Discord bot knows scan numbers:** ask `/ask I scanned 7770` and it says 2 Agricium rocks.
@@ -528,11 +535,11 @@ Unpack `DeadOrbit-linux-x64.tar.gz`, open a terminal in the `DeadOrbit` folder a
 
 Also good to know:
 
-- X11 and Wayland desktops both work (on Wayland, Dead Orbit runs on XWayland, like the game does under Wine / Proton). Steam Deck Game Mode is best effort.
+- X11 and Wayland desktops both work. On Wayland, Dead Orbit runs natively; for the overlay, turn on **Overlay on Wayland** in Locations › Game link and Dead Orbit restarts on XWayland, like the game. If its window can't start there, it turns that off by itself and starts natively again. Steam Deck Game Mode is best effort.
 - The see-through overlay needs your desktop's window effects (compositing) on, or it shows as a black box. GNOME, KDE, Cinnamon and most others have them on already. GNOME may keep a full-screen game above the overlay: if so, use Windowed mode.
 - Ubuntu 24.04 and newer: if Dead Orbit closes straight away, run the one-time `chrome-sandbox` fix in `README-LINUX.txt`.
 - LAN sync (same network only) needs UDP port 47801 and TCP port 47810 open in your firewall. Internet sync with an invite code needs nothing.
-- To keep Dead Orbit on native Wayland (no overlay), start it with `DEADORBIT_WAYLAND=1 ./start-dead-orbit.sh`.
+- To force native Wayland, start it with `DEADORBIT_WAYLAND=1 ./start-dead-orbit.sh`; `DEADORBIT_X11=1` forces XWayland.
 
 ### iPhone and Android
 

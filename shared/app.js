@@ -657,6 +657,12 @@ window.App = (() => {
       await go(start && Views[start] ? start : 'dashboard');
       clearTimeout(slow);
       stepped('done');
+      // Linux: "Overlay on Wayland" turned itself off last start (the window couldn't draw on XWayland)
+      if (S.boot && S.boot.platform === 'linux') window.orbit.call('game.linuxXwayland').then((x) => {
+        if (!x || !x.failed || x.chosen) return;
+        try { if (localStorage.getItem('xw-told') === '1') return; localStorage.setItem('xw-told', '1'); } catch {}
+        toast('Overlay on Wayland turned off', 'Dead Orbit’s window couldn’t start on XWayland on this PC, so it runs natively on Wayland again. The overlay is off; the rest works.', 'info', () => go('locations'), 12000);
+      }).catch(() => {});
     } catch (e) {
       clearTimeout(slow);
       const msg = (e && (e.stack || e.message)) || String(e);

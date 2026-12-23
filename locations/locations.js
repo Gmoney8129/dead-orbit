@@ -588,6 +588,7 @@ Views.locations = (() => {
   }
   function listenGame() {
     if (!desktop()) return;
+    if (App.S.boot && App.S.boot.platform === 'linux') App.call('game.linuxXwayland').then((x) => { game.xw = x; if (st.tool === 'game') paintTool(); }).catch(() => {});
     App.call('game.status').then((s) => {
       if (!s || s.available === false) return;
       game.status = s; game.target = s.target || null; paintHere();
@@ -652,7 +653,7 @@ Views.locations = (() => {
         </div>
         <div class="mn-chips">${card('location', 'Your spot')}${card('nav', 'Directions')}${card('diamond', 'Diamond')}${card('pins', 'Pinned')}${card('crew', 'Crew')}${card('timers', 'Timers')}${card('guide', 'Heading tape')}${card('quantum', 'Quantum')}${card('alerts', 'Ground warnings')}${card('vitals', 'Low oxygen, health, fuel')}<button class="btn-secondary nv-sm" data-oall title="Turn the overlay and every card on${ck.all ? ' (in game: ' + esc(keyName(ck.all)) + ')' : ''}">Show all${ck.all ? ` <small>${esc(keyName(ck.all))}</small>` : ''}</button></div>
         ${App.S.boot && App.S.boot.platform === 'linux' ? `<p class="hint nv-linux" id="nv-linux"><b>On Linux:</b> it follows Star Citizen's window with the X11 tools <b>xprop</b> and <b>xwininfo</b> (package <b>x11-utils</b>; Arch: <b>xorg-xprop</b>, <b>xorg-xwininfo</b>), on X11 and on Wayland desktops (the game runs on XWayland under Wine / Proton). The second screen's buttons also need <b>xdotool</b>. Run the game in <b>Borderless</b> or <b>Windowed</b> mode. Steam Deck Game Mode: best effort.${(() => { const L = game.status && game.status.overlay && game.status.overlay.linux; return L && L.why ? `<br><b class="nv-linux-why">Not working right now: ${esc(L.why)}.</b>` : (L && L.gamescope ? '<br>Gamescope found: the overlay is marked for Game Mode.' : '') + (L && L.seen ? `<br>Window in front last: <b>${esc((L.seen.name || L.seen.cls || 'no name').slice(0, 60))}</b>${L.seen.game ? ' (Star Citizen ✓)' : ' (not Star Citizen)'}` : ''); })()}</p>
-        <div class="mn-chips"><button class="mn-chip nv-sm ${o.fullScreen ? 'on' : ''}" data-ofull="${o.fullScreen ? 0 : 1}" title="If Dead Orbit can't find Star Citizen's window: the overlay covers your main screen whenever Game Telemetry says the game is running">${o.fullScreen ? '✓ ' : ''}Can't find the game? Show it over the whole main screen while the game runs</button></div>` : ''}
+        <div class="mn-chips">${game.xw && game.xw.wayland ? `<button class="mn-chip nv-sm ${game.xw.chosen ? 'on' : ''}" data-oxw="${game.xw.chosen ? 0 : 1}" title="Wayland doesn't let an app place its windows, so the overlay needs Dead Orbit on XWayland. On a few PCs Dead Orbit's window can't draw there: if it doesn't start, this turns itself off again.">${game.xw.chosen ? '✓ Overlay on Wayland (Dead Orbit runs on XWayland)' : 'Overlay on Wayland: run Dead Orbit on XWayland (restarts)'}</button>` : ''}${!game.xw || !game.xw.wayland || game.xw.onX11 ? `<button class="mn-chip nv-sm ${o.fullScreen ? 'on' : ''}" data-ofull="${o.fullScreen ? 0 : 1}" title="If Dead Orbit can't find Star Citizen's window: the overlay covers your main screen whenever Game Telemetry says the game is running">${o.fullScreen ? '✓ ' : ''}Can't find the game? Show it over the whole main screen while the game runs</button>` : ''}</div>${game.xw && game.xw.failed && !game.xw.chosen ? `<p class="hint nv-linux-why">Overlay on Wayland was turned off by itself: on XWayland Dead Orbit's window couldn't start on this PC.</p>` : ''}` : ''}
         <details class="nv-keys"><summary>Hotkeys for each card</summary>
           <p class="hint">Press a card's key in game to show or hide it; <b>Show all</b> brings the overlay and every card back. They work while Star Citizen is in front too. Pick keys your game controls don't use.</p>
           <div class="nv-acts">${['location', 'nav', 'diamond', 'pins', 'crew', 'mark', 'goto', 'clear', 'guide', 'quantum', 'alerts', 'vitals', 'timers', 'sos', 'profile', 'all'].map(keySel).join('')}</div>
@@ -774,7 +775,7 @@ Views.locations = (() => {
 
   // ---- events ----
   function onClick(e) {
-    const t = e.target.closest('[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords],[data-navto],[data-navspot],[data-navpick],[data-navclear],[data-gpastego],[data-gshow],[data-gme],[data-gsave],[data-oon],[data-ocard],[data-oall],[data-mfdon],[data-mfdkey],[data-mfdbtn],[data-gkey],[data-gkeyreset],[data-copy],[data-sharespot],[data-navshare],[data-saveshare],[data-unshare],[data-liveshare],[data-liveauto],[data-livemap],[data-livego],[data-livesave],[data-sos],[data-sosgo],[data-sosmap],[data-routego],[data-routesend],[data-follow],[data-otest],[data-ofull]');
+    const t = e.target.closest('[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords],[data-navto],[data-navspot],[data-navpick],[data-navclear],[data-gpastego],[data-gshow],[data-gme],[data-gsave],[data-oon],[data-ocard],[data-oall],[data-mfdon],[data-mfdkey],[data-mfdbtn],[data-gkey],[data-gkeyreset],[data-copy],[data-sharespot],[data-navshare],[data-saveshare],[data-unshare],[data-liveshare],[data-liveauto],[data-livemap],[data-livego],[data-livesave],[data-sos],[data-sosgo],[data-sosmap],[data-routego],[data-routesend],[data-follow],[data-otest],[data-ofull],[data-oxw]');
     if (!t) return;
     const d = t.dataset;
     if (d.save != null) {
@@ -842,6 +843,15 @@ Views.locations = (() => {
     }
     if (d.otest != null) {
       App.call('game.overlayTest').then((ok) => UI.toast('Overlay test', ok ? 'Showing over your main screen for 10 seconds. If you see the cards, drawing works: if it still doesn’t show over the game, Dead Orbit isn’t finding the game’s window (the line under “On Linux” says which window it saw).' : 'The overlay isn’t running in this copy.', ok ? 'info' : 'error', 9000)).catch((err) => UI.toast('Overlay test', err.message, 'error'));
+      return;
+    }
+    if (d.oxw != null) {
+      const on = d.oxw === '1';
+      App.call('game.linuxXwayland', on).then(async (x) => {
+        game.xw = x; paintTool();
+        const ok = await UI.confirm({ title: on ? 'Overlay on Wayland' : 'Back to native Wayland', text: on ? 'Dead Orbit restarts on XWayland so the overlay can sit over the game. If its window doesn’t start within 25 seconds, it turns this off and starts again natively.' : 'Dead Orbit restarts natively on Wayland. The overlay is off then.', ok: 'Restart now' });
+        if (ok) App.call('game.restartApp');
+      }).catch((err) => UI.toast('Overlay', err.message, 'error'));
       return;
     }
     if (d.ofull != null) {
