@@ -1,5 +1,7 @@
 /* The game overlay: readable over any scene, nothing that can be clicked. */
 html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; pointer-events: none; }
+/* what the page marks hidden is hidden, whatever its own display says (the marker stayed on screen) */
+[hidden] { display: none !important; }
 body { font-family: 'Exo 2', system-ui, sans-serif; color: #e8f6ff; --s: 1; }
 .cards { position: absolute; display: flex; flex-direction: column; gap: calc(8px * var(--s)); width: auto; flex-wrap: wrap; align-items: flex-start;
   /* taller than the game window (many cards on): the stack goes on in a second column, inward */

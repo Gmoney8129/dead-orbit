@@ -277,6 +277,8 @@ body.theme-eclipse .btn-primary::before { background: linear-gradient(180deg, #f
 .btn-ghost:hover:not(:disabled) svg { transform: rotate(90deg); }
 .btn-ghost:disabled { opacity: 0.3; }
 .btn-ghost.danger:hover:not(:disabled) { color: var(--bad); background: rgba(255, 0, 51, 0.08); }
+/* a button marked hidden stays hidden (its own display would win) */
+.btn-primary[hidden], .btn-secondary[hidden], .btn-ghost[hidden], .btn-danger[hidden] { display: none; }
 .btn-danger {
   height: 36px; padding: 0 16px; border-radius: 10px; border: 1px solid rgba(255, 0, 51, 0.45);
   color: #ff6b84; font-family: 'Orbitron'; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase;

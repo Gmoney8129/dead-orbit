@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.56.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.57.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.57](#whats-new-in-157): the Idris-P's railgun and laser, and the stuck direction marker fixed
 - [What's new in 1.56](#whats-new-in-156): the Prospector's mining arm and drill and the Origin 100 series' nose bay in 3D
 - [What's new in 1.55](#whats-new-in-155): the guns you fit on the 3D ship, whole gun models, choose your Star Citizen folder, 3D fixes
 - [What's new in 1.54](#whats-new-in-154): every ship in 3D in the DPS Calculator (turn, zoom, move), your ship in 3D on the cockpit screens, bubble or quadrant shields for every ship
@@ -76,6 +77,12 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.57
+
+- **The Idris-P's size 10 nose slot takes the railgun and the laser** (Destroyer Mass Driver, Exodus-10 Laser Beam) as well as the "Hammerfall" torpedo launcher, the same three as on erkul. "Fixed S10 Mount" on both Idrises lists those guns too; it was empty. A slot that takes a few different kinds of part now opens on all of them.
+- **The direction marker no longer gets stuck on screen**: after you left the planet, or cleared the directions, the last place's marker could stay at the edge of the game (often bottom left).
+- Settings no longer shows the **Restart now** and **Remove token** buttons when there is nothing to restart or remove.
 
 ## What's new in 1.56
 

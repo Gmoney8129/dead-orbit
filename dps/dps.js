@@ -247,7 +247,7 @@ Views.dps = (() => {
     if (node.stock >= 0 && !node.dyn) add(node.stock);
     if (!node.ed) return out;
     fixedFor(node).forEach(add);
-    (node.ol >= 0 ? OL[node.ol] || [] : ruleOptions(node, veh)).forEach(add);
+    (node.ol >= 0 ? OL[node.ol] || [] : [...ruleOptions(node, veh), ...(node.own || [])]).forEach(add);
     return out;
   }
   // erkul locks a port whose built-in part fails the port's own test on this ship
@@ -267,7 +267,7 @@ Views.dps = (() => {
     return false;
   }
   // can part i go in this slot?
-  const fitsIdx = (i, node) => i === node.item || (!node.dyn && i === node.stock) || (FIXED.has(i) && fixedFor(node).includes(i)) || (node.ed && (node.ol >= 0 ? (OL[node.ol] || []).includes(i) : ruleOptions(node, node.vt || []).includes(i)));
+  const fitsIdx = (i, node) => i === node.item || (!node.dyn && i === node.stock) || (FIXED.has(i) && fixedFor(node).includes(i)) || (node.ed && (node.ol >= 0 ? (OL[node.ol] || []).includes(i) : ruleOptions(node, node.vt || []).includes(i) || (node.own || []).includes(i)));
   // </fit-rules>
   // Can this slot be changed to something else? (Locked slots and one-option slots can't.)
   const canPick = (node) => node.ed && options(node).length > 1;
@@ -300,6 +300,8 @@ Views.dps = (() => {
       const e = (inner || it.d || [])[k];
       const builtIn = dPart(e) >= 0 ? dPart(e) : -1;
       kid.base = builtIn;
+      // a fixed mount's gun hangs on the ship's own hardpoint: also the guns made for that one (the Idris nose)
+      if (it.fx) kid.own = (OL[node.ol] || []).filter((j) => I[j].k === 'gun' && I[j].s === it.s);
       // a mining laser's or salvage head's module ports are always open on erkul
       const headModule = ['mining', 'salvage', 'tractor'].includes(it.k) && acc.some((a) => /^(MiningModifier|SalvageModifier)\b/.test(a));
       if (headModule) kid.ed = true;
@@ -756,8 +758,12 @@ Views.dps = (() => {
   for (const k of ['jd', 'mining', 'mmod', 'salvage', 'smod', 'tractor', 'pod', 'fuel', 'nozzle']) {
     COLS[k] = [['s', 'Size', ...size], ['st', 'Stats', (it) => Number(((it.x || {}).ls || [])[0] ? it.x.ls[0][1] : 0) || 0, (it) => lsText((it.x || {}).ls, false).join(' · ') || '–'], ['$', 'Price', ...price]];
   }
-  const MAIN = { gun: 'sus', missile: 'd', shield: 'hp', power: 'out', cooler: 'cool', qd: 'v', radar: 's', mount: 's', rack: 'h', turret: 's', emp: 'd', qed: 'rad', module: 'bi', blade: 'scm', paint: 'n', jd: 'st', mining: 'st', mmod: 'st', salvage: 'st', smod: 'st', tractor: 'st', pod: 'st', fuel: 'st', nozzle: 'st' };
-  const KINDS = { gun: 'Guns', mount: 'Mounts and gimbals', turret: 'Turrets', rack: 'Racks', missile: 'Missiles', shield: 'Shields', power: 'Power plants', cooler: 'Coolers', qd: 'Quantum drives', radar: 'Radars', emp: 'EMP generators', qed: 'Quantum dampeners', module: 'Modules',
+  // a short list with several kinds (the Idris nose: guns, a rack, a mount) opens on all of them
+  const pickKinds = (opts) => { const k = [...new Set(opts.map((i) => I[i].k))]; return k.length > 1 && opts.length <= 12 ? ['all', ...k] : k; };
+  const isKind = (i, k) => k === 'all' || I[i].k === k;
+  COLS.all = [['s', 'Size', ...size], ['kd', 'Kind', (it) => KIND[it.k] || '', (it) => esc(KIND[it.k] || '–')], ...['sus', 'b'].map((c) => COLS.gun.find((x) => x[0] === c)).filter(Boolean), ['$', 'Price', ...price]];
+  const MAIN = { all: 'sus', gun: 'sus', missile: 'd', shield: 'hp', power: 'out', cooler: 'cool', qd: 'v', radar: 's', mount: 's', rack: 'h', turret: 's', emp: 'd', qed: 'rad', module: 'bi', blade: 'scm', paint: 'n', jd: 'st', mining: 'st', mmod: 'st', salvage: 'st', smod: 'st', tractor: 'st', pod: 'st', fuel: 'st', nozzle: 'st' };
+  const KINDS = { all: 'All', gun: 'Guns', mount: 'Mounts and gimbals', turret: 'Turrets', rack: 'Racks', missile: 'Missiles', shield: 'Shields', power: 'Power plants', cooler: 'Coolers', qd: 'Quantum drives', radar: 'Radars', emp: 'EMP generators', qed: 'Quantum dampeners', module: 'Modules',
     blade: 'Flight blades', paint: 'Paints', jd: 'Jump drives', mining: 'Mining lasers', mmod: 'Mining modules', salvage: 'Salvage heads', smod: 'Salvage modules', tractor: 'Tractor beams', pod: 'Pods', fuel: 'Fuel pods', nozzle: 'Fuel nozzles' };
   // Category chips, as erkul splits them: weapon class then form, component class then grade.
   const CAT = { gun: (it) => it.c, missile: (it) => it.c, mount: (it) => it.c };
@@ -771,12 +777,12 @@ Views.dps = (() => {
     const node = nodeAt(fitOf(ship), path);
     const opts = options(node);
     const cur = I[node.item];
-    const kinds = [...new Set(opts.map((i) => I[i].k))];
-    Object.assign(pk, { path, all, node, opts, kind: cur && kinds.includes(cur.k) ? cur.k : kinds[0], cat: '', sub: '', size: 0, q: '' });
+    const kinds = pickKinds(opts);
+    Object.assign(pk, { path, all, node, opts, kind: kinds[0] !== 'all' && cur && kinds.includes(cur.k) ? cur.k : kinds[0], cat: '', sub: '', size: 0, q: '' });
     const back = document.createElement('div');
     back.className = 'modal-back dp-back';
     back.innerHTML = `<div class="panel modal dp-modal" role="dialog" aria-label="Choose a part">
-      <div class="panel-title">${node.pdc ? 'Point defence turret' : esc(node.sysLabel || node.label || KIND[cur ? cur.k : kinds[0]] || 'Part')} <span class="count">${node.pdc && I[node.stock] ? `S${I[node.stock].s}` : node.lo === node.hi ? `S${node.hi}` : `S${node.lo}–S${node.hi}`}${all ? ` · fills all ${nodeAt(fitOf(ship), all).kids.length}` : ''}${many && many.length > 1 ? ` · fits all ${many.length}` : ''}</span><span class="grow"></span><button class="btn-ghost" data-close aria-label="Close">✕</button></div>
+      <div class="panel-title">${node.pdc ? 'Point defence turret' : esc(node.sysLabel || node.label || KIND[cur ? cur.k : I[opts[0]] && I[opts[0]].k] || 'Part')} <span class="count">${node.pdc && I[node.stock] ? `S${I[node.stock].s}` : node.lo === node.hi ? `S${node.hi}` : `S${node.lo}–S${node.hi}`}${all ? ` · fills all ${nodeAt(fitOf(ship), all).kids.length}` : ''}${many && many.length > 1 ? ` · fits all ${many.length}` : ''}</span><span class="grow"></span><button class="btn-ghost" data-close aria-label="Close">✕</button></div>
       <div class="dp-pk-top"><input class="holo dp-pk-q" type="search" placeholder="Search by name or maker…" autocomplete="off"><div class="mn-chips" id="dp-pk-kind"></div></div>
       <div class="mn-chips dp-pk-chips" id="dp-pk-cat"></div>
       <div class="mn-chips dp-pk-chips" id="dp-pk-sub"></div>
@@ -820,13 +826,13 @@ Views.dps = (() => {
   function paintPicker(back) {
     const { node, opts, kind } = pk;
     const cur = I[node.item];
-    const kinds = [...new Set(opts.map((i) => I[i].k))];
+    const kinds = pickKinds(opts);
     const chip = (what, v, label, n, on) => `<button class="mn-chip ${on ? 'on' : ''}" data-pk="${what}" data-v="${esc(String(v))}">${esc(label)}${n != null ? ` <small>${n}</small>` : ''}</button>`;
-    back.querySelector('#dp-pk-kind').innerHTML = kinds.length > 1 ? kinds.map((k) => chip('kind', k, KINDS[k] || k, opts.filter((i) => I[i].k === k).length, k === kind)).join('') : '';
+    back.querySelector('#dp-pk-kind').innerHTML = kinds.length > 1 ? kinds.map((k) => chip('kind', k, KINDS[k] || k, opts.filter((i) => isKind(i, k)).length, k === kind)).join('') : '';
     const words = pk.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const ofKind = opts.filter((i) => I[i].k === kind && words.every((w) => `${I[i].n} ${I[i].m || ''} ${I[i].c || ''} ${I[i].f || ''}`.toLowerCase().includes(w)));
+    const ofKind = opts.filter((i) => isKind(i, kind) && words.every((w) => `${I[i].n} ${I[i].m || ''} ${I[i].c || ''} ${I[i].f || ''}`.toLowerCase().includes(w)));
     // category row (weapon class / component class), then form or grade, then size
-    const catOf = CAT[kind] || ((it) => it.c);
+    const catOf = CAT[kind] || (kind === 'all' ? () => '' : (it) => it.c);
     const cats = [...new Set(ofKind.map((i) => catOf(I[i])).filter(Boolean))].sort(sortCat);
     if (pk.cat && !cats.includes(pk.cat)) pk.cat = '';
     const inCat = ofKind.filter((i) => !pk.cat || catOf(I[i]) === pk.cat);
@@ -873,7 +879,7 @@ Views.dps = (() => {
         return `<td>${cell}</td>`;
       }).join('')}</tr>`;
     }).join('') : `<tr><td colspan="${cols.length}" class="dp-pk-none">Nothing matches.</td></tr>`;
-    back.querySelector('.dp-pk-foot').textContent = `${list.length} of ${opts.filter((i) => I[i].k === kind).length} ${node.pdc ? 'point defence turrets' : (KINDS[kind] || 'parts').toLowerCase()} fit this slot · click a column to sort · click a row to fit it`;
+    back.querySelector('.dp-pk-foot').textContent = `${list.length} of ${opts.filter((i) => isKind(i, kind)).length} ${node.pdc ? 'point defence turrets' : kind === 'all' ? 'parts' : (KINDS[kind] || 'parts').toLowerCase()} fit this slot · click a column to sort · click a row to fit it`;
   }
 
   // Fit a part; a rack picker fills every missile on that rack.
