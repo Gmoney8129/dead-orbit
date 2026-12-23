@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.53.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.54.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.54](#whats-new-in-154): every ship in 3D in the DPS Calculator (turn, zoom, move), your ship in 3D on the cockpit screens, bubble or quadrant shields for every ship
 - [What's new in 1.53](#whats-new-in-153): telemetry cards on the overlay (flight, ship, power, combat, character, contract)
 - [What's new in 1.52](#whats-new-in-152): crew locations stay current, Show the overlay on streams and recordings
 - [What's new in 1.51](#whats-new-in-151): Linux on Wayland loads again (native by default), Overlay on Wayland as a choice that turns itself off if it can't start
@@ -73,6 +74,12 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.54
+
+- **Your ship in 3D on the cockpit screens.** The hologram is now the real ship, turning inside a 3D shield. Each shield face glows by how strong it is, flashes when it's hit and goes dark when it's down; the ship turns amber and then red as the hull goes. Drag it to look from any side. Dead Orbit reads the ship's shape from your own Star Citizen files on your PC (it only reads them, and no models come with Dead Orbit) and keeps it for next time. Works on the phone and tablet screens too. A ship it can't read keeps the picture.
+- **Bubble or quadrant shields, for every ship.** The 3D ship wears the shield it really has: one bubble round the whole ship (180 ships and vehicles), or a separate shield for each side (41 big ships). The DPS Calculator shows it as Face type under Shield HP and in Compare, and the AI answers things like "what type of shield does the Carrack have" and "which ships have quadrant shields".
+- **Every ship in 3D in the DPS Calculator.** Pick a ship and look it over: drag to turn it, use the wheel (or pinch) to zoom right in on a turret or an engine, and drag with the right button to move along the hull. **Big** gives it the whole window, **Shield** and **Spin** switch those on and off, double click starts over, and **Picture** brings the photo back. The shapes come from your own Star Citizen files in more detail than the cockpit screens use, so it needs the game on that PC; the phone app keeps the pictures. It shows the hull, not the guns you fit.
 
 ## What's new in 1.53
 

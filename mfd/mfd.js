@@ -74,15 +74,85 @@
       tile('Modes', `<div class="flags">${flag(st.is_landed ? 'Landed' : 'Flying', true)}${flag('Gear ' + words(st.gear || 'retracted'), st.gear === 'DEPLOYED' || st.gear === 'DEPLOYING', 'minor')}${v.master_mode && v.master_mode.mode ? flag(words(v.master_mode.mode), true) : ''}${flag('Coupled', av(se.coupled))}${flag('Cruise', av(se.cruise_mode))}${flag('G-safe', av(se.g_safe))}${flag('ESP', av(se.esp))}${flag('Speed limiter', av(se.speed_limiter))}${flag('Prox assist', av(se.proximity_assist))}${flag('Lights', v.lights_on)}</div>`, 'half');
   }
 
-  // ---- the ship as a hologram: its picture (the Star Citizen Wiki's, as in Ship Shops), turning
-  // slowly, inside its shield bubble lit face by face (the first face at the front, on the right)
+  // ---- the ship as a hologram. In 3D (holo3d.js) when Dead Orbit can read its shape from the game files
+  // on its PC; else its picture (the Star Citizen Wiki's, as in Ship Shops), turning slowly inside its
+  // shield bubble lit face by face (the first face at the front, on the right)
+  let model = { id: '', buf: null, faces: 0 }; // the ship you're in: its shape, and how many sides its shield has
+  const views = {}; // page / rail -> its 3D view (made once: a browser allows only a few)
+  const three = () => !!(model.buf && window.Holo3D && views.off !== true);
+  function wantModel(v) {
+    const id = v ? (v.class_name || '') + '|' + (v.name || '') : '';
+    if (!id || id === '|' || id === model.id || !window.Holo3D) return;
+    const m = model = { id, buf: null, faces: 0 };
+    fetch(`ship-model?k=${encodeURIComponent(key)}&cls=${encodeURIComponent(v.class_name || '')}&name=${encodeURIComponent(v.name || '')}`)
+      .then((r) => { m.faces = +(r.headers && r.headers.get('X-Shield-Faces')) || 0; return r.status === 200 ? r.arrayBuffer() : null; })
+      .then((b) => { if (b && model === m) { Holo3D.unpack(b); m.buf = b; draw(); } })
+      .catch(() => { setTimeout(() => { if (model === m && !m.buf) model = { id: '', buf: null, faces: 0 }; }, 30000); }); // asked again later
+  }
+  // The shield's levels, side by side the way this ship's shield is built: most ships have one bubble, big
+  // ones four sides (front, back, left, right). The game files say which; a ship they don't: the readings.
+  // the game leaves a zero out: shields without a level are down, not missing
+  const shieldLevel = (v) => (!v.shields ? null : v.shields.level != null ? v.shields.level : Math.max(0, ...(v.shields.faces || [])));
+  function shieldFaces(v) {
+    const f = (v.shields && v.shields.faces) || [], level = shieldLevel(v);
+    if (level == null) return [];
+    if (model.faces === 1) return [level]; // a hit anywhere takes the whole bubble down
+    if (f.length) return f;
+    return level || model.faces ? [level] : []; // no shield at all: no bubble
+  }
+  let lookCol = { of: '', c: null };
+  function lookColors() {
+    const of = document.documentElement.dataset.theme || '';
+    if (lookCol.of !== of || !lookCol.c) {
+      const s = document.createElement('i'); document.body.append(s);
+      lookCol = { of, c: ['--accent', '--warn', '--bad'].map((n) => { s.style.color = `var(${n})`; const m = (getComputedStyle(s).color.match(/[\d.]+/g) || [94, 217, 245]).map(Number); return m.slice(0, 3).map((x) => x / 255); }) };
+      s.remove();
+    }
+    return lookCol.c;
+  }
+  // puts the 3D view in the place holo() left for it and gives it the readings
+  function show3d(root, where, v) {
+    const at = root.querySelector('.gl');
+    if (!at || !model.buf) return;
+    let w = views[where];
+    if (!w) {
+      const c = document.createElement('canvas');
+      let h = null; try { h = Holo3D.create(c, { controls: where === 'page' }); } catch (e) { console.warn('3D hologram: ' + e.message); }
+      if (!h) { views.off = true; return draw(); } // no WebGL here: the picture
+      w = views[where] = { c, h, id: '' };
+    }
+    if (w.c.parentNode !== at) at.append(w.c);
+    if (w.id !== model.id) { w.id = model.id; w.h.load(model.buf); }
+    w.h.set({ faces: shieldFaces(v), level: shieldLevel(v), hull: v.health, colors: lookColors() });
+  }
+  // changes only what differs, so the 3D view stays in place (and can be turned by hand) between readings
+  function patch(old, now) {
+    for (const a of [...old.attributes]) if (!now.hasAttribute(a.name)) old.removeAttribute(a.name);
+    for (const a of now.attributes) if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value);
+    if (old.classList.contains('gl')) return;
+    patchIn(old, now);
+  }
+  function patchIn(old, now) {
+    const a = [...old.childNodes], b = [...now.childNodes];
+    b.forEach((n, i) => {
+      const o = a[i];
+      if (!o) old.append(n);
+      else if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName) o.replaceWith(n);
+      else if (n.nodeType === 1) patch(o, n);
+      else if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue;
+    });
+    a.slice(b.length).forEach((n) => n.remove());
+  }
+  const patchHtml = (el, html) => { const t = document.createElement('template'); t.innerHTML = html; patchIn(el, t.content); };
   const PICS = (window.SC_PICS && window.SC_PICS.ships) || {};
   const low = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
   const PIC_BY = new Map(Object.keys(PICS).map((n) => [low(n), PICS[n]]));
   function picOf(name) { const w = String(name || '').split(/\s+/); for (let i = 0; i < w.length; i++) { const p = PIC_BY.get(low(w.slice(i).join(' '))); if (p) return p; } return null; }
+  document.addEventListener('error', (e) => { if (e.target.matches && e.target.matches('.holo img')) e.target.remove(); }, true); // a picture that isn't there
   const lvlColor = (f) => (f == null ? 'var(--dim)' : f < 0.15 ? 'var(--bad)' : f < 0.35 ? 'var(--warn)' : 'var(--accent)');
   function holo(v, small) {
-    const sh = v.shields || {}, faces = sh.faces && sh.faces.length ? sh.faces : sh.level != null ? [sh.level] : [];
+    const sh = v.shields || {}, all = shieldFaces(v);
+    const faces = all.length === 4 ? [all[0], all[3], all[1], all[2]] : all; // clockwise from the front: front, right, back, left
     const W = 400, H = 220, cx = W / 2, cy = H / 2, rx = 186, ry = 98;
     // one arc per face round the ellipse, starting at the front (right), clockwise; a gap between them
     let arcs = '';
@@ -95,11 +165,18 @@
     });
     const p = picOf(v.name || v.class_name);
     const hull = v.health;
+    if (three()) {
+      return `<div class="holo three ${small ? 'small' : ''}"><div class="gl"></div>
+      <div class="hv"><b>${pct(hull)}</b><small>hull</small></div>
+      ${faces.length ? `<div class="hs"><b>${pct(shieldLevel(v))}</b><small>shields</small></div>` : ''}
+      ${small ? '' : '<i class="credit">Ship shape from your game files · © Cloud Imperium</i>'}
+    </div>`;
+    }
     return `<div class="holo ${small ? 'small' : ''} ${hull != null && hull < 0.25 ? 'crit' : hull != null && hull < 0.5 ? 'hurt' : ''}">
       <svg class="bubble" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" class="glass"/>${arcs}</svg>
-      <div class="stage">${p ? `<img src="ship-pics/${esc(p[0])}" alt="" draggable="false" onerror="this.remove()">` : `<svg class="noship" viewBox="0 0 24 24">${ICONS.ship}</svg>`}</div>
+      <div class="stage">${p ? `<img src="ship-pics/${esc(p[0])}" alt="" draggable="false">` : `<svg class="noship" viewBox="0 0 24 24">${ICONS.ship}</svg>`}</div>
       <div class="hv"><b>${pct(hull)}</b><small>hull</small></div>
-      ${faces.length ? `<div class="hs"><b>${pct(sh.level)}</b><small>shields</small></div>` : ''}
+      ${faces.length ? `<div class="hs"><b>${pct(shieldLevel(v))}</b><small>shields</small></div>` : ''}
       ${p && !small ? '<i class="credit">Picture: Star Citizen Wiki · © Cloud Imperium</i>' : ''}
     </div>`;
   }
@@ -107,12 +184,12 @@
   const LIGHTS = [['pwr', 'PWR'], ['wpn', 'WPN'], ['thr', 'THR'], ['shld', 'SHLD'], ['cool', 'COOL'], ['qdrv', 'QDRV'], ['radr', 'RADR'], ['prox', 'PROX'], ['hit', 'HIT'], ['misl', 'MISL']];
   function ship(v) {
     if (!v) return '<div class="empty">Not in a ship.</div>';
-    const l = v.lights || {}, p = v.power || {}, sh = v.shields || {};
+    const l = v.lights || {}, p = v.power || {}, sh = v.shields || {}, fc = shieldFaces(v);
     const lamp = (k, label) => { const x = l[k] || ''; const cls = /MAJOR/.test(x) ? 'major' : /MINOR/.test(x) ? 'minor' : x === 'NOMINAL' ? 'on' : ''; return `<span class="flag ${cls} ${/FLASHING/.test(x) ? 'blink' : ''}">${label}</span>`; };
     const pw = [['powerplants', 'Power plants'], ['engines', 'Engines'], ['weapons', 'Weapons'], ['coolers', 'Coolers'], ['shield_generators', 'Shield generators'], ['shield_emitters', 'Shield emitters'], ['sensors', 'Sensors'], ['life_support', 'Life support'], ['gravity_generators', 'Gravity']];
-    return tile(v.name || v.class_name || 'Ship', holo(v) + `<div class="sub">${esc(v.manufacturer || '')} ${esc(words(v.type || ''))}${sh.faces && sh.faces.length > 1 ? ' · shield faces ' + sh.faces.map((f) => Math.round(f * 100) + '%').join(' · ') : ''}</div>`, 'wide ship-holo') +
+    return tile(v.name || v.class_name || 'Ship', holo(v) + `<div class="sub">${esc(v.manufacturer || '')} ${esc(words(v.type || ''))}${esc({ 1: ' · Bubble shield (one round the whole ship)', 2: ' · Front and back shields', 4: ' · Quadrant shields (one for each side)' }[fc.length] || '')}</div>`, 'wide ship-holo') +
       tile('Hull', val(pct(v.health)) + bar(v.health)) +
-      tile('Shields', val(pct(sh.level)) + bar(sh.level) + (sh.faces && sh.faces.length ? `<div class="sub">${sh.faces.map((f) => Math.round(f * 100) + '%').join(' · ')}</div>` : '')) +
+      tile('Shields', val(pct(shieldLevel(v))) + bar(shieldLevel(v)) + (fc.length > 1 ? `<div class="sub">${fc.map((f) => Math.round(f * 100) + '%').join(' · ')}</div>` : '')) +
       tile('Warning lights', `<div class="flags">${LIGHTS.map(([k, n]) => lamp(k, n)).join('')}</div>`, 'wide') +
       tile('Power', `<div class="list">${pw.map(([k, n]) => `<div><span>${n}</span>${v.power ? `<b class="${p[k] ? 'ok' : 'off'}">${p[k] ? 'On' : 'Off'}</b>` : '<b class="dim">—</b>'}</div>`).join('')}</div>`, 'wide');
   }
@@ -268,7 +345,7 @@
     const now = {
       ship: v ? v.name || v.class_name || 'a ship' : '', q: q ? q.state : '', qd: q && q.destination ? q.destination.name || q.destination.id : '',
       landed: fl.state ? !!fl.state.is_landed : null, gear: fl.state ? fl.state.gear : '', mode: v && v.master_mode ? v.master_mode.mode : '',
-      hull: v ? v.health : null, sh: v && v.shields ? v.shields.level : null, where, arm: st.location ? !!st.location.armistice : null,
+      hull: v ? v.health : null, sh: v ? shieldLevel(v) : null, where, arm: st.location ? !!st.location.armistice : null,
       obj: c && c.objective ? c.objective.text : '', done: c ? c.done || 0 : null, title: c ? c.title : '', crime: st.crime_stat || 0, uec: st.uec, o2, hp,
       warn: NG.warning(f),
     };
@@ -365,7 +442,8 @@
     const h = !conn ? '' : (v ? `<section class="panel holo-panel">${holo(v, true)}</section>` : '') + `<section class="panel"><h3>${icon('status')}Status</h3>${statusRows(v)}</section>` +
       `<section class="panel"><h3>${icon('crew')}Crew <em>${crew.filter((x) => x.kind === 'live').length} sharing</em></h3>${crewRows(5)}${timerRows()}</section>` +
       `<section class="panel grow"><h3>${icon('log')}Event log</h3><div class="log">${logRows(14)}</div></section>`;
-    if ($('rail').dataset.h !== h) { $('rail').dataset.h = h; $('rail').innerHTML = h; }
+    if ($('rail').dataset.h !== h) { $('rail').dataset.h = h; patchHtml($('rail'), h); }
+    if (v) show3d($('rail'), 'rail', v);
   }
   function crewPage() {
     return tile('Crew', crewRows(10), 'wide') + (timers.length ? tile('Refinery timers', timerRows() || '<div class="none">None running</div>', 'wide') : '') +
@@ -378,7 +456,7 @@
     const w = NG.warning(frame); if (w) out.push(w);
     const vi = (frame.actor && frame.actor.vitals) || {};
     if (v && v.health != null && v.health < 0.25) out.push('HULL CRITICAL');
-    if (v && v.shields && v.shields.level != null && v.shields.level < 0.1 && v.power && v.power.shield_generators) out.push('SHIELDS DOWN');
+    if (v && v.shields && shieldLevel(v) < 0.1 && v.power && v.power.shield_generators) out.push('SHIELDS DOWN');
     const o2 = gauge(vi.oxygen); if (o2 != null && o2 < 0.25) out.push('LOW OXYGEN');
     const hp = gauge(vi.health); if (hp != null && hp < 0.3) out.push('LOW HEALTH');
     if (crew.some((x) => x.kind === 'sos')) out.push('CREW SOS');
@@ -420,6 +498,7 @@
     if ($('tabs').dataset.sig !== sig) { $('tabs').dataset.sig = sig; $('tabs').innerHTML = pages.map(([k, l]) => `<button data-p="${k}">${l}</button>`).join(''); }
     for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.p === cur);
     const v = frame && frame.vehicle && frame.vehicle.state;
+    wantModel(v);
     head();
     rail(v);
     foot(v);
@@ -435,7 +514,8 @@
     if (!conn) h = '<div class="empty">Connecting to Dead Orbit…</div>';
     else if (status.state !== 'connected' && cur !== 'route' && cur !== 'crew') h = `<div class="empty">${esc(status.text || 'Waiting for the game.')}<br>${esc(status.help || '')}</div>`;
     else h = { flight, ship, combat, vitals: () => vitals(), route, contract: () => contract(), crew: () => crewPage() }[cur](v);
-    $('page').innerHTML = h;
+    if (cur === 'ship' && $('page').querySelector('.holo')) patchHtml($('page'), h); else $('page').innerHTML = h;
+    if (cur === 'ship' && v) show3d($('page'), 'page', v);
   }
 
   $('page').addEventListener('click', (e) => { const b = e.target.closest('[data-key]'); if (b && !b.disabled) pressButton(b); });

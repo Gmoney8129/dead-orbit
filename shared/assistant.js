@@ -1540,6 +1540,14 @@ window.Assistant = (function AssistantModule() {
     const rankQ = /\b(most|highest|best|top|strongest|biggest|largest)\b/.test(t) && /\b(dps|damage|firepower|shields?|alpha|burst)\b/.test(t);
     let row = findShip(rankQ ? t.replace(/\b(fighters?|gunships?|bombers?)\b/g, ' ') : t, new RegExp(LOADOUT_Q.source + '|\\b(size \\d+|s\\d+|grade [a-d]|alpha|upgrade|better|strongest|fastest)\\b', 'g'));
     const n0s = (v) => n0(Math.round(v || 0));
+    // "which ships have quadrant shields" (each ship's shield face type, as the DPS Calculator shows it)
+    const FACES = { 1: ['bubble', 'one shield all round, so a hit from any side takes the whole shield down'], 4: ['quadrant', 'four sides (front, back, left, right) that each drop on their own'] };
+    const faceQ = t.match(/\b(quadrants?|bubbles?)\b/), faceN = faceQ && (/^q/.test(faceQ[1]) ? 4 : 1);
+    if (!row && faceN && /\bshields?\b/.test(t)) {
+      const all = SC_LOADOUT.ships.filter((x) => x.sf === faceN).map((x) => x.n);
+      return done(`A <b>${FACES[faceN][0]} shield</b> is ${FACES[faceN][1]}. ${all.length} ships and vehicles have one${faceN === 4 ? `: ${all.map(esc).join(', ')}` : ', most small and medium ships; the big ones have quadrant shields'}.`,
+        ['The shield face types in the DPS Calculator\'s data (erkul.games).'], { kind: 'Ship', name: all[0], go: ['go', 'dps', { ship: all[0] }], alt: [] }, 'specs');
+    }
     // "which ship has the most dps / shields"
     if (!row && /\b(most|highest|best|top|strongest|biggest|largest)\b/.test(t) && /\b(dps|damage|firepower|shields?|alpha|burst)\b/.test(t) && /\b(ships?|fighters?|vehicles?|gunships?)\b/.test(t)) {
       const shield = /\bshields?\b/.test(t) && !/\bdps|damage|firepower\b/.test(t);
@@ -1590,6 +1598,11 @@ window.Assistant = (function AssistantModule() {
         [`Size ${size} ${word}s in the DPS Calculator's data, ranked by ${label}.`], hit, 'specs');
     }
     const S = f.stats;
+    const face = S.hp ? FACES[(SC_LOADOUT.ships.find((x) => x.n === name) || {}).sf] : null;
+    // "what type of shield does a carrack have"
+    if (face && /\bshields?\b/.test(t) && (faceN || /\b(type|kind|sort|faces?|sides?|sided)\b/.test(t)))
+      return done(`The <b>${esc(name)}</b> has a <b>${face[0]} shield</b>: ${face[1]}. With stock parts it holds ${n0s(S.hp)} HP and regains ${n0s(S.rg)}/s.`,
+        ['The shield face type in the DPS Calculator\'s data (erkul.games).'], hit, 'specs');
     const lo = window.MyFleet ? MyFleet.loadout({ ship: name, fit: [] }) : null;
     const want = /\bguns?|weapons?|armed\b/.test(t) ? ['Weapons'] : /\bmissiles?\b/.test(t) ? ['Missiles'] : /\bshields?\b/.test(t) && !/\bdps\b/.test(t) ? ['Shields'] : /\bpower\b/.test(t) ? ['Power'] : /\bcoolers?\b/.test(t) ? ['Cooling'] : /\bquantum|qd\b/.test(t) ? ['Quantum drive'] : /\bloadout|components?|parts|hardpoints?\b/.test(t) ? ['Weapons', 'Missiles', 'Shields', 'Power', 'Cooling', 'Quantum drive', 'Radar'] : ['Weapons'];
     const groups = lo ? lo.groups.filter((g) => want.includes(g.title)).map((g) => `<b>${esc(g.title)}:</b> ${g.items.map((x) => `${x.n > 1 ? `${x.n}× ` : ''}${esc(x.name)} (S${x.size})`).join(', ')}`) : [];
@@ -1600,7 +1613,7 @@ window.Assistant = (function AssistantModule() {
     if (!groups.length && want.length === 1 && !/\b(dps|damage|alpha|burst|sustained|firepower|loadout|stock parts)\b/.test(t))
       return done(`<b>${esc(want[0])}:</b> none in the stock loadout.<br><small>${esc(name)} with stock parts: ${n0s(S.s)} sustained DPS, ${S.hp ? `${n0s(S.hp)} shield HP` : 'no shields'}.</small>`,
         [`The stock loadout in the DPS Calculator's data (erkul.games).`], hit, 'specs');
-    return done(`<b>${esc(name)}</b> with stock parts: <b>${n0s(S.s)} sustained DPS</b>, ${n0s(S.b)} burst, ${n0s(S.a)} alpha; ${S.misN ? `${S.misN} missiles (${n0s(S.mis)} damage)` : 'no missiles'}; ${S.hp ? `${n0s(S.hp)} shield HP (${n0s(S.rg)}/s regen)` : 'no shields'}.${groups.length ? '<br>' + groups.join('<br>') : ''}`,
+    return done(`<b>${esc(name)}</b> with stock parts: <b>${n0s(S.s)} sustained DPS</b>, ${n0s(S.b)} burst, ${n0s(S.a)} alpha; ${S.misN ? `${S.misN} missiles (${n0s(S.mis)} damage)` : 'no missiles'}; ${S.hp ? `${n0s(S.hp)} shield HP (${n0s(S.rg)}/s regen${face ? `, ${face[0]}` : ''})` : 'no shields'}.${groups.length ? '<br>' + groups.join('<br>') : ''}`,
       [`Worked out with the DPS Calculator's maths on the stock loadout (erkul.games data).`], hit, 'specs');
   }
 

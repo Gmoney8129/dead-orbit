@@ -1122,7 +1122,7 @@ Views.dps = (() => {
     const pdcSec = pdcRows.length ? `<div class="mn-sec"><div class="mn-sec-h">Point defence <span class="count">fires on its own · ${n0(t.by[3].b)} burst / ${n0(t.by[3].s)} sustained</span></div>${pdcRows.map(([n, i, many]) => slotHtml(n, String(i), 0, many)).join('')}</div>` : '';
     box.innerHTML = `
       <div class="mn-ore-head spic-head">
-        ${ShipPic.banner(ship.n, ship.gv ? UI.icons.supplies : UI.icons.launch)}
+        <div class="dp-stage" data-ship3d>${ShipPic.banner(ship.n, ship.gv ? UI.icons.supplies : UI.icons.launch)}</div>
         <div class="grow"><h2>${esc(ship.n)}</h2><div class="mn-tags">
           ${ship.m ? `<span class="mn-tag">${esc(ship.m)}</span>` : ''}${ship.r ? `<span class="mn-tag">${esc(ship.r)}</span>` : ''}${ship.c ? `<span class="mn-tag">${esc(ship.c)}</span>` : ''}<span class="mn-tag plain">${ship.cr} crew</span>${ship.z ? `<span class="mn-tag plain">Size ${ship.z}</span>` : ''}${ship.hp ? `<span class="mn-tag plain" title="Hull: ${n0(ship.hv || ship.hp)} vital HP (what has to go before the ship blows) of ${n0(ship.hp)} in all">Hull ${n0(ship.hv || ship.hp)}</span>` : ''}${fl ? `<span class="mn-tag plain" title="SCM ${fl[0]} m/s · boost ${fl[1]} m/s · top speed ${fl[2]} m/s">${fl[0]} m/s SCM</span>` : ''}
           <button class="mn-tag dp-own ${owns(ship) ? 'on' : ''}" data-own title="${owns(ship) ? 'This ship is in My Fleet (click to open it there)' : 'Add this ship, with these parts, to My Fleet'}">${owns(ship) ? '✓ In My Fleet' : '+ My Fleet'}</button>
@@ -1136,7 +1136,7 @@ Views.dps = (() => {
         ${card('Sustained DPS', n0(S), 'with heat and recharge', 'hi')}
         ${card('Burst DPS', n0(B), 'until it overheats')}
         ${card(t.misK.bomb && !t.misK.missile && !t.misK.torpedo ? 'Bombs' : t.misK.bomb ? 'Missiles and bombs' : 'Missiles', n0(t.mis), t.misN ? ['missile', 'torpedo', 'bomb'].filter((k) => t.misK[k]).map((k) => `${t.misK[k]} ${k === 'torpedo' ? (t.misK[k] === 1 ? 'torpedo' : 'torpedoes') : k + (t.misK[k] === 1 ? '' : 's')}`).join(' · ') : 'none')}
-        ${card('Shield HP', n0(t.hp), t.hp ? `${n0(t.rg)} hp/s regen` : 'no shields')}
+        ${card('Shield HP', n0(t.hp), t.hp ? `${n0(t.rg)} hp/s regen${FACE[ship.sf] ? `</span><span class="dp-face" title="${esc(FACE[ship.sf][1])}">Face type: <em>${FACE[ship.sf][0]}</em>` : ''}` : 'no shields')}
         ${pr ? card('Power', `${pr.used}<small>/${pr.total}</small>`, `pips · cooling ${Math.floor(pr.cooling.ratio * 100)}%`, pr.left < 0 || pr.cooling.over ? 'bad' : '') : card('Power', n1(t.out), t.cool ? `${n1(t.cool)} cooling` : '')}
       </div>
       ${shopBanner(ch)}
@@ -1159,6 +1159,7 @@ Views.dps = (() => {
       ${sec('Systems', groups.systems)}
       ${sec('Flight blade and paint', groups.looks)}
 `;
+    if (window.Ship3D) Ship3D.mount(box, ship, () => { if (SHIPS[st.ship] === ship && root.isConnected) paintShip(); });
     paintCartBtn(ch);
     if (cart) cart.paint();
     st.pwPrev = null;
@@ -1364,6 +1365,8 @@ Views.dps = (() => {
   // ---- target practice: how fast this fit kills a ship, and the duel back ------------
   // Raw damage (no armour, no misses but your own accuracy), shields first then the
   // vital hull. The target flies its stock fit with erkul's power layout.
+  // the shield's face type, as the game and erkul call it: [name, what it means]
+  const FACE = { 1: ['Bubble', 'One shield all round: a hit from any side takes the whole shield down.'], 4: ['Quadrant', 'Four sides (front, back, left, right): each one drops on its own, so a hit on one side leaves the others up.'] };
   function targetOf(ship) { return SHIPS.find((x) => x.n === st.opt.target) || ship; }
   function targetStats(tg) {
     if (st.tcache.has(tg.id)) return st.tcache.get(tg.id);
@@ -1408,7 +1411,7 @@ Views.dps = (() => {
         <div class="${win}"><small>Duel · they kill you in</small><b>${secs(back.all)}</b><span>${win === 'win' ? '🏆 You win' : win === 'lose' ? '💀 They win' : 'Dead even'}${Number.isFinite(k.all) && Number.isFinite(back.all) && win !== 'draw' ? ` by ${secs(Math.abs(back.all - k.all))}` : ''}</span></div>
         <button class="btn-primary dp-fire" data-fire ${Number.isFinite(k.all) && k.all > 0 ? '' : 'disabled'}>🔥 Fire!</button>
       </div>
-      <div class="dp-note dp-tp-foot">Raw damage on ${esc(tg.n)}'s stock shields and vital hull: no armour or damage types, and they don't fire back while you shoot.</div>
+      <div class="dp-note dp-tp-foot">Raw damage on ${esc(tg.n)}'s stock shields and vital hull: no armour or damage types, and they don't fire back while you shoot.${T.sh > 0 && tg.sf === 4 ? ' Its shield is a quadrant: this counts all four sides, and staying on one side breaks through sooner.' : ''}</div>
     </div>`;
   }
   // The Fire! button: the target's bars drain at the real speed (sped up past 8 s).
@@ -1550,10 +1553,10 @@ Views.dps = (() => {
     st.cmp = key;
     const ot = totals(o.nodes, o.ship, o.pr);
     const cost = (ns) => shoppingPlan(changes(ns), 'cheap', false).total;
-    const A = { t, pr: t.pr, cost: cost(nodes) }, B = { t: ot, pr: o.pr, cost: cost(o.nodes) };
+    const A = { t, pr: t.pr, cost: cost(nodes), sf: ship.sf }, B = { t: ot, pr: o.pr, cost: cost(o.nodes), sf: o.ship.sf };
     const ROWS = [
       ['Σ Alpha', (x) => x.t.a, n0, 1], ['Sustained DPS', (x) => x.t.s, n0, 1], ['Burst DPS', (x) => x.t.b, n0, 1], ['Missile damage', (x) => x.t.mis, n0, 1],
-      ['Shield HP', (x) => x.t.hp, n0, 1], ['Shield regen', (x) => x.t.rg, (v) => `${n0(v)}/s`, 1],
+      ['Shield HP', (x) => x.t.hp, n0, 1], ['Shield regen', (x) => x.t.rg, (v) => `${n0(v)}/s`, 1], ['Shield face type', (x) => (x.t.hp && x.sf) || null, (v) => FACE[v][0], 0],
       ['Power pips', (x) => (x.pr ? x.pr.total : null), n0, 1], ['Pips free', (x) => (x.pr ? x.pr.left : null), n0, 1],
       ['Weapon pips', (x) => (x.pr && x.t.ctx.pips != null ? x.pr.weapon : null), n0, 1], ['Cooling in use', (x) => (x.pr ? Math.floor(x.pr.cooling.ratio * 100) : null), (v) => `${v}%`, -1],
       ['Parts cost', (x) => x.cost, (v) => `${n0(v)} aUEC`, -1],
@@ -1562,8 +1565,8 @@ Views.dps = (() => {
       const a = g(A), b = g(B);
       if (a == null && b == null) return '';
       const d = a != null && b != null ? a - b : null;
-      const good = d == null || Math.abs(d) < 0.5 ? '' : d * dir > 0 ? 'up' : 'down';
-      return `<tr><td>${l}</td><td>${a == null ? '–' : f(a)}</td><td>${b == null ? '–' : f(b)}</td><td class="${good}">${d == null || Math.abs(d) < 0.5 ? '<span class="dim">same</span>' : `${d > 0 ? '+' : '−'}${f(Math.abs(d))}`}</td></tr>`;
+      const good = d == null || !dir || Math.abs(d) < 0.5 ? '' : d * dir > 0 ? 'up' : 'down';
+      return `<tr><td>${l}</td><td>${a == null ? '–' : f(a)}</td><td>${b == null ? '–' : f(b)}</td><td class="${good}">${d == null || Math.abs(d) < 0.5 ? '<span class="dim">same</span>' : !dir ? 'different' : `${d > 0 ? '+' : '−'}${f(Math.abs(d))}`}</td></tr>`;
     }).join('');
     // which parts differ (same ship only)
     const parts = [];
