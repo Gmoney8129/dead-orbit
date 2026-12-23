@@ -235,14 +235,17 @@ window.PlanetView = (() => {
       for (const { x, y, p } of pins) {
         const on = p.n === sel;
         ctx.fillStyle = p.color; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.arc(x, y, on ? 5.5 : 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // a crew member (their shared /showlocation): bigger, with a ring, and always named
+        const crew = !!p.crew, big = on || crew;
+        if (crew) { ctx.fillStyle = 'rgba(107,227,255,0.22)'; ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = p.color; }
+        ctx.beginPath(); ctx.arc(x, y, big ? 5.5 : 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         if (on) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.stroke(); }
-        if (!S.labels && !on) continue;
+        if (!S.labels && !big) continue;
         const tw = ctx.measureText(p.n).width, bx = x + 7, by = y - 8, box = [bx, by, bx + tw + 8, by + 16];
-        if (!on && placed.some((r) => box[0] < r[2] && box[2] > r[0] && box[1] < r[3] && box[3] > r[1])) continue;
-        if (box[2] > S.w && !on) continue;
+        if (!big && placed.some((r) => box[0] < r[2] && box[2] > r[0] && box[1] < r[3] && box[3] > r[1])) continue;
+        if (box[2] > S.w && !big) continue;
         placed.push(box);
-        ctx.fillStyle = on ? 'rgba(10,20,34,.95)' : 'rgba(8,12,22,.78)'; ctx.strokeStyle = on ? '#fff' : 'rgba(255,255,255,.18)'; ctx.lineWidth = 1;
+        ctx.fillStyle = on || crew ? 'rgba(10,20,34,.95)' : 'rgba(8,12,22,.78)'; ctx.strokeStyle = on ? '#fff' : crew ? p.color : 'rgba(255,255,255,.18)'; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, tw + 8, 16, 3) : ctx.rect(bx, by, tw + 8, 16); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#eef3fb'; ctx.fillText(p.n, bx + 4, by + 12);
       }

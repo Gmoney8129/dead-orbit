@@ -522,7 +522,7 @@ window.App = (() => {
     // a saved spot or HUD pins shared with the crew (src/logic/shares): screens showing the crew lists refresh
     window.orbit.on('share', (x) => {
       window.dispatchEvent(new CustomEvent('crew-share', { detail: x }));
-      if (x && x.title) toast(x.title, x.body, 'info', () => go(x.kind === 'spot' ? 'locations' : 'mining', x.kind === 'spot' ? { tool: 'saved' } : {}), 8000);
+      if (x && x.title) toast(x.title, x.body, 'info', () => go(x.kind === 'pins' ? 'mining' : 'locations', x.kind === 'spot' ? { tool: 'saved' } : x.kind === 'live' ? { tool: 'crew' } : {}), 8000);
     });
     window.orbit.on('challenge', (c) => {
       if (S.view === 'challenges' && Views.challenges.refresh) Views.challenges.refresh();

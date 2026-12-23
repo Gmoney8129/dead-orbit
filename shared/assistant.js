@@ -1196,6 +1196,8 @@ window.Assistant = (function AssistantModule() {
     const aiWord = /\b(ai|assistant|bot|chat ?bot)\b/.test(t);
     // the donors' themes
     // Saved spots and HUD pins shared with the crew
+    if (/\b(share|send|show|broadcast)\b.{0,12}\b(my|our|your|me|where i am|where you are)\b.{0,12}\b(location|position|where|spot)\b|\b(see|track|find|follow)\b.{0,20}\bwhere\b.{0,20}\b(crew|others?|people|friends?|team|everyone|my mates?)\b|\bcrew locations?\b|\blive location\b/.test(t))
+      return say('locations', 'Share where you are: open <b>Locations → Crew</b> and press <b>📡 Share my location</b> (desktop app). From then on, every time you type <b>/showlocation</b> in the game chat the crew sees where you are under <b>Crew locations</b> and as a cyan pin on the map. They press <b>➤</b> for directions to you over the game (or ask the AI “take me to” and your name). It stops showing 6 hours after your last /showlocation; press it again or <b>✕</b> to stop sharing.');
     if (/\b(share|send|show|give)\b.{0,30}\b(spots?|locations?|bookmarks?|waypoints?|coordinates|coords|pins?|pinned)\b.{0,30}\b(crew|everyone|others?|people|friends?|team|org)\b|\b(crew|shared|team)\b.{0,8}\b(spots?|pins|bookmarks|waypoints)\b|\bcoordinate (a |our )?(location|meet\w*|spot)/.test(t))
       return say('locations', 'Share a spot: open <b>Locations → Saved spots</b> and press <b>⇪</b> on one of your saved spots. Everyone in the crew sees it under <b>Shared with the crew</b> (and as a gold pin on the map), with <b>➤</b> for directions over the game and <b>★</b> to save it to their own spots. Share pins: in <b>Mining → Cheat sheet</b>, Shift+click rows to pin them, then press <b>Share with the crew</b>; others see them under <b>Pins shared with the crew</b> and press <b>Pin these</b>. The ✕ takes a share down (yours, or anyone\'s if you can moderate Comms).');
     // The cursor's ships (Settings → Starship), and the donor capital ship
@@ -2125,7 +2127,7 @@ window.Assistant = (function AssistantModule() {
   // ---- "take me to Lorville": the route there, and directions over the game (desktop) ----
   const NAV_LEAD = '(?:(?:please|pls|can you|could you|would you|will you|hey|ok|okay|ai|orbit) )*';
   const NAV_GO = new RegExp('^' + NAV_LEAD + '(?:take me|navigate(?: me)?|guide me|lead me|bring me|fly me|route me|direct me|get me|show me the way|show me how to get|give me (?:the )?(?:directions|route|way)|get (?:me )?directions|directions|direction|set (?:a |my |the |up )?(?:course|route|waypoint|destination|directions?|nav(?:igation)?(?: target)?)|plot (?:a |the )?(?:course|route)|i (?:want|wanna|need|would like|d like) to (?:go|get|fly|travel)|let s go|lets go|head|how do i get|how do you get|how to get|how can i get|how would i get|how do i go|how do i fly|how do i travel|what s the (?:best |fastest )?way|whats the (?:best |fastest )?way|what is the (?:best |fastest )?way|which way is it|which way)\\s*(?:to|for|towards?|toward|as|over to|on over to)?\\s+(?:the )?(.+?)(?: please| pls| now| for me| from here| thanks)*$');
-  const NAV_CLEAR = new RegExp('^' + NAV_LEAD + '(?:clear|cancel|stop|remove|turn off|end|delete|reset|drop)(?: the| my)? (?:directions?|navigation|navigating|nav|route|waypoint|course|destination|nav target|overlay directions)$');
+  const NAV_CLEAR = new RegExp('^' + NAV_LEAD + '(?:(?:clear|cancel|stop|remove|turn off|end|delete|reset|drop|get rid of|hide|close)(?: the| my| this| that)? (?:directions?|navigation|navigating|nav|route|routing|waypoints?|course|destination|nav target|overlay directions|marker|diamond|way ?point)(?: please| now| thanks)*|(?:i|we) (?:made it|m here|m there|re here|re there|arrived|got there|am here|am there)|(?:i|we) (?:made it|got) (?:to|there)(?: .+)?)$');
   // "I scanned 7770", "what is a 3170 signature", "ping says 12,000": the radar signature
   // number of a ping is one kind of rock or gem times how many (src/ui/shared/scan-match.js).
   function scanQ(q) {
@@ -2196,6 +2198,38 @@ window.Assistant = (function AssistantModule() {
     return done(`➤ Directions to <b>${esc(x ? x.name : s.name)}</b> show over the game now.${how}`, src, page, 'about');
   }
 
+  // Crew locations (Locations › Crew, from their shared /showlocation): "where is Sam", "take me to Sam",
+  // "where is the crew". Needs the app (the crew list), and directions need the desktop app.
+  async function crewLocQ(q, ctx = {}, q0 = q) {
+    const N = window.NavTime;
+    if (ctx.public || !N || !(window.App && App.call)) return null;
+    const t = plain(q0);
+    const all = new RegExp('^' + NAV_LEAD + '(?:where (?:is|are|s) (?:the |my |our )?crew(?: members)?(?: at)?(?: right now| now)?|(?:show |list )?(?:the )?crew locations?|who is sharing (?:their )?locations?)$').test(t);
+    const go = t.match(NAV_GO), wh = t.match(new RegExp('^' + NAV_LEAD + '(?:where (?:is|s|are)|find|locate|show me where) (.+?)(?: is| are)?(?: at)?(?: right now| now)?$'));
+    if (!all && !go && !wh) return null;
+    let list;
+    try { list = ((await App.call('shares.list')).list || []).filter((x) => x.kind === 'live' && !x.mine); } catch { return null; }
+    const page = { kind: 'Page', name: 'Locations', go: ['go', 'locations', { tool: 'crew' }], alt: [] };
+    const src = ['Crew locations: Locations › Crew (what they shared with /showlocation).'];
+    const ago = (x) => { const m = Math.round((Date.now() - x) / 60e3); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
+    const fix = (s) => { try { return N.fromGame(s.text, s.at, s.system || undefined); } catch { return null; } };
+    const say = (s, w) => (!w ? 'somewhere not on our maps' : w.inSpace ? `in space${w.near ? `, ${w.near.km < 10 ? w.near.km.toFixed(1) : Math.round(w.near.km).toLocaleString('en-US')} km from <b>${esc(w.near.name)}</b>` : ''}` : `on <b>${esc(w.body)}</b> (${w.lat.toFixed(2)}°, ${w.lon.toFixed(2)}°)`) + ` · ${ago(s.updated_at)}`;
+    if (all) return done(list.length ? `Sharing their location:<br>${list.map((s) => `📍 <b>${esc(s.fromName)}</b> ${say(s, fix(s))}`).join('<br>')}<br>Say “take me to …” with a name for directions over the game.` : 'Nobody in the crew is sharing their location right now. Turn yours on in Locations › Crew.', src, page, 'about');
+    const want = plain((go || wh)[1]).replace(/(?: s|s)? (?:location|spot|position|place)$/, '').replace(/^(?:to )?/, '').trim();
+    const nm = (s) => plain(s.fromName);
+    const s = want && (list.find((x) => nm(x) === want) || list.find((x) => nm(x) + 's' === want) || list.find((x) => nm(x).split(' ')[0] === want));
+    if (!s) return null; // not a crew member sharing: a place or bookmark
+    const w = fix(s);
+    if (!go) return done(`📍 <b>${esc(s.fromName)}</b> is ${say(s, w)}. Say “take me to ${esc(s.fromName)}” for directions over the game.`, src, page, 'about');
+    if (!window.orbit || !w) return done(`📍 <b>${esc(s.fromName)}</b> is ${say(s, w)}.${w ? ' Directions over the game need the Dead Orbit desktop app.' : ''}`, src, page, 'about');
+    let target = null;
+    if (w.inSpace) { const p = w.near && N.place(w.near.name), b = p && N.body(p.b); if (p && p.p && b && b.r && b.q && !N.offGround(p, b, N.latLon(b, p.p))) target = { name: p.n, body: p.b, sys: p.sys, p: p.p }; }
+    else { const b = N.body(w.body); if (b) target = { name: `${s.fromName}'s location`, body: b.n, sys: b.sys, p: N.fromLatLon(b, w.lat, w.lon, 0) }; }
+    if (!target) return done(`📍 <b>${esc(s.fromName)}</b> is ${say(s, w)}.${w.inSpace && w.near ? ` Quantum to <b>${esc(w.near.name)}</b> to meet them.` : ''}`, src, page, 'about');
+    try { await App.call('game.setTarget', target); } catch (e) { return done(esc(e.message), src, page, 'about'); }
+    return done(`➤ Directions to <b>${esc(s.fromName)}</b> show over the game now: they're ${say(s, w)}.`, src, page, 'about');
+  }
+
   async function navGo(q, ctx = {}, q0 = q) {
     if (!window.SC_NAV || !window.NavTime) return null;
     const t = plain(q), N = window.NavTime;
@@ -2204,7 +2238,7 @@ window.Assistant = (function AssistantModule() {
     if (NAV_CLEAR.test(t)) {
       if (!desk) return null;
       try { await App.call('game.setTarget', null); } catch (e) { return done(esc(e.message), [], page(), 'about'); }
-      return done('Directions cleared: the overlay stops showing the way.', [], page(), 'about');
+      return done('Directions cleared: the overlay stops showing the way. In game, <b>Ctrl+Shift+X</b> clears them too, and they clear by themselves a minute after you arrive.', [], page(), 'about');
     }
     const m = t.match(NAV_GO);
     if (!m) return null;
@@ -2743,9 +2777,9 @@ window.Assistant = (function AssistantModule() {
     // a place of two or more words asked on its own ("rod's fuel 'n supplies") is that place, not the crew's supplies
     { const pq = plain(q), pn = window.SC_NAV && navIn(pq);
       if (pn && pn.w === pq && pq.includes(' ') && !Search.query(q, 8).some((h) => h.kind !== 'Location' && plain(h.name) === pq)) { const r = await navQ('where is ' + pq); if (r) return r; } }
-    for (const f of [scanQ, bookmarkQ, navGo, ...first, arithmetic, aboutApp, appGuide, execHangar, navQ, crewData, craftQ, blueprintRep, myFleet, shipDps, partQuery, gearQuery, fuelQ, oreQ, shipsAt, placeTrade, wikeloTrade, wikeloAbout, wikeloShips, trips, cargoWhere, tradeRuns, tradeMath, shopMath, compare, shipFact, shipQuery]) {
+    for (const f of [scanQ, bookmarkQ, crewLocQ, navGo, ...first, arithmetic, aboutApp, appGuide, execHangar, navQ, crewData, craftQ, blueprintRep, myFleet, shipDps, partQuery, gearQuery, fuelQ, oreQ, shipsAt, placeTrade, wikeloTrade, wikeloAbout, wikeloShips, trips, cargoWhere, tradeRuns, tradeMath, shopMath, compare, shipFact, shipQuery]) {
       if (ctx.public && (f === crewData || f === myFleet)) continue; // Discord: game data only, never the crew's own
-      const r = await (f === navGo || f === bookmarkQ ? f(q, ctx, q0) : f(q, ctx));
+      const r = await (f === navGo || f === bookmarkQ || f === crewLocQ ? f(q, ctx, q0) : f(q, ctx));
       if (r) return r;
     }
     let { intent, by } = await intentOf(q);

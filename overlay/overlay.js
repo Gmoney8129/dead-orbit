@@ -47,7 +47,13 @@
       let body;
       if (!d || d.state === 'nofix') body = `<div class="big">${esc(target.name)}</div><div class="dim">On ${esc(target.body)}. Type /showlocation in chat to start the directions.</div>`;
       else if (d.state === 'otherbody') body = `<div class="big">${esc(target.name)}</div><div class="dim">It's on ${esc(d.body)}; you're at ${esc(d.from)}. Quantum to ${esc(d.body)} first, then /showlocation.</div>`;
-      else if (d.arrived) body = `<div class="big">${esc(target.name)}</div><div>You're there.</div>`;
+      else if (d.arrived) {
+        // you made it: the directions clear by themselves after a minute there (or now with the clear key)
+        if (!arrivedAt || arrivedFor !== target.at) { arrivedAt = Date.now(); arrivedFor = target.at; }
+        const left = Math.max(0, Math.ceil((ARRIVE_CLEAR - (Date.now() - arrivedAt)) / 1000));
+        if (!left && !clearing) { clearing = true; o.call('game.setTarget', null).catch(() => {}).finally(() => { clearing = false; }); }
+        body = `<div class="big">${esc(target.name)}</div><div>You're there.</div><div class="dim">Directions clear in ${left} s${clearKey() ? ` · <b>${esc(clearKey())}</b> clears now` : ''}</div>`;
+      }
       else {
         const turn = d.turn == null ? '' : Math.abs(d.turn) < 3 ? 'straight on' : `turn ${d.turn > 0 ? 'right' : 'left'} ${Math.round(Math.abs(d.turn))}°`;
         body = `<div class="row"><span class="big">${km(d.km)}</span>${d.turn == null ? '' : `<span class="arrow" style="transform:rotate(${Math.round(d.turn)}deg)"><svg viewBox="0 0 20 20"><path d="M10 1 L18 18 L10 13.5 L2 18 Z"/></svg></span>`}</div>` +
@@ -56,6 +62,8 @@
           // on foot the game sends no heading: say how to follow it with the visor's compass
           (!r.inVehicle ? `<div class="dim">On foot: face <b>${Math.round(d.bearing)}° ${d.compass}</b> on your visor's compass. Type /showlocation again to update the distance.</div>` : '');
       }
+      if (!(d && d.arrived)) arrivedAt = 0;
+      if (clearKey() && !(d && d.arrived)) body += `<div class="dim">${esc(clearKey())}: clear directions</div>`;
       out.push(card('nav', 'Directions', target.body, body));
     }
     // no destination yet: say how to get directions, so the overlay never looks dead
@@ -164,6 +172,12 @@
       `<b>${esc(target.name)}</b><i>${km(d.km)}${d.eta != null ? ' · ' + time(d.eta) : ''}${off ? turn : ''}</i>`;
     el.hidden = false;
   }
+
+  // clear directions: the key named on the card, and by themselves a minute after you arrive
+  const ARRIVE_CLEAR = 60e3;
+  let arrivedAt = 0, arrivedFor = null, clearing = false;
+  const clearKey = () => String(((prefs && prefs.cardKeys) || {}).clear || '').replace(/Control/g, 'Ctrl');
+  setInterval(() => { if (arrivedAt) soon(); }, 1000); // the countdown
 
   let drawT = null;
   const soon = () => { if (!drawT) drawT = setTimeout(() => { drawT = null; draw(); }, 50); };

@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.45.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.46.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 
 **Contents**
 
+- [What's new in 1.46](#whats-new-in-146): share your location with the crew and get directions to them, clear directions in game (Ctrl+Shift+X)
 - [What's new in 1.45](#whats-new-in-145): the crew code from the Discord bot (`/code`), invite codes that last 24 hours
 - [What's new in 1.44](#whats-new-in-144): the donor Gunship with a heavy cannon, an alien capital ship enemy, no missiles on the capital ship's left click
 - [What's new in 1.43](#whats-new-in-143): share saved spots and HUD pins with the crew, the capital ship's new look and railgun
@@ -65,6 +66,13 @@ It runs on Windows and Linux (macOS builds have to be made on a Mac), and as a p
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.46
+
+- **Share your location with the crew.** In **Locations › Crew**, press **📡 Share my location** (desktop app). While it's on, every time you type **/showlocation** in the game chat, the crew sees where you are under **Crew locations** (planet or moon, latitude and longitude, local time, or "in space" and how far from what) and as a cyan pin with your name on the planet map. Press it again or **✕** to stop. A location stops showing 6 hours after the last /showlocation. The phone app shows the crew's locations too.
+- **Get directions to a crew member.** Press **➤** on their row for directions to them over the game (in space: to the marker they're at), click the row to see them on the map, or **★** to save their spot. Or ask the AI or the helper: "where is Sam", "take me to Sam", "where is the crew".
+- **Clear directions.** Press **Ctrl+Shift+X** in game to clear the directions (change the key in Locations › Game link › Hotkeys). They also clear by themselves a minute after you arrive, the top of Locations shows where you're headed with a **✕ Clear directions** button, and the AI understands "cancel the waypoint", "remove the route", "I made it" and more.
+- Dead Orbit 1.13 and later on Windows update themselves to 1.46. No crew server SQL this time.
 
 ## What's new in 1.45
 

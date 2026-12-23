@@ -61,7 +61,7 @@ Views.locations = (() => {
     root = el;
     if (params.q != null) { const p = N.place(params.q); if (p) { st.sys = p.sys; st.body = p.b; open = p.n; st.tool = 'places'; st.q = ''; } else { const b = N.body(params.q); if (b) { st.sys = b.sys; st.body = b.n; st.q = ''; } else st.q = String(params.q); } }
     if (params.tool) st.tool = params.tool;
-    if (!crewLoaded) setTimeout(loadCrew, 0); // gold pins on the map: spots shared with the crew
+    setTimeout(loadCrew, 0); // gold pins on the map (spots shared with the crew), cyan ones for where the crew is: fresh each visit
     if (params.place) { const p = N.place(params.place); if (p) { st.sys = p.sys; st.body = p.b; open = p.n; st.tool = 'places'; } }
     if (!D().systems.some((s) => s.n === st.sys)) st.sys = 'Stanton';
     more = 0;
@@ -81,7 +81,7 @@ Views.locations = (() => {
             <section class="panel" style="--i:1" id="nv-bodyp"></section>
           </div>
           <div class="nv-right">
-            <div class="mn-chips nv-tools">${[['places', 'Places'], ['coords', 'Coordinates'], ['saved', `Saved spots`], ['route', 'Distance'], ['game', 'Game link']].map(([k, l]) => `<button class="mn-chip ${st.tool === k ? 'on' : ''}" data-tool="${k}">${l}</button>`).join('')}</div>
+            <div class="mn-chips nv-tools">${[['places', 'Places'], ['coords', 'Coordinates'], ['saved', `Saved spots`], ['crew', 'Crew'], ['route', 'Distance'], ['game', 'Game link']].map(([k, l]) => `<button class="mn-chip ${st.tool === k ? 'on' : ''}" data-tool="${k}">${l}</button>`).join('')}</div>
             <div class="nv-tool scroll" id="nv-tool"></div>
           </div>
         </div>
@@ -166,6 +166,8 @@ Views.locations = (() => {
     }
     if (!st.hide.includes('spots')) for (const s of spots) if (s.body === b.n && !s.place) { const ll = N.latLon(b, s.p); out.push({ n: s.name, t: 'Your spot', lat: ll.lat, lon: ll.lon, color: '#ffffff', rank: 9, spot: true }); }
     if (!st.hide.includes('spots')) for (const s of crew) if (s.body === b.n && !s.place && !(s.mine && spots.some((x) => x.body === s.body && x.name === s.name))) { const ll = N.latLon(b, s.p); out.push({ n: s.name, t: `Shared by ${s.fromName}`, lat: ll.lat, lon: ll.lon, color: '#ffd36b', rank: 9, spot: true }); }
+    // where crew members are (their shared /showlocation), cyan; your own shows as the "You" pin
+    for (const s of crewLive) { const w = liveWhere(s); if (!s.mine && w && !w.inSpace && w.body === b.n) out.push({ n: s.fromName, t: `Crew location · ${ago(s.updated_at)}`, lat: w.lat, lon: w.lon, color: LIVE_COLOR, rank: -1, spot: true, crew: true }); }
     return out;
   }
   function paintBody() {
@@ -249,6 +251,7 @@ Views.locations = (() => {
     root.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === st.tool));
     if (st.tool === 'coords') el.innerHTML = coordsHtml();
     else if (st.tool === 'saved') el.innerHTML = savedHtml();
+    else if (st.tool === 'crew') el.innerHTML = crewToolHtml();
     else if (st.tool === 'route') el.innerHTML = routeHtml();
     else if (st.tool === 'game') el.innerHTML = gameHtml();
     else el.innerHTML = placesHtml();
@@ -359,12 +362,66 @@ Views.locations = (() => {
   // ---- saved spots ----
   // ---- spots shared with the crew (src/logic/shares): everyone sees them, under Saved spots and on the map ----
   let crew = [], crewCan = false, crewLoaded = false;
+  // where crew members are: their shared /showlocation (kind "live"), and whether you share yours
+  let crewLive = [], liveOn = false;
+  const LIVE_COLOR = '#6be3ff';
+  const liveCache = new Map();
+  // placed from the raw line at the time it was typed (planets turn, so the line alone isn't enough)
+  function liveWhere(s) {
+    const k = s.id + '|' + s.at;
+    if (!liveCache.has(k)) { let w = null; try { w = N.fromGame(s.text, s.at, s.system || undefined); } catch {} liveCache.set(k, w); }
+    return liveCache.get(k);
+  }
   async function loadCrew() {
-    try { const r = await App.call('shares.list'); crew = (r.list || []).filter((x) => x.kind === 'spot'); crewCan = !!r.canShare; } catch { crew = []; }
+    try {
+      const r = await App.call('shares.list');
+      crew = (r.list || []).filter((x) => x.kind === 'spot');
+      // the newest one per person (an old one can linger from another PC)
+      const seen = new Set();
+      crewLive = (r.list || []).filter((x) => x.kind === 'live').sort((a, b) => b.updated_at - a.updated_at).filter((x) => !seen.has(x.from) && seen.add(x.from)).sort((a, b) => (b.mine - a.mine) || (b.updated_at - a.updated_at));
+      crewCan = !!r.canShare;
+    } catch { crew = []; crewLive = []; }
+    try { liveOn = !!(await App.call('shares.liveStatus')).on; } catch { liveOn = false; }
     crewLoaded = true;
     if (!root || !root.isConnected) return;
     paintFlat();
-    if (st.tool === 'saved') paintTool();
+    paintHere();
+    if (st.tool === 'saved' || st.tool === 'crew') paintTool();
+  }
+  // a crew location: the place it's on or near, and where directions can take you
+  function liveTarget(s) {
+    const w = liveWhere(s);
+    if (!w) return null;
+    if (w.inSpace) { const p = w.near && N.place(w.near.name); return p && navable(p) ? { name: p.n, body: p.b, sys: p.sys, p: p.p } : null; }
+    const b = N.body(w.body);
+    return b ? { name: `${s.fromName}'s location`, body: b.n, sys: b.sys, p: N.fromLatLon(b, w.lat, w.lon, 0) } : null;
+  }
+  function liveRow(s) {
+    const w = liveWhere(s), who = s.mine ? 'You' : s.fromName;
+    const where = !w ? 'Spot not on our maps' : w.inSpace ? `In space${w.near ? ` · ${esc(fmtKm(w.near.km))} from ${esc(w.near.name)}` : ''}` : `${bodyLine(w.body)} · ${w.lat.toFixed(2)}°, ${w.lon.toFixed(2)}°${w.onGround ? '' : ` · ${esc(fmtKm(w.alt))} up`}`;
+    const b = w && !w.inSpace ? N.body(w.body) : null;
+    const go = !s.mine && desktop() && liveTarget(s);
+    return `<div class="nv-row nv-crewrow"><div class="nv-main" ${b || (w && w.inSpace && w.near && N.place(w.near.name)) ? `data-livemap="${esc(s.id)}" title="Show it on the map"` : ''}>
+      <i class="nv-k" style="background:${LIVE_COLOR}"></i>
+      <div class="nv-name"><b>📍 ${esc(who)}</b><small>${where} · ${ago(s.updated_at)}</small></div>
+      <div class="nv-time">${b ? timeCell(b.n, N.fromLatLon(b, w.lat, w.lon, 0)) : timeCell(w && w.near ? w.near.name : '')}</div>
+      ${go ? `<button class="nv-star" data-livego="${esc(s.id)}" title="Directions to ${esc(who)} over the game${w.inSpace ? ` (to ${esc(w.near.name)}, the nearest marker)` : ''}">➤</button>` : ''}
+      ${b && !s.mine ? `<button class="nv-star" data-livesave="${esc(s.id)}" title="Save this spot to my spots">★</button>` : ''}
+      ${s.canRemove ? `<button class="nv-star on" data-unshare="${esc(s.id)}" title="${s.mine ? 'Stop sharing my location' : 'Take it down'}">✕</button>` : ''}</div></div>`;
+  }
+  function crewToolHtml() {
+    if (!crewLoaded) { loadCrew(); return '<p class="hint">Loading the crew…</p>'; }
+    const mine = crewLive.find((s) => s.mine);
+    const box = !desktop() ? '<p class="hint">Sharing your own location needs the Dead Orbit desktop app: it reads /showlocation from the game. You can see where the crew is here and on the map.</p>'
+      : !crewCan ? '<p class="hint">Sign in to the crew to share your location.</p>'
+      : `<div class="nv-cbox"><b>Share my location</b>
+        <p class="hint">While it's on, every time you type <b>/showlocation</b> in the game chat, the crew sees where you are here and as a cyan pin on the map, and can get directions to you. Your spot stays as it was until your next /showlocation, and stops showing 6 hours after the last one.</p>
+        <button class="mn-chip ${liveOn ? 'on' : ''}" data-liveshare="${liveOn ? 0 : 1}">${liveOn ? '📡 Sharing my location: on' : '📡 Share my location'}</button>
+        ${liveOn ? (mine ? ` <small>Last sent ${ago(mine.updated_at)}. Type /showlocation to send it again.</small>` : ' <small>Type /showlocation in the game chat to send it.</small>') : ''}</div>`;
+    const others = crewLive.filter((s) => !s.mine);
+    return `${box}<div class="nv-crew"><div class="label">Crew locations <small>from their /showlocation · cyan pins on the map · ➤ for directions</small></div>
+      ${crewLive.length ? `<div class="nv-list">${crewLive.map(liveRow).join('')}</div>` : ''}
+      ${others.length ? '' : '<p class="hint">Nobody else in the crew is sharing their location right now.</p>'}</div>${crewHtml()}`;
   }
   window.addEventListener('crew-share', () => { if (root && root.isConnected) loadCrew(); else crewLoaded = false; });
   const ago = (t) => { const m = Math.round((Date.now() - t) / 60e3); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' }); };
@@ -450,18 +507,28 @@ Views.locations = (() => {
     if (me) {
       let ph = '';
       try { const a = N.at(me.body, Date.now(), N.fromLatLon(me.body, me.lat, me.lon, 0)); ph = a && !a.inSpace && a.phase ? ' · ' + a.phase : ''; } catch {}
-      el.innerHTML = `<button class="mn-chip nv-sm on nv-me" data-gme title="From /showlocation${track && track.moved > 0.05 ? ', moved on as you fly' : ''}. Click to show it on the map.">📍 You: <b>${esc(me.body)}</b> · ${me.lat.toFixed(3)}°, ${me.lon.toFixed(3)}°${esc(ph)}</button><button class="mn-chip nv-sm" data-gsave title="Save where you are to Saved spots (in game: Ctrl+Shift+B)">★ Bookmark</button>`;
+      el.innerHTML = `<button class="mn-chip nv-sm on nv-me" data-gme title="From /showlocation${track && track.moved > 0.05 ? ', moved on as you fly' : ''}. Click to show it on the map.">📍 You: <b>${esc(me.body)}</b> · ${me.lat.toFixed(3)}°, ${me.lon.toFixed(3)}°${esc(ph)}</button><button class="mn-chip nv-sm" data-gsave title="Save where you are to Saved spots (in game: Ctrl+Shift+B)">★ Bookmark</button>${shareChip()}${navChip()}`;
       return;
     }
-    if (sp && sp.inSpace) { el.innerHTML = `<span class="mn-chip nv-sm on nv-me" title="From /showlocation">📍 You: in space${sp.near ? ' · ' + esc(fmtKm(sp.near.km)) + ' from ' + esc(sp.near.name) : ''}</span>`; return; }
-    el.innerHTML = here ? `<button class="mn-chip nv-sm" data-here title="From the Star Citizen Game Log">📍 ${esc(here.body || here.jur)}${here.body && here.jur && here.body !== here.jur ? ` <small>(${esc(here.jur)})</small>` : ''}</button>` : '';
+    if (sp && sp.inSpace) { el.innerHTML = `<span class="mn-chip nv-sm on nv-me" title="From /showlocation">📍 You: in space${sp.near ? ' · ' + esc(fmtKm(sp.near.km)) + ' from ' + esc(sp.near.name) : ''}</span>${shareChip()}${navChip()}`; return; }
+    el.innerHTML = (here ? `<button class="mn-chip nv-sm" data-here title="From the Star Citizen Game Log">📍 ${esc(here.body || here.jur)}${here.body && here.jur && here.body !== here.jur ? ` <small>(${esc(here.jur)})</small>` : ''}</button>` : '') + navChip();
   }
 
+  // share your location with the crew (Locations › Crew), next to the "You" chip
+  // directions on: say where to, with a ✕ to clear them (also Ctrl+Shift+X in game, and they clear by themselves a minute after you arrive)
+  const navChip = () => {
+    const t = desktop() && game.target;
+    if (!t) return '';
+    const k = (((game.status || {}).overlay || {}).prefs || {}).cardKeys || {};
+    const key = (k.clear || '').replace('Control', 'Ctrl');
+    return `<span class="mn-chip nv-sm on nv-navchip" title="Directions over the game">➤ ${esc(t.name)}</span><button class="mn-chip nv-sm" data-navclear title="Clear directions${key ? ` (in game: ${esc(key)})` : ''}">✕ Clear directions</button>`;
+  };
+  const shareChip = () => (crewCan && desktop() ? `<button class="mn-chip nv-sm ${liveOn ? 'on' : ''}" data-tool="crew" title="${liveOn ? 'The crew sees where you are each time you type /showlocation' : 'Let the crew see where you are'}">📡 ${liveOn ? 'Sharing' : 'Share'}</button>` : '');
   // ---- game link: /showlocation, telemetry and the overlay ----
   const desktop = () => !!(App.S.boot && App.S.boot.platform !== 'web' && window.orbit && window.orbit.on);
   const navable = (p) => { const b = p && N.body(p.b); return !!(p && p.p && b && b.r && b.q && !N.offGround(p, b, N.latLon(b, p.p))); };
   function setTarget(t) {
-    App.call('game.setTarget', t).then((x) => { game.target = x; UI.toast(x ? 'Directions set' : 'Directions cleared', x ? `${x.name} on ${x.body}. They show over the game while you fly (Borderless or Windowed mode).` : ''); if (st.tool === 'game') paintTool(); }).catch((e) => UI.toast('Directions', e.message, 'error'));
+    App.call('game.setTarget', t).then((x) => { game.target = x; paintHere(); UI.toast(x ? 'Directions set' : 'Directions cleared', x ? `${x.name} on ${x.body}. They show over the game while you fly (Borderless or Windowed mode).` : ''); if (st.tool === 'game') paintTool(); }).catch((e) => UI.toast('Directions', e.message, 'error'));
   }
   // where you are on a planet or moon (the /showlocation fix, moved on as you fly), for the map's "You" pin
   const meSpot = () => { const s = track && track.spot; return s && !s.inSpace && s.body && Number.isFinite(s.lat) ? { body: s.body, lat: s.lat, lon: s.lon } : null; };
@@ -474,7 +541,7 @@ Views.locations = (() => {
     if (!desktop()) return;
     App.call('game.status').then((s) => {
       if (!s || s.available === false) return;
-      game.status = s; game.target = s.target || null;
+      game.status = s; game.target = s.target || null; paintHere();
       if (s.location) fixFrom(s.location);
       if (st.tool === 'game') paintTool();
     }).catch(() => {});
@@ -483,11 +550,12 @@ Views.locations = (() => {
     const live = () => root && root.isConnected && st.tool === 'game';
     window.orbit.on('telemetry', (f) => { game.frame = f; if (track) track.frame(f); if (pv && root && root.isConnected && Date.now() - (game.meAt || 0) > 1000) { game.meAt = Date.now(); pv.set({ me: meSpot() }); paintHere(); } if (live() && Date.now() - game.paintAt > 500) paintGameLive(); });
     window.orbit.on('telemetry-status', (x) => { game.status = { ...(game.status || {}), ...x }; if (x.state !== 'connected') game.frame = null; if (live()) paintGameLive(); });
-    window.orbit.on('nav-target', (t) => { game.target = t; if (live()) paintGameLive(); });
+    window.orbit.on('nav-target', (t) => { game.target = t; paintHere(); if (live()) paintGameLive(); });
     // a card key pressed in game: show the new state here too
     window.orbit.on('overlay-prefs', (p) => { game.status = { ...(game.status || {}), overlay: { ...((game.status || {}).overlay || {}), prefs: p } }; if (live()) paintTool(); });
     window.orbit.on('showlocation', (l) => {
       fixFrom(l);
+      if (liveOn) setTimeout(loadCrew, 400); // the main process just sent it to the crew
       if (!root || !root.isConnected) return;
       const sp = game.loc;
       UI.toast('Your spot', sp && !sp.inSpace ? `${sp.body}: ${sp.lat.toFixed(3)}°, ${sp.lon.toFixed(3)}°` : 'In space' + (sp && sp.near ? ' near ' + sp.near.name : ''));
@@ -535,7 +603,7 @@ Views.locations = (() => {
         <div class="mn-chips">${card('location', 'Your spot')}${card('nav', 'Directions')}${card('diamond', 'Diamond')}${card('pins', 'Pinned')}${card('guide', 'Heading tape')}${card('quantum', 'Quantum')}${card('alerts', 'Ground warnings')}${card('vitals', 'Low oxygen, health, fuel')}<button class="btn-secondary nv-sm" data-oall title="Turn the overlay and every card on${ck.all ? ' (in game: ' + esc(keyName(ck.all)) + ')' : ''}">Show all${ck.all ? ` <small>${esc(keyName(ck.all))}</small>` : ''}</button></div>
         <details class="nv-keys"><summary>Hotkeys for each card</summary>
           <p class="hint">Press a card's key in game to show or hide it; <b>Show all</b> brings the overlay and every card back. They work while Star Citizen is in front too. Pick keys your game controls don't use.</p>
-          <div class="nv-acts">${['location', 'nav', 'diamond', 'pins', 'mark', 'goto', 'guide', 'quantum', 'alerts', 'vitals', 'all'].map(keySel).join('')}</div>
+          <div class="nv-acts">${['location', 'nav', 'diamond', 'pins', 'mark', 'goto', 'clear', 'guide', 'quantum', 'alerts', 'vitals', 'all'].map(keySel).join('')}</div>
         </details>
       </div>`}
       <div class="nv-cbox">
@@ -654,7 +722,7 @@ Views.locations = (() => {
 
   // ---- events ----
   function onClick(e) {
-    const t = e.target.closest('[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords],[data-navto],[data-navspot],[data-navpick],[data-navclear],[data-gpastego],[data-gshow],[data-gme],[data-gsave],[data-oon],[data-ocard],[data-oall],[data-mfdon],[data-mfdkey],[data-mfdbtn],[data-gkey],[data-gkeyreset],[data-copy],[data-sharespot],[data-navshare],[data-saveshare],[data-unshare]');
+    const t = e.target.closest('[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords],[data-navto],[data-navspot],[data-navpick],[data-navclear],[data-gpastego],[data-gshow],[data-gme],[data-gsave],[data-oon],[data-ocard],[data-oall],[data-mfdon],[data-mfdkey],[data-mfdbtn],[data-gkey],[data-gkeyreset],[data-copy],[data-sharespot],[data-navshare],[data-saveshare],[data-unshare],[data-liveshare],[data-livemap],[data-livego],[data-livesave]');
     if (!t) return;
     const d = t.dataset;
     if (d.save != null) {
@@ -741,7 +809,7 @@ Views.locations = (() => {
     if (d.sys != null) { st.sys = d.sys; st.body = ''; st.q = ''; open = ''; more = 0; const q = root.querySelector('#nv-q'); if (q) q.value = ''; root.querySelectorAll('[data-sys]').forEach((b) => b.classList.toggle('on', b.dataset.sys === st.sys)); paintAll(); }
     else if (d.body != null) { st.body = st.body === d.body && t.closest('.nv-svg') ? '' : d.body; st.q = ''; more = 0; const q = root.querySelector('#nv-q'); if (q) q.value = ''; paintSysMap(); paintBody(); if (st.tool === 'places') paintTool(); }
     else if (d.layer) { st.layers[d.layer] = !st.layers[d.layer]; t.classList.toggle('on', st.layers[d.layer]); paintSysMap(); }
-    else if (d.tool) { st.tool = d.tool; paintTool(); }
+    else if (d.tool) { st.tool = d.tool; paintTool(); if (d.tool === 'crew' || d.tool === 'saved') loadCrew(); }
     else if (d.kind) { st.kind = d.kind; more = 0; paintTool(); paintFlat(); }
     else if (d.light) { st.light = d.light; more = 0; paintTool(); }
     else if (d.more != null) { more += 120; paintTool(); }
@@ -782,6 +850,34 @@ Views.locations = (() => {
       return;
     }
     if (d.navshare) { e.stopPropagation(); const s = crew.find((x) => x.id === d.navshare), p = s && s.place && N.place(s.place), b = s && N.body(s.body); if (p) setTarget({ name: p.n, body: p.b, sys: p.sys, p: p.p }); else if (s && b) setTarget({ name: s.name, body: b.n, sys: b.sys, p: s.p }); return; }
+    if (d.liveshare != null) {
+      const on = d.liveshare === '1', l = game.status && game.status.location;
+      App.call('shares.liveSet', on, on && l ? { text: l.text, at: l.at, system: l.system || '' } : null).then((r) => {
+        liveOn = !!r.on;
+        UI.toast(on ? 'Sharing your location' : 'Stopped sharing', on ? (r.share ? 'The crew can see where you are. Type /showlocation again whenever you move.' : 'Type /showlocation in the game chat and the crew sees where you are.') : 'The crew no longer sees your location.');
+        loadCrew();
+      }).catch((er) => UI.toast('Share my location', er.message, 'error'));
+      return;
+    }
+    if (d.livego || d.livemap || d.livesave) {
+      e.stopPropagation();
+      const s = crewLive.find((x) => x.id === (d.livego || d.livemap || d.livesave)), w = s && liveWhere(s);
+      if (!w) return;
+      if (d.livego) { const t = liveTarget(s); if (t) setTarget(t); return; }
+      if (d.livesave) {
+        const b = N.body(w.body);
+        if (b && !w.inSpace) { spots.push({ id: 'c' + Date.now().toString(36), name: `${s.fromName}'s spot`, body: b.n, p: N.fromLatLon(b, w.lat, w.lon, 0) }); saveSpots(); paintTool(); paintFlat(); UI.toast('Spot saved', `${s.fromName}'s spot is in your Saved spots.`); }
+        return;
+      }
+      // show it: open the planet with the pin centred, or the station they're near
+      if (w.inSpace) { const p = w.near && N.place(w.near.name); if (p) { st.sys = p.sys; st.body = p.b; open = p.n; st.tool = 'places'; paintAll(); } return; }
+      const b = N.body(w.body);
+      if (!b) return;
+      st.sys = b.sys; st.body = b.n; root.querySelectorAll('[data-sys]').forEach((x) => x.classList.toggle('on', x.dataset.sys === st.sys));
+      paintSub(); paintSysMap(); paintBody();
+      if (pv) { pick = { lat: w.lat, lon: w.lon }; pv.focus(w.lat, w.lon, false); pv.set({ spot: { lat: w.lat, lon: w.lon } }); paintSpot(); }
+      return;
+    }
     if (d.saveshare) {
       e.stopPropagation();
       const s = crew.find((x) => x.id === d.saveshare);
@@ -790,7 +886,7 @@ Views.locations = (() => {
     }
     if (d.unshare) {
       e.stopPropagation();
-      App.call('shares.remove', d.unshare).then(() => { crew = crew.filter((x) => x.id !== d.unshare); paintTool(); paintFlat(); UI.toast('Share removed', 'It no longer shows for the crew.'); })
+      App.call('shares.remove', d.unshare).then(() => { const mineLive = crewLive.some((x) => x.id === d.unshare && x.mine); crew = crew.filter((x) => x.id !== d.unshare); crewLive = crewLive.filter((x) => x.id !== d.unshare); if (mineLive) liveOn = false; paintTool(); paintFlat(); paintHere(); UI.toast(mineLive ? 'Stopped sharing' : 'Share removed', mineLive ? 'The crew no longer sees your location.' : 'It no longer shows for the crew.'); })
         .catch((err) => UI.toast('Share', err.message, 'error'));
       return;
     }
