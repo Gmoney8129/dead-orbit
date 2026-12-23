@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.49.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.50.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.50](#whats-new-in-150): the built-in AI on Linux, the Linux overlay finds the game more often, an overlay test button, a whole-screen fallback
 - [What's new in 1.49](#whats-new-in-149): the overlay over the game, its hotkeys and the second screen's buttons on Linux
 - [What's new in 1.48](#whats-new-in-148): SOS, refinery timers, 30-second location updates, crew directions; overlay layouts and profiles, your own themes, pictures, fonts and sounds, profile cards, dashboard widgets, a quick actions bar, ship paint and weapons, a music player
 - [What's new in 1.47](#whats-new-in-147): crew locations on the in-game overlay (Ctrl+Shift+8)
@@ -69,6 +70,15 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.50
+
+- **The built-in AI on Linux.** The Linux download now has the part that runs the AI model, so the assistant (Ctrl+K, the in-game helper and voice questions) reads questions by meaning on Linux too, not only by their wording.
+- **Linux overlay: finds the game more often.** Dead Orbit now also recognises Star Citizen by its program (StarCitizen.exe) when the window has an unexpected name or class, as some Lutris and Wine setups give it, and works with window managers that don't say which window is in front.
+- **Overlay test button.** **Locations › Game link › Test: show it for 10 s** shows the overlay over your main screen for 10 seconds, game or not. If you see it, drawing works; if it still doesn't show over the game, Dead Orbit isn't finding the game's window. On Windows and Linux.
+- **Linux: which window was in front.** Under "On Linux" in Game link, Dead Orbit says which window it saw in front last and whether that was Star Citizen. Its log says the same.
+- **Linux: "Can't find the game? Show it over the whole main screen while the game runs."** A fallback in Game link: the overlay covers your main screen whenever Game Telemetry says the game is running.
+- Dead Orbit 1.13 and later on Windows update themselves to 1.50. No crew server SQL.
 
 ## What's new in 1.49
 
@@ -501,7 +511,7 @@ While the server checks ranks, LAN sync pauses on that computer, because rows fr
 
 ### Linux (x64)
 
-Unpack `DeadOrbit-linux-x64.tar.gz`, open a terminal in the `DeadOrbit` folder and run `./start-dead-orbit.sh`. `README-LINUX.txt` in that folder covers the `chrome-sandbox` fix that newer Ubuntu versions need, and the firewall ports for LAN sync. The Linux copy has no AI model, so its assistant reads questions by their wording alone. Search and answers still work.
+Unpack `DeadOrbit-linux-x64.tar.gz`, open a terminal in the `DeadOrbit` folder and run `./start-dead-orbit.sh`. `README-LINUX.txt` in that folder covers the `chrome-sandbox` fix that newer Ubuntu versions need, and the firewall ports for LAN sync. From 1.50 the Linux copy has the built-in AI too, like the Windows one.
 
 #### What Linux players need
 
@@ -512,6 +522,7 @@ Unpack `DeadOrbit-linux-x64.tar.gz`, open a terminal in the `DeadOrbit` folder a
   - openSUSE: `sudo zypper install xprop xwininfo xdotool`
 - **The game in Borderless or Windowed mode.**
 - If a tool is missing, **Locations › Game link** says which one. `README-LINUX.txt` in the download has the same instructions.
+- **If the overlay still doesn't show:** press **Test: show it for 10 s** in Locations › Game link. If you see the cards, drawing works and Dead Orbit isn't finding the game's window: the line under "On Linux" says which window it saw in front, and **Can't find the game? Show it over the whole main screen while the game runs** is the fallback. If you see nothing (or a black box), turn on your desktop's window effects (compositing).
 
 Also good to know:
 
