@@ -7,7 +7,7 @@ CFG=$HOME/.config/DeadOrbit
 scene() { # name, on-xwayland 0|1, hook, game platform (or none), game screen, app args...
   local n=$1 x=$2 h=$3 gp=$4 gs=$5; shift 5; echo "## $n"
   rm -f $CFG/overlay-on-xwayland $CFG/overlay-on-xwayland-failed $CFG/Singleton*; mkdir -p $CFG; [ $x = 1 ] && echo on > $CFG/overlay-on-xwayland
-  : > $O/$n.game; (cd /opt/DeadOrbit-Experimental && DO_HOOK=$h setsid ./start-dead-orbit.sh --no-sandbox "$@" > $O/$n.app 2>&1 &) ; sleep 9
+  : > $O/$n.game; (cd /opt/DeadOrbit-Experimental && XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 DO_HOOK=$h setsid ./start-dead-orbit.sh --no-sandbox "$@" > $O/$n.app 2>&1 &) ; sleep 9
   if [ $gp != none ]; then QT_QPA_PLATFORM=$gp python /tmp/t/game.py $gs $O/$n.game 2> $O/$n.gameerr & sleep 3; kdotool search --name '^Star Citizen$' windowactivate > /dev/null 2>&1; sleep 6; else sleep 3; fi
   python /tmp/t/overlaypos.py; python /tmp/t/shot.py $O/$n.png > $O/$n.shot 2>&1 || tail -1 $O/$n.shot
   # clicks: the middle of the lower screen, then of the upper one
