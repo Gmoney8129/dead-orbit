@@ -69,7 +69,7 @@ window.AIChat = (() => {
       if (b.dataset.act === 'close') close();
       else if (b.dataset.act === 'mic') mic();
       else if (b.dataset.act === 'speak') { localStorage.setItem('aic-speak', speakOn() ? '0' : '1'); if (!speakOn() && V()) V().hush(); paintSpeak(); }
-      else if (b.dataset.say != null) { const m = msgs[+b.dataset.say]; if (m && m.a && V()) V().say(m.a.html); }
+      else if (b.dataset.say != null) { const m = msgs[+b.dataset.say]; if (b.classList.contains('making') || b.classList.contains('talking')) V().hush(); else if (m && m.a && V()) V().say(m.a.html, sayState(+b.dataset.say)); }
       else if (b.dataset.act === 'clear') { if (V()) V().hush(); msgs.length = 0; last = null; paint(); input.focus(); }
       else if (b.dataset.ask != null) send(b.dataset.ask);
       else if (b.dataset.goI != null) { const m = msgs[+b.dataset.goI]; if (m && m.a.hit) { close(); App.go(m.a.hit.go[1], m.a.hit.go[2]); } }
@@ -97,6 +97,14 @@ window.AIChat = (() => {
     b.classList.toggle('off', !speakOn());
   }
 
+  // The speaker button under an answer shows when it is being made or read; a click stops it.
+  let saying = -1, sayingAs = '';
+  const SAY_T = { '': 'Read this answer aloud', making: 'Getting the voice ready… (click to stop)', talking: 'Reading aloud (click to stop)' };
+  const sayState = (i) => (s) => {
+    saying = s ? i : -1; sayingAs = s;
+    panel.querySelectorAll('.aic-say').forEach((b) => { const on = +b.dataset.say === saying ? s : ''; b.classList.toggle('making', on === 'making'); b.classList.toggle('talking', on === 'talking'); b.title = SAY_T[on]; });
+  };
+
   // A short line above the box: listening, working it out, or what went wrong.
   let noteTimer = 0;
   function note(text, keep) {
@@ -116,6 +124,7 @@ window.AIChat = (() => {
     if (busy || btn.classList.contains('busy')) return;
     v.hush();
     v.load().catch(() => {}); // get the model ready while you talk
+    if (speakOn()) v.warm();
     btn.classList.add('on');
     note('Listening… ask your question (it stops when you stop talking).', true);
     try {
@@ -172,7 +181,7 @@ window.AIChat = (() => {
     if (a.hit) last = a.base || a.hit;
     busy = false;
     paint();
-    if (spoken && speakOn() && V()) V().say(a.html);
+    if (spoken && speakOn() && V()) V().say(a.html, sayState(msgs.length - 1));
   }
 
   const OPEN = { Ship: 'Open in Ships', Component: 'Open in Parts', Commodity: 'Open in Trade', Ore: 'Open in Mining', 'Mining spot': 'Open in Mining', Blueprint: 'Open in Crafting', Resource: 'Open in Crafting', 'Wikelo trade': 'Open in Wikelo', 'Wikelo item': 'Open in Wikelo', Page: 'Open', Mission: 'Open mission' };
@@ -199,7 +208,7 @@ window.AIChat = (() => {
       // How a worked-out answer got there (comparisons, filters, sums).
       const why = (a.steps || []).length ? `<details class="aic-why"><summary>How I worked it out</summary><ol>${a.steps.map((s) => `<li>${s}</li>`).join('')}</ol></details>` : '';
       const isLast = i === msgs.length - 1;
-      const say = V() && V().canSpeak() ? `<button class="aic-say" data-say="${i}" title="Read this answer aloud" aria-label="Read aloud">${SPK}</button>` : '';
+      const say = V() && V().canSpeak() ? `<button class="aic-say ${i === saying ? sayingAs : ''}" data-say="${i}" title="${SAY_T[i === saying ? sayingAs : '']}" aria-label="Read aloud">${SPK}</button>` : '';
       const next = isLast && hit ? followUps(hit).map((s) => `<button class="aic-chip ghost" data-ask="${esc(s)}">${esc(s)}</button>`).join('') : '';
       return `<div class="aic-msg ai"><div class="aic-bub">${a.html}${why}${open || others || say ? `<div class="aic-acts">${open}${say}</div>${others}` : ''}</div>${next ? `<div class="aic-next">${next}</div>` : ''}</div>`;
     }).join('');

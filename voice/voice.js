@@ -3,8 +3,9 @@
 //   itself after a moment of quiet. The recording is turned into text on this device by
 //   Whisper tiny English (src/ui/voice/models, copied there by scripts/vendor-voice.js)
 //   running in ONNX Runtime Web on the CPU. No audio leaves the device.
-// - Speaking: answers are read with the voices built into Windows, Linux, iPhone or
-//   Android (speechSynthesis), which work offline.
+// - Speaking: the desktop app reads answers in the voice picked in Settings (Voice alerts),
+//   made on this computer (src/core/answer-voice.js). The phone app, and a computer where that
+//   can't run, use the voices built into the system (speechSynthesis), which work offline.
 // On the phone app the model is stored once on the device the first time the mic is used
 // (web/sw.js keeps it in its own cache across app updates).
 window.Voice = (() => {
@@ -179,25 +180,77 @@ window.Voice = (() => {
   }
 
   // ---- Speaking answers ----
-  const canSpeak = () => 'speechSynthesis' in window;
-  function voice() {
+  const desktop = () => !!(window.orbit && window.orbit.ai) && !document.body.classList.contains('web');
+  const canSpeak = () => 'speechSynthesis' in window || desktop();
+  // The system's voice, the nearest to the one picked in Settings when there is one
+  const LIKE = { emma: /hazel|susan|sonia|libby/i, heart: /zira|aria|jenny/i, george: /george|ryan/i, michael: /david|mark|guy/i, atlas: /david|mark|guy/i };
+  function voice(who) {
     const vs = speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang));
-    return vs.find((v) => /natural|neural|online/i.test(v.name) && v.localService) || vs.find((v) => v.localService && /en-(us|gb)/i.test(v.lang)) || vs.find((v) => v.localService) || vs[0] || null;
+    const same = LIKE[who] && (vs.find((v) => v.localService && LIKE[who].test(v.name)) || vs.find((v) => v.localService && LIKE[/emma|heart/.test(who) ? 'heart' : 'michael'].test(v.name)));
+    return same || vs.find((v) => /natural|neural|online/i.test(v.name) && v.localService) || vs.find((v) => v.localService && /en-(us|gb)/i.test(v.lang)) || vs.find((v) => v.localService) || vs[0] || null;
   }
   // Read an answer (its HTML) aloud; a new answer cuts off the last one.
-  function say(html) {
+  // onState('making' | 'talking' | '') follows it, for the button that started it.
+  let turn = 0, out = null, playing = [], told = null;
+  async function say(html, onState = () => {}) {
     if (!canSpeak()) return;
-    speechSynthesis.cancel();
-    const text = toSpeech(html);
+    hush();
+    const mine = turn, text = toSpeech(html);
     if (!text) return;
-    const u = new SpeechSynthesisUtterance(text);
-    const v = voice();
+    const state = (s) => { if (told === onState) onState(s); };
+    told = onState;
+    let set = { who: '', vol: 1 }, rest = text;
+    if (desktop()) {
+      state('making');
+      try {
+        set = await window.orbit.call('prefs.voice');
+        const parts = await window.orbit.ai('voice-parts', text);
+        if (mine !== turn) return;
+        if (parts.length) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          out = out || new AC(); if (out.state === 'suspended') await out.resume();
+          const gain = out.createGain(); gain.gain.value = set.vol; gain.connect(out.destination);
+          let at = 0, last = null;
+          for (let i = 0; i < parts.length; i++) {
+            const a = await window.orbit.ai('voice-say', parts[i], set.who);
+            if (mine !== turn) return;
+            rest = parts.slice(i + 1).join(' ');
+            if (!a.pcm.length) continue;
+            const buf = out.createBuffer(1, a.pcm.length, a.rate); buf.copyToChannel(a.pcm, 0);
+            const s = out.createBufferSource(); s.buffer = buf; s.connect(gain);
+            at = Math.max(at, out.currentTime + 0.03); s.start(at); playing.push(s); last = s;
+            at += buf.duration + (/[.!?…]$/.test(parts[i]) ? 0.18 : 0.04);
+            state('talking');
+            // one piece ahead is enough: the next waits until this one is nearly heard
+            while (mine === turn && at - out.currentTime > 9) await new Promise((r) => setTimeout(r, 250));
+            if (mine !== turn) return;
+          }
+          if (!last) return state('');
+          last.onended = () => { if (mine === turn) { playing = []; state(''); } };
+          if (at <= out.currentTime) state('');
+          return;
+        }
+      } catch { if (mine !== turn) return; } // the system's voice says the rest
+    }
+    if (!('speechSynthesis' in window)) return state('');
+    const u = new SpeechSynthesisUtterance(speakable(rest)), v = voice(set.who);
     if (v) u.voice = v;
     u.lang = (v && v.lang) || 'en-US';
     u.rate = 1.05;
+    u.volume = set.vol;
+    u.onend = u.onerror = () => { if (mine === turn) state(''); };
+    state('talking');
     speechSynthesis.speak(u);
   }
-  const hush = () => canSpeak() && speechSynthesis.cancel();
+  function hush() {
+    turn++;
+    for (const s of playing) { s.onended = null; try { s.stop(); } catch {} }
+    playing = [];
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    if (told) { const f = told; told = null; f(''); }
+  }
+  // get the voice ready while the question is still being asked
+  const warm = () => { if (desktop()) window.orbit.ai('voice-warm').catch(() => {}); };
   // HTML answer -> plain sentences a voice can read (no tables of numbers read cell by cell).
   function toSpeech(html) {
     const box = document.createElement('div');
@@ -205,9 +258,10 @@ window.Voice = (() => {
     box.querySelectorAll('details, table, script, style, .aic-acts, .aic-also').forEach((el) => el.remove());
     box.querySelectorAll('li, p, br, div').forEach((el) => el.append('. '));
     let t = box.textContent.replace(/\s+/g, ' ').replace(/(\.\s*){2,}/g, '. ').trim();
-    t = t.replace(/\s*\/\s*(c?SCU)\b/g, ' per $1').replace(/(\d)\s*×/g, '$1').replace(/\baUEC\b/g, 'credits').replace(/\bSCU\b/g, 'S C U').replace(/\bcSCU\b/g, 'centi S C U').replace(/→/g, ' to ');
-    return t.length > 600 ? t.slice(0, t.lastIndexOf('.', 600) + 1 || 600) : t;
+    return t.length > 600 ? t.slice(0, t.lastIndexOf('. ', 600) + 1 || 600) : t;
   }
+  // the game's short forms, for a system voice (the app's own voice knows them)
+  const speakable = (t) => t.replace(/\s*\/\s*(c?SCU)\b/g, ' per $1').replace(/(\d)\s*×/g, '$1').replace(/\baUEC\b/g, 'credits').replace(/\bSCU\b/g, 'S C U').replace(/\bcSCU\b/g, 'centi S C U').replace(/→/g, ' to ');
 
-  return { supported, load, listen, stop, listening, transcribe, fix, canSpeak, say, hush, toSpeech };
+  return { supported, load, listen, stop, listening, transcribe, fix, canSpeak, say, hush, warm, toSpeech, speakable };
 })();

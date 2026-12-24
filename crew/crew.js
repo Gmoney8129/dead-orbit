@@ -295,6 +295,7 @@ Views.crew = (() => {
     const users = App.S.users.slice().sort((a, b) => b.level - a.level || a.name.localeCompare(b.name));
     if (openId && !users.some((u) => u.id === openId)) openId = null;
     const grid = root.querySelector('#cr-grid');
+    if (!grid) return; // another tab was opened before this repaint came
     const keep = grid.scrollTop; // a sync repaint must not jump back to the top
     grid.innerHTML = users.map((u, k) => `
       <div class="crew-card k-${UI.rankSlug(u.role)} ${me && me.id === u.id ? 'me' : ''} ${ranks && openId === u.id ? 'open' : ''}" data-id="${u.id}" style="--k:${k}">

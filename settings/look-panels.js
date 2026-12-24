@@ -77,9 +77,11 @@ window.LookPanels = (() => {
     return `<div class="label" style="margin:16px 0 8px">Voice alerts</div>
       <label class="chk"><input type="checkbox" id="va-on" ${v.on ? 'checked' : ''}>${tick}Say alerts out loud</label>
       <p class="hint" style="margin:4px 0 0 28px">To mute them for a while: the speaker in the top bar${key}.</p>
-      <div class="va" id="va" ${v.on ? '' : 'hidden'}>
+      ${web ? '' : '<p class="hint" style="margin:10px 0 0">The voice below also reads the AI’s answers aloud, with alerts on or off. It is made on this computer and nothing goes online.</p>'}
+      <div class="va" ${web ? `id="va" ${v.on ? '' : 'hidden'}` : ''}>
         <div class="va-who">${AlertVoice.VOICES.map(([id, n, d]) => `<button class="btn-ghost ${v.who === id ? 'on' : ''}" data-vawho="${id}" aria-pressed="${v.who === id}" title="Pick this voice and hear it"><b>${n}</b> ${d}</button>`).join('')}</div>
         <label class="sl"><span>Voice volume</span><input type="range" id="va-vol" min="0" max="1" step="0.05" value="${v.vol}"><b>${Math.round(v.vol * 100)}%</b></label>
+        ${web ? '' : `</div><div class="va" id="va" ${v.on ? '' : 'hidden'}>`}
         ${VOICE_KINDS.filter(([k]) => k !== 'flight' || !web).map(([k, n, d]) => `<label class="chk"><input type="checkbox" data-vakind="${k}" ${v.off.includes(k) ? '' : 'checked'}>${tick}${n}${d ? ` <small>${d}</small>` : ''}</label>`).join('')}
       </div>`;
   }

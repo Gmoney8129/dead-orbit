@@ -643,9 +643,10 @@ Views.locations = (() => {
       </div>
       ${App.S.boot && !['win32', 'linux'].includes(App.S.boot.platform) ? `<div class="nv-cbox"><b>Overlay over the game</b><p class="hint">The cards over the game and their hotkeys need the Windows or Linux desktop app. Everything else here works: your spot from /showlocation, directions and distances, the game link readings and the second screen's readings below (its buttons press keys, which needs the Windows or Linux app too).</p></div>` : `<div class="nv-cbox">
         <b>Overlay over the game</b>
-        <p class="hint">Small cards over Star Citizen: your spot, directions to the place you picked with a diamond in the direction to fly, (➤ or "Directions over the game" on any place), rows you pinned from Mining › Cheat sheet (Shift+click), a heading tape, quantum travel and warnings (PULL UP, SINK RATE, TOO LOW, low oxygen). Turn on <b>telemetry cards</b> for the game's readings too: speed, heading, altitude, fuel, hull, shields, power, weapons, your health and your tracked contract. Clicks go straight through to the game, and it only shows while the game is in front. Play in Borderless or Windowed mode.</p>
+        <p class="hint">Small cards over Star Citizen: your spot, directions to the place you picked with a diamond in the direction to fly, (➤ or "Directions over the game" on any place), rows you pinned from Mining › Cheat sheet (Shift+click), a heading tape, quantum travel and warnings (PULL UP, SINK RATE, TOO LOW, low oxygen). Turn on <b>telemetry cards</b> for the game's readings too: speed, heading, altitude, fuel, hull, shields, power, weapons, your health and your tracked contract. Clicks go straight through to the game, and it only shows while the game is in front, unless you turn on <b>Always up front</b>. Play in Borderless or Windowed mode.</p>
         <div class="nv-acts">
           <button class="mn-chip ${o.on !== false ? 'on' : ''}" data-oon>${o.on !== false ? 'On' : 'Off'}</button>
+          <button class="mn-chip nv-sm ${o.front ? 'on' : ''}" data-ofront="${o.front ? 0 : 1}" aria-pressed="${!!o.front}" title="Off: the cards hide when another window is in front of the game. On: they stay up in front of every window, where the game is (or on your main screen when it isn't running). Clicks still go through them.">${o.front ? '✓ ' : ''}Always up front</button>
           <button class="mn-chip nv-sm ${o.onStream ? 'on' : ''}" data-ostream="${o.onStream ? 0 : 1}" title="Off: Windows leaves the overlay out of screenshots, recordings and screen shares (Discord, OBS, Game Bar), so viewers don't see your spot or the crew's. On: they see it like you do.">${o.onStream ? '✓ ' : ''}Show on streams and recordings</button>
           <button class="btn-ghost nv-sm" data-otest title="Shows the overlay over your main screen for 10 seconds, game or not. If you see it, drawing works and the problem is finding the game's window.">Test: show it for 10 s</button>
           <label><small>Corner</small> <select data-opref="corner">${['top-right', 'top-left', 'bottom-right', 'bottom-left'].map((c) => `<option ${o.corner === c ? 'selected' : ''} value="${c}">${c.replace('-', ' ')}</option>`).join('')}</select></label>
@@ -664,8 +665,8 @@ Views.locations = (() => {
       </div>`}
       <div class="nv-cbox">
         <b>Cockpit screens (this PC, a phone, a tablet or another PC)</b>
-        <p class="hint">The game's readings as a cockpit dashboard: flight, power, ship, combat, on foot, GPS, contract, your crew, an event log and spoken alerts. <b>Open cockpit window</b> puts it in a window of its own on any screen of this PC (right-click a tab in it for that page in another window); nothing on your network can see that one.</p>
-        <div class="nv-acts"><button class="btn-primary" data-cockpit>Open cockpit window</button> <button class="btn-secondary" data-cockpit="flight">Flight only</button> <button class="btn-secondary" data-cockpit="crew">Crew and log only</button></div>
+        <p class="hint">The game's readings as a cockpit dashboard: flight, power, ship, combat, on foot, GPS, contract, your crew, an event log and spoken alerts. <b>Open cockpit window</b> puts it in a window of its own on any screen of this PC (right-click a tab in it for that page in another window); nothing on your network can see that one. <b>My layout</b> is a page you make yourself: press <b>Edit layout</b> in it to add anything the HUD shows, move it and resize it.</p>
+        <div class="nv-acts"><button class="btn-primary" data-cockpit>Open cockpit window</button> <button class="btn-secondary" data-cockpit="my1" title="A page you put together yourself: any HUD card, reading or button, where you want it">My layout</button> <button class="btn-secondary" data-cockpit="flight">Flight only</button> <button class="btn-secondary" data-cockpit="crew">Crew and log only</button></div>
         <p class="hint">On a phone, tablet or another PC on your home Wi-Fi: switch this on and open the link in its browser. Only someone with the link can see it. The first time, Windows may ask whether Dead Orbit may use the network: allow it on private networks.</p>
         <div id="nv-mfd"></div>
       </div>
@@ -780,7 +781,7 @@ Views.locations = (() => {
 
   // ---- events ----
   function onClick(e) {
-    const t = e.target.closest('[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords],[data-navto],[data-navspot],[data-navpick],[data-navclear],[data-gpastego],[data-gshow],[data-gme],[data-gsave],[data-oon],[data-ocard],[data-oall],[data-mfdon],[data-cockpit],[data-mfdkey],[data-mfdbtn],[data-gkey],[data-gkeyreset],[data-copy],[data-sharespot],[data-navshare],[data-saveshare],[data-unshare],[data-liveshare],[data-liveauto],[data-livemap],[data-livego],[data-livesave],[data-sos],[data-sosgo],[data-sosmap],[data-routego],[data-routesend],[data-follow],[data-otest],[data-ofull],[data-oxw],[data-ostream]');
+    const t = e.target.closest('[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords],[data-navto],[data-navspot],[data-navpick],[data-navclear],[data-gpastego],[data-gshow],[data-gme],[data-gsave],[data-oon],[data-ocard],[data-oall],[data-mfdon],[data-cockpit],[data-mfdkey],[data-mfdbtn],[data-gkey],[data-gkeyreset],[data-copy],[data-sharespot],[data-navshare],[data-saveshare],[data-unshare],[data-liveshare],[data-liveauto],[data-livemap],[data-livego],[data-livesave],[data-sos],[data-sosgo],[data-sosmap],[data-routego],[data-routesend],[data-follow],[data-otest],[data-ofull],[data-oxw],[data-ostream],[data-ofront]');
     if (!t) return;
     const d = t.dataset;
     if (d.save != null) {
@@ -866,6 +867,14 @@ Views.locations = (() => {
     if (d.ostream != null) {
       const on = d.ostream === '1';
       App.call('game.overlayPrefs', { onStream: on }).then((x) => { game.status = { ...(game.status || {}), overlay: { ...((game.status || {}).overlay || {}), prefs: x } }; paintTool(); UI.toast('Overlay', on ? 'Your stream and recordings now show the overlay, with your location and the crew’s.' : 'The overlay is left out of streams and recordings again.'); }).catch((err) => UI.toast('Overlay', err.message, 'error'));
+      return;
+    }
+    if (d.ofront != null) {
+      const on = d.ofront === '1';
+      App.call('game.overlayPrefs', { front: on }).then((x) => {
+        game.status = { ...(game.status || {}), overlay: { ...((game.status || {}).overlay || {}), prefs: x } }; paintTool();
+        UI.toast('Overlay', on ? `The cards now stay in front of every window${x.on === false ? ' once the overlay is on' : ''}. They show as soon as there is something to show: game readings, your spot or directions.${x.hideKey ? ' Hide them with ' + x.hideKey.replace('Control', 'Ctrl') + '.' : ''}` : 'The cards hide again when the game isn’t the window in front.');
+      }).catch((err) => UI.toast('Overlay', err.message, 'error'));
       return;
     }
     if (d.ofull != null) {

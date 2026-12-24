@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.59.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.60.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -79,6 +79,14 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.60
+
+- **Ask AI speaks in your voice:** answers are read in the voice and volume picked in **Settings → Voice alerts** (Emma, Heart, George, Michael or Atlas), in the main window and the in-game helper. It's made on your own computer and works offline. The speaker under an answer shows when it's getting ready; click it again to stop. The phone app keeps the phone's own voice.
+- **Always up front** (Locations › **Game link** › Overlay over the game): the HUD stays on top of every window, also when Star Citizen isn't the window in front.
+- **My layout** on the second screen: a page you put together yourself. Press **Edit layout** and add anything the HUD shows, any single reading, the 3D ship or the game's buttons; drag to move, pull the corner to resize. Start from Flying, Mining, Combat or the HUD's cards, make up to four, and **⛶** hides the bars so only your layout stays (Esc brings them back). It's kept on your PC, so a cockpit window, a tablet and a phone all show the same.
+- **Pinned minerals on the second screen:** what you pin in Mining › Cheat sheet shows on its new **Mining** page, beside the other pages, and in My layout.
+- Enemy ships keep their own colours when you paint your starship.
 
 ## What's new in 1.59
 
@@ -690,7 +698,7 @@ A chat panel that answers questions from the app's own data. Open it with Ctrl+J
 
 Follow-ups work ("where do I sell it?"). Each answer has an **Open in …** button, suggested next questions, and "How I worked it out" for answers that are worked out from the data.
 
-**Voice:** click the mic beside the box (or press Ctrl+M) and ask out loud. It stops listening a moment after you stop talking (or click the mic again), shows what it heard, and reads the answer aloud. The speaker button at the top turns reading aloud off; every answer also has a small speaker button to hear it. Your voice is turned into text on your own device by a speech model built into the app, and the answers are spoken by the voices built into Windows, Linux or your phone, so nothing you say is sent anywhere. The first time you use the mic Windows may ask to allow the microphone (**Settings → Privacy & security → Microphone → Let desktop apps access your microphone**).
+**Voice:** click the mic beside the box (or press Ctrl+M) and ask out loud. It stops listening a moment after you stop talking (or click the mic again), shows what it heard, and reads the answer aloud. The speaker button at the top turns reading aloud off; every answer also has a small speaker button to hear it. Your voice is turned into text on your own device by a speech model built into the app, and on the desktop app the answers are read in the voice picked in **Settings → Voice alerts** (Emma, Heart, George, Michael or Atlas), made on your own computer; the first words take a few seconds. The phone app, and a computer where that can't run, use the system's own voice. Nothing you say is sent anywhere. The first time you use the mic Windows may ask to allow the microphone (**Settings → Privacy & security → Microphone → Let desktop apps access your microphone**).
 
 The AI runs entirely on your computer with no internet. A small built-in model (SmolLM2-135M) only works out what kind of question was asked. The answer itself always comes from the app's data, so it does not make things up. When the app doesn't know, it says so.
 
@@ -934,8 +942,9 @@ node scripts/make-schema-sql.js
 - **Model:** SmolLM2-135M-Instruct, Q4_K_M GGUF (105 MB, Apache 2.0), from huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF, sha256 `2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d`. Kept in `models\` (git-ignored) and shipped as `resources\models` (extraResources).
 - **Engine:** node-llama-cpp (MIT), CPU only, in the main process (`src/logic/ai/brain.js`, IPC `ai`). Its binaries are unpacked from the asar (`asarUnpack`). Install with `npm install --omit=optional` plus `@node-llama-cpp/win-x64`, so the CUDA and Vulkan builds are not pulled in.
 - **Spoken alerts:** recorded with Kokoro-82M (hexgrad, Apache 2.0). Only the recordings are in the app; `scripts/record-alert-voices.mjs` and `scripts/pack-alert-voices.js` make them.
+- **Voice that reads answers (desktop):** Kokoro-82M (hexgrad, Apache 2.0), the 8-bit ONNX export and five voices from huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX, in `models\kokoro-82m` (git-ignored: `tokenizer.json`, `onnx/model_quantized.onnx`, `voices/*.bin`), on ONNX Runtime (`onnxruntime-node`, MIT, CPU), shipped as `resources\voice` (extraResources). It runs in a low-priority process of its own (`src/voice-engine/speaker.js`, kept by `src/core/answer-voice.js`) that closes after two quiet minutes. Words become speech sounds in `src/core/say-text.js` with word lists from misaki (hexgrad, Apache 2.0; `scripts/build-say-dict.js` makes `say-dict.json.gz`). Atlas's effect is `src/voice-engine/atlas.js`, the same steps as `scripts/atlas-voice.py`.
 - **Voice model:** Whisper tiny English (OpenAI, MIT), the 8-bit ONNX export from huggingface.co/Xenova/whisper-tiny.en (`onnx/encoder_model_quantized.onnx`, `onnx/decoder_model_merged_quantized.onnx` and the JSON/tokenizer files beside them, about 42 MB). Kept in `models\whisper-tiny.en` (git-ignored).
-- **Voice engine:** transformers.js (`@huggingface/transformers`, Apache 2.0) with ONNX Runtime Web (MIT), CPU WebAssembly build, single-threaded, in the page (`src/ui/voice/voice.js`). Recording stops on a moment of quiet; the transcript is matched by sound against `Search.names()` so Star Citizen names come out right. Answers are read with the browser's `speechSynthesis`. The phone app's service worker keeps the voice files in their own cache (`deadorbit-voice-…`), fetched on first use, so app updates don't download them again.
+- **Voice engine:** transformers.js (`@huggingface/transformers`, Apache 2.0) with ONNX Runtime Web (MIT), CPU WebAssembly build, single-threaded, in the page (`src/ui/voice/voice.js`). Recording stops on a moment of quiet; the transcript is matched by sound against `Search.names()` so Star Citizen names come out right. On the phone app answers are read with the browser's `speechSynthesis`; the desktop app only falls back to it. The phone app's service worker keeps the voice files in their own cache (`deadorbit-voice-…`), fetched on first use, so app updates don't download them again.
 - **How it's used:** a model this small invents facts when it writes freely, so it never writes the answer. It turns the question into a meaning vector to tell what is being asked when cue words don't settle it. Search finds the thing, and `src/ui/shared/assistant.js` writes the answer from the app's data.
 
 ### Windows icons and the taskbar

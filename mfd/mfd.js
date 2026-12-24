@@ -4,14 +4,17 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const key = new URLSearchParams(location.search).get('k') || '';
   const NG = window.NavGuide, NT = window.NavTime;
-  const PAGES = [['deck', 'Deck'], ['flight', 'Flight'], ['power', 'Power'], ['ship', 'Ship'], ['combat', 'Combat'], ['vitals', 'On foot'], ['route', 'GPS'], ['contract', 'Contract'], ['crew', 'Crew']];
+  const PAGES = [['deck', 'Deck'], ['flight', 'Flight'], ['power', 'Power'], ['ship', 'Ship'], ['combat', 'Combat'], ['vitals', 'On foot'], ['route', 'GPS'], ['pins', 'Mining'], ['contract', 'Contract'], ['crew', 'Crew']];
   // a window opened for one page (right-click a tab, or Dead Orbit's cockpit window) starts on it
   const askedPage = new URLSearchParams(location.search).get('page');
-  let page = (askedPage && PAGES.some((x) => x[0] === askedPage) && askedPage) || localStorage.getItem('mfd.page') || 'deck';
-  if (!PAGES.some((x) => x[0] === page)) page = 'deck'; // 'controls', before the Deck took its place
+  const isMy = (p) => /^my[1-4]$/.test(p); // the pages you put together (layout.js)
+  const isPage = (p) => PAGES.some((x) => x[0] === p) || isMy(p);
+  let page = (askedPage && isPage(askedPage) && askedPage) || localStorage.getItem('mfd.page') || 'deck';
+  if (!isPage(page)) page = 'deck'; // 'controls', before the Deck took its place
   let frame = null, status = {}, target = null, conn = false;
   let buttons = null; // the buttons, when they're on in Dead Orbit
   let favorites = null; // the Deck's own group, the same on every screen (null: never picked)
+  let pins = []; // minerals pinned in Dead Orbit (Mining › Cheat sheet), the same as over the game
   const track = NG.tracker();
 
   const n0 = (v) => (v == null || !isFinite(v) ? '—' : Math.round(v).toLocaleString());
@@ -353,9 +356,9 @@
     }
     return { where: 'on ' + esc(w.body), way: '' };
   }
-  function crewRows(max) {
-    if (!crew.length) return '<div class="none">Nobody in the crew is sharing where they are. They share with /showlocation in Dead Orbit › Locations › Crew.</div>';
-    return crew.slice(0, max).map((x) => { const w = crewWay(x); return `<div class="person ${x.kind === 'sos' ? 'sos' : ''}"><i style="${x.color ? 'background:' + x.color : ''}"></i><div><b>${x.kind === 'sos' ? 'SOS · ' : ''}${esc(x.name)}</b><span>${w.where}${w.way ? ' · ' + esc(w.way) : ''}</span></div><small>${ago(x.updated)}</small></div>`; }).join('');
+  function crewRows(max, list = crew) {
+    if (!list.length) return '<div class="none">Nobody in the crew is sharing where they are. They share with /showlocation in Dead Orbit › Locations › Crew.</div>';
+    return list.slice(0, max).map((x) => { const w = crewWay(x); return `<div class="person ${x.kind === 'sos' ? 'sos' : ''}"><i style="${x.color ? 'background:' + x.color : ''}"></i><div><b>${x.kind === 'sos' ? 'SOS · ' : ''}${esc(x.name)}</b><span>${w.where}${w.way ? ' · ' + esc(w.way) : ''}</span></div><small>${ago(x.updated)}</small></div>`; }).join('');
   }
   function timerRows() {
     const now = Date.now(), list = timers.filter((t) => t.ends > now - 10 * 60e3).slice(0, 6);
@@ -377,8 +380,16 @@
       row('aUEC', st.uec != null ? n0(st.uec) : '—') + (st.crime_stat ? row('Crime stat', st.crime_stat, 'bad') : '');
   }
   // the panel down the right on wide screens (the Crew page shows the same on phones)
+  const pinCols = (p) => (p.cols && p.cols.length ? `<div class="pin-cols">${p.cols.map(([k, x]) => `<span><small>${esc(k)}</small>${esc(x)}</span>`).join('')}</div>` : '');
+  function pinsPage() {
+    if (!pins.length) return '<div class="empty">Nothing pinned yet. In Dead Orbit, open Mining › Cheat sheet and Shift+click a mineral: it shows here and over the game.</div>';
+    return pins.map((p) => tile(p.title, (p.note ? `<div class="pin-note">${esc(p.note)}</div>` : '') + pinCols(p) + (p.text ? `<div class="sub">${esc(p.text)}</div>` : ''), 'half pin')).join('');
+  }
+  // the first scan numbers beside every page
+  const pinRows = () => pins.slice(0, 6).map((p) => `<div class="pin-row"><b>${esc(p.title)}</b><span>${esc((p.cols || []).slice(0, 3).map((c) => c[1]).join(' · ') || p.note || '')}</span></div>`).join('');
   function rail(v) {
     const h = !conn ? '' : (v ? `<section class="panel holo-panel">${holo(v, true)}</section>` : '') + `<section class="panel"><h3>${icon('status')}Status</h3>${statusRows(v)}</section>` +
+      (pins.length && page !== 'pins' ? `<section class="panel"><h3>${icon('pin')}Pinned</h3>${pinRows()}</section>` : '') +
       `<section class="panel"><h3>${icon('crew')}Crew <em>${crew.filter((x) => x.kind === 'live').length} sharing</em></h3>${crewRows(5)}${timerRows()}</section>` +
       `<section class="panel grow"><h3>${icon('log')}Event log</h3><div class="log">${logRows(14)}</div></section>`;
     if ($('rail').dataset.h !== h) { $('rail').dataset.h = h; patchHtml($('rail'), h); }
@@ -422,6 +433,7 @@
     const clock = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const h = `<span class="chip ${st[0]}"><i class="lamp"></i>${st[1]}</span><span class="clock">${clock}</span>` +
       `<button data-voice class="${voiceOn ? 'on' : ''}" title="Spoken alerts: pull up, hull critical, shields down, low oxygen, SOS${appVoice && appVoice.muted ? '. Muted in Dead Orbit: its speaker button or mute key brings them back' : ''}">${!voiceOn ? 'Voice off' : appVoice && appVoice.muted ? 'Voice muted' : 'Voice on'}</button>` +
+      (isMy(page) ? `<button data-my-edit class="${my.editing() ? 'on' : ''}" title="Add, move and resize what's on this page">${my.editing() ? 'Done' : 'Edit layout'}</button><button data-my-bare title="Hide the bars: only your layout stays (Esc brings them back)">⛶</button>` : '') +
       `<button data-pop title="Open this page in a window of its own">⧉</button>` +
       `<button data-theme-next title="Change the look">${esc((THEMES.find((x) => x[0] === theme) || THEMES[0])[1])}</button>`;
     if ($('head').dataset.h !== h) { $('head').dataset.h = h; $('head').innerHTML = h; }
@@ -434,20 +446,52 @@
   };
   const deck = MfdDeck.create({ esc, pct, n0, words, holo, shieldLevel, show3d, patchHtml, NG, save: saveFavorites, redraw: () => draw() });
 
+  let boards = null, sent = 0;
+  const my = MfdLayout.create({ esc, NG, NT, km, time, pct, n0, words, val, bar, flag, icon, kb, compass, holo, show3d, shieldLevel, patchHtml, pinCols, crewRows, timerRows, statusRows, logRows, SYSTEMS,
+    pages: { flight, ship, combat, vitals },
+    save(list) {
+      boards = list; sent++;
+      fetch('/layout?k=' + encodeURIComponent(key), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Dead-Orbit': '1' }, body: JSON.stringify({ boards: list }) })
+        .then((r) => { if (!r.ok) throw 0; }).catch(() => logEvent('Dead Orbit didn\'t save your layout. Try again.', 'bad')).finally(() => { sent--; });
+      soon();
+    },
+    redraw: () => { $('head').dataset.h = ''; draw(); }, open: (i) => { page = 'my' + (i + 1); if (!askedPage) localStorage.setItem('mfd.page', page); draw(); } });
+
+  // more tabs than fit: the page you are on is scrolled into sight, and an edge with more behind it fades
+  let shownTab = '';
+  const tabEdges = () => { const t = $('tabs'), more = t.scrollWidth - t.clientWidth; t.classList.toggle('more-l', more > 2 && t.scrollLeft > 2); t.classList.toggle('more-r', more > 2 && t.scrollLeft < more - 2); };
+  function showTab(cur) {
+    const t = $('tabs'), sig = cur + t.dataset.sig, b = t.querySelector('button.on');
+    if (b && sig !== shownTab) { shownTab = sig; const a = b.getBoundingClientRect(), r = t.getBoundingClientRect(); if (a.left < r.left + 34 || a.right > r.right - 34) t.scrollLeft += a.left + a.width / 2 - r.left - r.width / 2; }
+    tabEdges();
+  }
+  $('tabs').addEventListener('scroll', tabEdges, { passive: true });
+  $('tabs').addEventListener('wheel', (e) => { const t = $('tabs'); if (t.scrollWidth > t.clientWidth + 2 && !e.deltaX) { e.preventDefault(); t.scrollLeft += e.deltaY; } }, { passive: false });
+  window.addEventListener('resize', tabEdges);
+
   let staticSig = '';
   function draw() {
     // the tabs are drawn once per set (a button replaced mid-tap would lose the tap); only their state changes
-    const pages = PAGES, cur = page;
+    const mine = my.names().map((nm, i) => ['my' + (i + 1), nm]), pages = [PAGES[0], ...mine, ...PAGES.slice(1)];
+    if (conn && isMy(page) && !mine.some((x) => x[0] === page)) page = 'my1';
+    const cur = page;
     if (document.body.dataset.page !== cur) document.body.dataset.page = cur;
-    const sig = pages.map((x) => x[0]).join();
-    if ($('tabs').dataset.sig !== sig) { $('tabs').dataset.sig = sig; $('tabs').innerHTML = pages.map(([k, l]) => `<button data-p="${k}">${l}</button>`).join(''); }
-    for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.p === cur);
+    const sig = pages.join('|');
+    if ($('tabs').dataset.sig !== sig) { $('tabs').dataset.sig = sig; $('tabs').innerHTML = pages.map(([k, l]) => `<button data-p="${k}">${esc(l)}</button>`).join(''); }
+    for (const b of $('tabs').children) { b.classList.toggle('on', b.dataset.p === cur); if (b.dataset.p === 'pins') b.dataset.n = pins.length || ''; }
+    showTab(cur);
     const v = frame && frame.vehicle && frame.vehicle.state;
     wantModel(v);
     head();
-    if (cur !== 'deck') rail(v); // the deck has the whole width
+    if (!isMy(cur)) document.body.classList.remove('my-bare');
+    if (cur !== 'deck' && !isMy(cur)) rail(v); // the deck and your own pages have the whole width
     foot(v);
     if (cur === 'deck' && conn) { staticSig = ''; return deck.draw($('page'), { v, frame, status, buttons, favorites }); }
+    if (isMy(cur) && conn) {
+      staticSig = '';
+      my.draw($('page'), +cur[2] - 1, { v, frame, status, target, track, pins, crew, buttons, r: NG.readings(frame), d: NG.directions(track.spot, target, frame) });
+      return controlsState(v);
+    }
     // pages with buttons are drawn once (per set of buttons); then only their lights change
     if (cur === 'power' && conn) {
       const ssig = cur + JSON.stringify(buttons);
@@ -458,8 +502,8 @@
     staticSig = '';
     let h;
     if (!conn) h = '<div class="empty">Connecting to Dead Orbit…</div>';
-    else if (status.state !== 'connected' && cur !== 'route' && cur !== 'crew') h = `<div class="empty">${esc(status.text || 'Waiting for the game.')}<br>${esc(status.help || '')}</div>`;
-    else h = { flight, ship, combat, vitals: () => vitals(), route, contract: () => contract(), crew: () => crewPage() }[cur](v);
+    else if (status.state !== 'connected' && cur !== 'route' && cur !== 'crew' && cur !== 'pins') h = `<div class="empty">${esc(status.text || 'Waiting for the game.')}<br>${esc(status.help || '')}</div>`;
+    else h = { flight, ship, combat, vitals: () => vitals(), route, contract: () => contract(), crew: () => crewPage(), pins: () => pinsPage() }[cur](v);
     if (cur === 'ship' && $('page').querySelector('.holo')) patchHtml($('page'), h); else $('page').innerHTML = h;
     if (cur === 'ship' && v) show3d($('page'), 'page', v);
   }
@@ -472,13 +516,15 @@
   $('page').addEventListener('click', (e) => {
     if (held) { held = false; return; }
     if (page === 'deck' && deck.tap(e.target)) return;
-    const b = e.target.closest('[data-key]'); if (b && !b.disabled) pressButton(b);
+    const b = e.target.closest('[data-key]'); if (b && !b.disabled && !(isMy(page) && my.editing())) pressButton(b);
   });
   addEventListener('resize', () => soon());
   const popOut = (p) => window.open(`${location.pathname}?k=${encodeURIComponent(key)}&page=${encodeURIComponent(p)}`, '_blank', 'popup,width=1000,height=560');
   $('head').addEventListener('click', (e) => {
     if (e.target.closest('[data-voice]')) { voiceOn = !voiceOn; localStorage.setItem('mfd.voice', voiceOn ? '1' : '0'); useVoice(); if (voiceOn) AlertVoice.say('on', { force: true }); $('head').dataset.h = ''; head(); return; }
     if (e.target.closest('[data-pop]')) return popOut(page);
+    if (e.target.closest('[data-my-edit]')) return my.edit();
+    if (e.target.closest('[data-my-bare]')) return my.bars(false);
   });
   // right-click (or long-press) a tab: that page in a window of its own
   $('tabs').addEventListener('contextmenu', (e) => { const b = e.target.closest('[data-p]'); if (b) { e.preventDefault(); popOut(b.dataset.p); } });
@@ -492,14 +538,16 @@
   const es = new EventSource('/events?k=' + encodeURIComponent(key));
   es.addEventListener('open', () => { conn = true; soon(); });
   es.addEventListener('error', () => { conn = false; soon(); });
-  es.addEventListener('state', (e) => { const s = JSON.parse(e.data); frame = s.frame && s.frame.frames ? s.frame : null; status = s.status || {}; target = s.target; buttons = s.buttons || null; favorites = s.favorites || null; fix(s.location); conn = true; soon(); });
-  es.addEventListener('buttons', (e) => { buttons = JSON.parse(e.data) || null; soon(); });
+  es.addEventListener('state', (e) => { const s = JSON.parse(e.data); frame = s.frame && s.frame.frames ? s.frame : null; status = s.status || {}; target = s.target; buttons = s.buttons || null; favorites = s.favorites || null; pins = s.pins || []; if (!sent) my.set(s.boards); fix(s.location); conn = true; soon(); });
+  es.addEventListener('buttons', (e) => { buttons = JSON.parse(e.data) || null; my.buttons(); soon(); });
   es.addEventListener('favorites', (e) => { favorites = JSON.parse(e.data) || null; soon(); });
   es.addEventListener('telemetry', (e) => { frame = JSON.parse(e.data); track.frame(frame); watch(frame); soon(); });
   es.addEventListener('crew', (e) => { const c = JSON.parse(e.data) || {}; crewSeen(c.crew || []); crew = c.crew || []; timers = c.timers || []; soon(); });
   es.addEventListener('voice', (e) => { appVoice = JSON.parse(e.data) || null; useVoice(); $('head').dataset.h = ''; soon(); });
   es.addEventListener('telemetry-status', (e) => { status = JSON.parse(e.data) || {}; soon(); });
   es.addEventListener('nav-target', (e) => { target = JSON.parse(e.data); soon(); });
+  es.addEventListener('layout', (e) => { if (!sent) { my.set(JSON.parse(e.data)); soon(); } });
+  es.addEventListener('pins', (e) => { pins = JSON.parse(e.data) || []; soon(); });
   es.addEventListener('showlocation', (e) => { fix(JSON.parse(e.data)); soon(); });
   // keep the phone's screen on while it's open, where the browser allows it
   if (navigator.wakeLock) { const lock = () => navigator.wakeLock.request('screen').catch(() => {}); lock(); document.addEventListener('visibilitychange', () => { if (!document.hidden) lock(); }); }

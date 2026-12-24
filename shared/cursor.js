@@ -637,7 +637,7 @@ window.ShipCursor = (() => {
       ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.35 + k * 0.9), 0, Math.PI * 2); ctx.stroke();
     }
     ctx.globalCompositeOperation = 'source-over';
-    for (const f of foes) f.boss ? drawBoss(f, now) : drawFoe(f, now);
+    foePaint = true; for (const f of foes) f.boss ? drawBoss(f, now) : drawFoe(f, now); foePaint = false;
     for (const f of new Set(missiles.map((s) => s.tgt).filter((f) => f && f.hp > 0))) drawLock(f, now);
     for (const s of missiles) drawMissile(s, now);
     for (const x of texts) {
@@ -726,7 +726,9 @@ window.ShipCursor = (() => {
   const hexRgb = (h) => { const n = parseInt(String(h).slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
   const shade = (rgb, k) => `rgb(${rgb.map((v) => Math.max(0, Math.min(255, Math.round(k > 1 ? v + (255 - v) * (k - 1) : v * k)))).join(',')})`;
   const rbNow = (off = 0) => (window.Themes && Themes.wheel ? Themes.wheel(((performance.now() / 15e3) * 360 + off) % 360) : [255, 80, 160]);
+  let foePaint = false; // enemy ships keep their own colours, whatever yours is painted
   function hullPaint() {
+    if (foePaint) return null;
     const s = paintCfg.scheme;
     if (s === 'custom' && paintCfg.hull) { const c = hexRgb(paintCfg.hull); return [shade(c, 1.35), shade(c, 1), shade(c, 0.55)]; }
     if (s === 'rainbow') { const c = rbNow(); return [shade(c, 1.3), shade(c, 0.9), shade(c, 0.45)]; }
