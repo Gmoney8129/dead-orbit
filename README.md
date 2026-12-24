@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.60.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.61.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.61](#whats-new-in-161): real capital ships as your cursor, Super Donors, 63 themes, Style Studio, Looks
 - [What's new in 1.59](#whats-new-in-159): a control deck for your tablet or phone, smoother 3D ships, Low / Medium / High performance
 - [What's new in 1.58](#whats-new-in-158): voice alerts with real voices, doors that open, pop out and shoot the 3D ship
 - [What's new in 1.57](#whats-new-in-157): the Idris-P's railgun and laser, and the stuck direction marker fixed
@@ -79,6 +80,16 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.61
+
+- **Real capital ships as your cursor.** The donor Capital ship is now the real Idris-M, in the same charcoal paint with tiger stripes and the shark mouth. It's drawn from your own Star Citizen files, so nothing of the game comes with Dead Orbit; without the game on that device you see our own drawing.
+- **Super Donors (★),** a level above Donor: fly the **Javelin** or the **Bengal**, lead six wingmen, and get the Fleet battle background, two themes, two looks, white gold lasers, torpedo explosions and a Fleet Admiral profile card.
+- **63 themes and 18 backgrounds.** Dark, Red, Blue, Yellow, Green and High Contrast, and the Stars, Planet and My picture backgrounds, are for everyone. The special ones are for people who donated. If you used one of those without the Donor switch, you get the basic colour nearest to it. Your own themes and accent colour stay free.
+- **Style Studio:** over 40 options for panels, buttons, text, stars, the mouse, your starship and sounds.
+- **Looks:** ready-made looks that change everything in one press. Save your own, share them with a `DORB-LOOK:` code, or press **Surprise me**.
+- **Three new starships for everyone** (Racer, Saucer, Bomber) and two for donors (Firebird, Crystal ship); more fonts, paints, lasers, explosions, banners, frames and name colours.
+- **Only an Administrator can make someone a Donor or Super Donor,** and only an Administrator can make another Administrator. The crew server checks it, so a changed copy of the app can't unlock anything for itself on the crew. **Hosts: run the setup SQL again** (or just its short "Donor and Super Donor" part).
 
 ## What's new in 1.60
 
@@ -808,7 +819,7 @@ The full guide is in [docs/Internet_Setup.md](docs/Internet_Setup.md).
 
 **Settings** (Command Console) holds:
 
-- **Theme Selection:** 14 themes for everyone, **Rainbow RGB** and **Donor Gold** for people who donated (an Administrator turns them on per person on the Crew Roster), plus any accent colour, and the background: Stars, or Planet (a slowly turning ringed planet and moon).
+- **Theme Selection:** 6 basic themes for everyone, 57 special ones (among them **Rainbow RGB** and **Donor Gold**) for people who donated (an Administrator turns them on per person on the Crew Roster), plus any accent colour, and the background: Stars, or Planet (a slowly turning ringed planet and moon).
 - **Your Name & Callsign:** change them once every 24 hours.
 - **Display & Controls:** interface size, panel darkness, star density, sound volume, neon glow, animations, the 12/24-hour clock, the starship cursor and enemy ships.
 - **Notifications:** default alerts for new missions at T-minus milestones, in the app and on the desktop.
@@ -884,14 +895,15 @@ node scripts/build-keywatch.js
 npm run dist
 ```
 
-Linux (x64) from Windows. electron-builder's own tar.gz loses the executable bits, so build the folder and pack it with the helper script. Copy `README-LINUX.txt` and `start-dead-orbit.sh` into `dist-linux\linux-unpacked` before packing (they live in the last build's folder):
+Linux (x64) from Windows. electron-builder's own tar.gz loses the executable bits, so build the folder, copy in `linux/README-LINUX.txt` and `linux/start-dead-orbit.sh`, and pack it with the helper script:
 
 ```powershell
-npx electron-builder --linux dir --x64 --config linux-build.json
+npx electron-builder --linux dir --x64 --config.directories.output=dist-linux
+copy linux\README-LINUX.txt,linux\start-dead-orbit.sh dist-linux\linux-unpacked
 node scripts/pack-linux.js dist-linux\linux-unpacked dist-linux\DeadOrbit-linux-x64.tar.gz DeadOrbit
 ```
 
-`linux-build.json` is package.json's `build` block without `extraResources`/`asarUnpack`, with node-llama-cpp left out of `files` and output `dist-linux`. A macOS build (`electron-builder --mac`) has to be run on a Mac.
+On Linux itself: `linux/setup.sh`, `linux/dev.sh` and `linux/build.sh` (see [LINUX-DEV.md](LINUX-DEV.md)). A macOS build (`electron-builder --mac`) has to be run on a Mac.
 
 ### Project layout
 

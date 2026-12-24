@@ -3,9 +3,8 @@
 // (Locations › Crew, the planet map). Loaded once, refreshed when a card syncs in.
 window.ProfileUI = (() => {
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const PIN_GLYPH = { dot: '●', star: '★', ship: '✈', skull: '☠', pick: '⛏', cross: '✚', diamond: '◆', bolt: 'ϟ', crown: '♛', heart: '♥' };
-  const BANNER_NAMES = { nebula: 'Nebula', sunset: 'Sunset', aurora: 'Aurora', crimson: 'Crimson', ocean: 'Ocean', gold: 'Gold', void: 'Void', hazard: 'Hazard', synth: 'Synthwave', forest: 'Forest' };
-  const COLOR_NAMES = { '': 'Default', cyan: 'Cyan', green: 'Green', gold: 'Gold', orange: 'Orange', red: 'Red', pink: 'Pink', violet: 'Violet', white: 'White', 'donor-gold': 'Donor Gold', rainbow: 'Rainbow RGB' };
+  const PIN_GLYPH = LookOptions.PIN_GLYPH;
+  const BANNER_NAMES = Object.fromEntries(LookOptions.BANNERS), COLOR_NAMES = Object.fromEntries(LookOptions.NAME_COLORS);
   let data = { cards: {}, badges: {} }, loading = null;
 
   async function load() {
@@ -30,10 +29,11 @@ window.ProfileUI = (() => {
   function cardHtml(u, c, list, opts = {}) {
     c = c || {};
     const ship = c.ship ? `<div class="pc-ship">${window.ShipPic ? ShipPic.thumb(c.ship, '<span class="pc-shipico">✈</span>') : ''}<span><small>Favourite ship</small>${esc(c.ship)}</span></div>` : '';
-    return `<div class="pcard pb-${esc(c.banner || 'nebula')} ${opts.small ? 'small' : ''}">
+    return `<div class="pcard pb-${esc(c.banner || 'nebula')} ${opts.small ? 'small' : ''} ${c.frame ? 'pf-' + esc(c.frame) : ''}">
       <div class="pc-banner"><span class="pc-pin" style="color:${esc((c.pin && c.pin.color) || '#6be3ff')}">${PIN_GLYPH[(c.pin && c.pin.icon) || 'dot']}</span></div>
       <div class="pc-body">
         <div class="pc-name"><b class="pn ${c.nameColor ? 'pn-' + c.nameColor : ''}">${esc(u.name)}</b>${c.role ? `<span class="pc-role">${esc(c.role)}</span>` : ''}</div>
+        ${c.title ? `<div class="pc-title">✦ ${esc(c.title)}</div>` : ''}
         ${c.status ? `<div class="pc-status">“${esc(c.status)}”</div>` : ''}
         ${ship}
         <div class="pc-badges">${(list || []).map((b) => `<span class="pbadge ${c.badge === b.id ? 'on' : ''}" title="${esc(b.label)}">${esc(b.icon)} ${esc(b.label)}</span>`).join('')}</div>

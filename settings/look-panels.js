@@ -4,12 +4,12 @@
 window.LookPanels = (() => {
   const { esc } = UI;
   const SOUND_EVENTS = [['countdown', 'Mission countdowns'], ['sos', 'SOS calls'], ['timers', 'Refinery timers'], ['messages', 'Comms messages']];
-  const SOUNDS = [['default', 'Default'], ['chirp', 'Radio chirp'], ['klaxon', 'Klaxon'], ['chime', 'Soft chime'], ['beep', 'Double beep'], ['off', 'Silent']];
-  const FONTS = [['scifi', 'Sci-fi', 'Orbitron and Exo 2, the console look'], ['clean', 'Clean', 'A plain, easy-to-read font'], ['large', 'Large text', 'Clean, and bigger']];
+  const SOUNDS = [['default', 'Default'], ['chirp', 'Radio chirp'], ['klaxon', 'Klaxon'], ['chime', 'Soft chime'], ['beep', 'Double beep'], ['sonar', 'Sonar'], ['bell', 'Ship’s bell'], ['rise', 'Rising'], ['fall', 'Falling'], ['pulse', 'Heartbeat'], ['warble', 'Warble'], ['off', 'Silent']];
+  const { FONTS } = LookOptions;
   let root = null, savePrefs = null, editing = null;
 
-  const blank = () => ({ name: '', accent: '#39d0ff', bg: '#05060a', panel: '#0a1e4a', alpha: 0.4, nebula: '#3a1f5d', text: '' });
-  const code = (t) => 'DORB-THEME:' + btoa(JSON.stringify({ name: t.name, accent: t.accent, bg: t.bg, panel: t.panel, alpha: t.alpha, nebula: t.nebula, text: t.text || '' }));
+  const blank = () => ({ name: '', accent: '#39d0ff', bg: '#05060a', panel: '#0a1e4a', alpha: 0.4, nebula: '#3a1f5d', nebula2: '', edge: '', urgent: '', text: '' });
+  const code = (t) => 'DORB-THEME:' + btoa(JSON.stringify({ name: t.name, accent: t.accent, bg: t.bg, panel: t.panel, alpha: t.alpha, nebula: t.nebula, text: t.text || '', ...(t.nebula2 ? { nebula2: t.nebula2 } : {}), ...(t.edge ? { edge: t.edge } : {}), ...(t.urgent ? { urgent: t.urgent } : {}) }));
   function readCode(s) {
     const m = /DORB-THEME:([A-Za-z0-9+/=]{10,2000})/.exec(String(s || ''));
     if (!m) return null;
@@ -19,20 +19,20 @@ window.LookPanels = (() => {
 
   // your themes, as cards in the theme grid (same radio name, so picking one works like the others)
   function themeCards(p) {
-    return mine().map((t) => `<label class="theme-card mine ${p.theme === t.name ? 'on' : ''}" title="Your own theme">
+    return mine().map((t) => `<label data-g="mine" class="theme-card mine ${p.theme === t.name ? 'on' : ''}" title="Your own theme">
       <input type="radio" name="theme" value="${esc(t.name)}" ${p.theme === t.name ? 'checked' : ''}>
       ${Themes.preview(t.name)}
       <b>${esc(t.name)}</b><small class="tc-acts"><button type="button" class="btn-ghost" data-tedit="${esc(t.name)}" title="Change it">✎</button><button type="button" class="btn-ghost" data-tshare="${esc(t.name)}" title="Copy a code to share it">⧉</button><button type="button" class="btn-ghost" data-tdel="${esc(t.name)}" title="Delete it">✕</button></small>
-    </label>`).join('') + `<button type="button" class="theme-card make" data-tnew title="Pick your own colours"><span class="theme-prev make-prev">＋</span><b>Make your own</b><small>Your colours, shareable</small></button>`;
+    </label>`).join('') + `<button type="button" data-g="mine" class="theme-card make" data-tnew title="Pick your own colours"><span class="theme-prev make-prev">＋</span><b>Make your own</b><small>Your colours, shareable</small></button>`;
   }
 
   function editorHtml() {
     if (!editing) return '';
     const t = editing;
-    const col = (k, l) => `<label class="te-col"><span>${l}</span><input type="color" data-te="${k}" value="${esc(t[k] || '#000000')}"></label>`;
+    const col = (k, l, d) => `<label class="te-col"><span>${l}</span><input type="color" data-te="${k}" value="${esc(t[k] || d || '#000000')}"></label>`;
     return `<div class="te-box" id="te-box">
       <div class="te-row"><label class="field"><span class="label">Name</span><input class="holo" data-te="name" maxlength="24" value="${esc(t.name)}" placeholder="e.g. Night Ops"></label></div>
-      <div class="te-row">${col('accent', 'Accent')}${col('bg', 'Space')}${col('panel', 'Panels')}${col('nebula', 'Nebula')}<label class="te-col"><span>Text</span><input type="color" data-te="text" value="${esc(t.text || '#e8f6ff')}"></label>
+      <div class="te-row">${col('accent', 'Accent')}${col('bg', 'Space')}${col('panel', 'Panels')}${col('nebula', 'Nebula')}${col('nebula2', 'Nebula 2', t.nebula || '#3a1f5d')}${col('edge', 'Borders', t.accent)}${col('urgent', 'Alerts', '#ff8a00')}<label class="te-col"><span>Text</span><input type="color" data-te="text" value="${esc(t.text || '#e8f6ff')}"></label>
         <label class="sl te-sl"><span>Panel strength</span><input type="range" data-te="alpha" min="0.1" max="0.85" step="0.05" value="${t.alpha}"><b>${Math.round(t.alpha * 100)}%</b></label></div>
       <div class="console-actions"><button class="btn-primary" data-tsave>Save theme</button><button class="btn-ghost" data-tcancel>Cancel</button><span class="hint">You see it as you change it.</span></div>
     </div>`;
@@ -59,7 +59,7 @@ window.LookPanels = (() => {
     return `<section class="panel" style="--i:1">
       <div class="panel-title">Font & Sounds</div>
       <div class="label">Font</div>
-      <div class="font-pick">${FONTS.map(([id, n, d]) => `<label class="font-card ${(p.font || 'scifi') === id ? 'on' : ''} f-${id}"><input type="radio" name="font" value="${id}" ${(p.font || 'scifi') === id ? 'checked' : ''}><b>${n}</b><small>${d}</small></label>`).join('')}</div>
+      <div class="font-pick">${FONTS.map(([id, n, d, ff]) => `<label class="font-card ${(p.font || 'scifi') === id ? 'on' : ''} f-${id}" ${ff ? `style="--ff:${esc(ff)}"` : ''}><input type="radio" name="font" value="${id}" ${(p.font || 'scifi') === id ? 'checked' : ''}><b>${n}</b><small>${d}</small></label>`).join('')}</div>
       <div class="label" style="margin-top:14px">Sound for each alert</div>
       <div class="snd-list">${SOUND_EVENTS.map(([ev, l]) => `<div class="snd-row"><span>${l}</span><select class="holo" data-snd="${ev}">${SOUNDS.map(([k, n]) => `<option value="${k}" ${(s[ev] || 'default') === k ? 'selected' : ''}>${n}</option>`).join('')}</select><button class="btn-ghost" data-sndplay="${ev}" title="Play it">▶</button></div>`).join('')}</div>
       <p class="hint">Uses the Sound volume above. Console sound cues off silences these too.</p>
@@ -86,25 +86,22 @@ window.LookPanels = (() => {
       </div>`;
   }
 
-  // Starship paint and weapons (src/ui/shared/cursor.js). Donor Gold and Rainbow RGB stay locked
+  // Starship paint and weapons (src/ui/shared/cursor.js, listed in look-options.js). Donor ones stay locked
   // until an Administrator turns the Donor switch on.
-  const PAINTS = [['factory', 'Factory', '#b9c4d2', '#39d0ff'], ['arctic', 'Arctic', '#dfe8f0', '#5fc8ff'], ['gunmetal', 'Gunmetal', '#5a6370', '#ff8a3d'], ['desert', 'Desert', '#c2a46a', '#d0482a'],
-    ['navy', 'Navy', '#24407a', '#ffd23f'], ['crimson', 'Crimson', '#a8202f', '#ffffff'], ['jungle', 'Jungle', '#4a6a32', '#e8c25a'], ['hazard', 'Hazard', '#e8b80a', '#1e1e1e'],
-    ['midnight', 'Midnight', '#1c1f2e', '#b388ff'], ['custom', 'Custom', '', ''], ['gold', 'Donor Gold', '#e0a82e', '#fff4c8'], ['rainbow', 'Rainbow RGB', '', '']];
-  const LASERS = [['', 'Ship’s own'], ['#ff375a', 'Red'], ['#3dff8a', 'Green'], ['#39b4ff', 'Blue'], ['#b06bff', 'Purple'], ['#ffffff', 'White'], ['#ff9a2e', 'Orange'], ['gold', 'Donor Gold'], ['rainbow', 'Rainbow RGB']];
-  const BOOMS = [['classic', 'Classic fire'], ['plasma', 'Plasma'], ['firework', 'Firework'], ['nova', 'Nova']];
-  const isDonorOpt = (k) => k === 'gold' || k === 'rainbow';
+  // [id, name, swatch colours, donor]
+  const PAINTS = LookOptions.PAINTS.map(([id, n, hull, trim, d, flow]) => [id, n, id === 'factory' ? 'linear-gradient(135deg, #b9c4d2 60%, #39d0ff 60%)' : hull ? `linear-gradient(135deg, ${hull[1]} 60%, rgb(${trim}) 60%)` : flow ? `linear-gradient(135deg, ${flow.join(', ')})` : '', d]);
+  const LASERS = LookOptions.LASERS, BOOMS = LookOptions.BOOMS;
   function shipHtml(p) {
     if (!window.ShipCursor || !ShipCursor.paint) return '';
-    const pt = p.shipPaint || {}, w = p.weapon || {}, dn = !!(App.S.me && App.S.me.rainbow);
-    const sw = (h, t) => (h ? `<i style="background:linear-gradient(135deg, ${h} 60%, ${t} 60%)"></i>` : '<i class="sp-rb"></i>');
+    const pt = p.shipPaint || {}, w = p.weapon || {}, lv = LookOptions.levelOf(App.S.me);
+    const sw = (g) => (g ? `<i style="background:${g}"></i>` : '<i class="sp-rb"></i>');
     const customLaser = /^#[0-9a-f]{6}$/i.test(w.laser || '') && !LASERS.some(([k]) => k === w.laser);
-    return `<div class="label ship-pick-h">Starship paint <small>Donor Gold and Rainbow RGB are for people who donated</small></div>
-      <div class="sp-grid">${PAINTS.map(([k, n, h, t]) => { const lock = isDonorOpt(k) && !dn, on = (pt.scheme || 'factory') === k; return `<button type="button" class="sp-chip ${on ? 'on' : ''} ${lock ? 'locked' : ''} ${isDonorOpt(k) ? 'donor' : ''}" data-paint="${k}" title="${esc(n)}${lock ? ' · for people who donated' : ''}">${k === 'custom' ? `<i style="background:linear-gradient(135deg, ${esc(pt.hull || '#b9c4d2')} 60%, ${esc(pt.trim || '#39d0ff')} 60%)"></i>` : sw(h, t)}<span>${lock ? '🔒 ' : ''}${esc(n)}</span></button>`; }).join('')}</div>
+    return `<div class="label ship-pick-h">Starship paint <small>♥ is for people who donated, ★ for Super Donors</small></div>
+      <div class="sp-grid">${PAINTS.map(([k, n, g, d]) => { const lock = (d || 0) > lv, on = (pt.scheme || 'factory') === k; return `<button type="button" class="sp-chip ${on ? 'on' : ''} ${lock ? 'locked' : ''} ${d ? 'donor' : ''}" data-paint="${k}" data-needs="${d || 0}" title="${esc(n)}${d === 2 ? ' · for Super Donors' : d ? ' · for people who donated' : ''}">${k === 'custom' ? `<i style="background:linear-gradient(135deg, ${esc(pt.hull || '#b9c4d2')} 60%, ${esc(pt.trim || '#39d0ff')} 60%)"></i>` : sw(g)}<span>${lock ? '🔒 ' : ''}${LookOptions.mark(d)}${esc(n)}</span></button>`; }).join('')}</div>
       ${(pt.scheme || '') === 'custom' ? `<div class="sp-custom"><label class="te-col"><span>Hull</span><input type="color" id="sp-hull" value="${esc(pt.hull || '#b9c4d2')}"></label><label class="te-col"><span>Trim</span><input type="color" id="sp-trim" value="${esc(pt.trim || '#39d0ff')}"></label></div>` : ''}
       <div class="label ship-pick-h">Weapons</div>
-      <div class="sp-row"><span class="sp-lab">Laser colour</span><div class="mn-chips">${LASERS.map(([k, n]) => { const lock = isDonorOpt(k) && !dn; return `<button type="button" class="mn-chip nv-sm ${(w.laser || '') === k ? 'on' : ''} ${lock ? 'locked' : ''}" data-laser="${k}" title="${lock ? 'For people who donated' : ''}">${k && !isDonorOpt(k) ? `<i class="sp-dot" style="background:${k}"></i>` : ''}${lock ? '🔒 ' : ''}${esc(n)}</button>`; }).join('')}<label class="mn-chip nv-sm ${customLaser ? 'on' : ''}" title="Any colour">Custom <input type="color" id="sp-laser" value="${customLaser ? esc(w.laser) : '#ff375a'}"></label></div></div>
-      <div class="sp-row"><span class="sp-lab">Explosions</span><div class="mn-chips">${BOOMS.map(([k, n]) => `<button type="button" class="mn-chip nv-sm ${(w.boom || 'classic') === k ? 'on' : ''}" data-boom="${k}">${esc(n)}</button>`).join('')}<button type="button" class="btn-ghost" data-boomtest>Try it</button></div></div>`;
+      <div class="sp-row"><span class="sp-lab">Laser colour</span><div class="mn-chips">${LASERS.map(([k, n, d]) => { const lock = (d || 0) > lv; return `<button type="button" class="mn-chip nv-sm ${(w.laser || '') === k ? 'on' : ''} ${lock ? 'locked' : ''}" data-laser="${k}" data-needs="${d || 0}" title="${d === 2 ? 'For Super Donors' : d ? 'For people who donated' : ''}">${k && !d ? `<i class="sp-dot" style="background:${k}"></i>` : ''}${lock ? '🔒 ' : ''}${LookOptions.mark(d)}${esc(n)}</button>`; }).join('')}<label class="mn-chip nv-sm ${customLaser ? 'on' : ''}" title="Any colour">Custom <input type="color" id="sp-laser" value="${customLaser ? esc(w.laser) : '#ff375a'}"></label></div></div>
+      <div class="sp-row"><span class="sp-lab">Explosions</span><div class="mn-chips">${BOOMS.map(([k, n, d]) => { const lock = (d || 0) > lv; return `<button type="button" class="mn-chip nv-sm ${(w.boom || 'classic') === k ? 'on' : ''} ${lock ? 'locked' : ''}" data-boom="${k}" data-needs="${d || 0}" title="${d === 2 ? 'For Super Donors' : d ? 'For people who donated' : ''}">${lock ? '🔒 ' : ''}${LookOptions.mark(d)}${esc(n)}</button>`; }).join('')}<button type="button" class="btn-ghost" data-boomtest>Try it</button></div></div>`;
   }
 
   function paintEditor() { const el = root.querySelector('#te-edit'); if (el) el.innerHTML = editorHtml(); }
@@ -161,15 +158,16 @@ window.LookPanels = (() => {
         await save({ scene: 'stars' });
         Views.settings.render(root);
       } else if (d.paint) {
-        if (b.classList.contains('locked')) return UI.toast('Starship paint', 'Donor Gold and Rainbow RGB are for people who donated. An Administrator turns it on for you on the Crew Roster.', 'info');
+        if (b.classList.contains('locked')) return StyleStudio.say('That paint', +b.dataset.needs);
         const cur = App.S.prefs.shipPaint || {};
         await save({ shipPaint: d.paint === 'custom' ? { scheme: 'custom', hull: cur.hull || '#b9c4d2', trim: cur.trim || '#39d0ff' } : { scheme: d.paint } });
         Views.settings.render(root);
       } else if (d.laser != null) {
-        if (b.classList.contains('locked')) return UI.toast('Laser colour', 'Gold and Rainbow RGB lasers are for people who donated. An Administrator turns it on for you on the Crew Roster.', 'info');
+        if (b.classList.contains('locked')) return StyleStudio.say('That laser', +b.dataset.needs);
         await save({ weapon: { ...(App.S.prefs.weapon || {}), laser: d.laser } });
         Views.settings.render(root);
       } else if (d.boom) {
+        if (b.classList.contains('locked')) return StyleStudio.say('That explosion', +b.dataset.needs);
         await save({ weapon: { ...(App.S.prefs.weapon || {}), boom: d.boom } });
         Views.settings.render(root);
         if (window.ShipCursor && ShipCursor.on) ShipCursor.boomTest(innerWidth / 2, innerHeight / 2);

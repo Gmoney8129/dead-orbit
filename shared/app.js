@@ -81,17 +81,24 @@ window.App = (() => {
   }
 
   // Tell someone once when an Administrator gives them the donor themes (Donor Gold came in 1.27,
-  // so the key changed: people told about Rainbow RGB alone hear about it once more).
+  // and the big pile of donor looks after 1.60, so the key changed: everyone hears about it once more).
   function rainbowNews() {
     const me = S.me;
     if (!me) return;
-    const key = 'donor-told-2:' + me.id;
+    if (me.superDonor) return superNews(me);
+    const key = 'donor-told-3:' + me.id;
     try {
-      if (!me.rainbow) { localStorage.removeItem(key); return; }
+      if (!me.rainbow) { localStorage.removeItem(key); localStorage.removeItem('super-told-1:' + me.id); return; }
       if (localStorage.getItem(key)) return;
       localStorage.setItem(key, '1');
     } catch { return; }
-    toast('Donor themes unlocked', 'Thank you for supporting Dead Orbit! Rainbow RGB, Donor Gold and the gunship and capital ship cursors are in Settings.', 'info', () => go('settings'), 12000);
+    toast('Donor extras unlocked', `Thank you for supporting Dead Orbit! ${Themes.DONORS.length - LookOptions.SUPER_THEMES.length} donor themes, 14 backgrounds, four donor starships, wingmen, gold and rainbow effects and card frames are in Settings: look for the ♥.`, 'info', () => go('settings'), 12000);
+  }
+
+  function superNews(me) {
+    const key = 'super-told-1:' + me.id;
+    try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); localStorage.setItem('donor-told-3:' + me.id, '1'); } catch { return; }
+    toast('You are a Super Donor', 'Thank you! The Javelin and the Bengal are yours to fly, with a fighter squadron, a fleet battle background, two themes and a Fleet Admiral card. They are in Settings: look for the ★, and every ♥ is yours too.', 'info', () => go('settings'), 15000);
   }
 
   // ---------- Announcements: in the middle of the app until acknowledged ----------
@@ -170,12 +177,39 @@ window.App = (() => {
   async function muteVoice() {
     try { S.prefs = await call('prefs.set', { voice: { ...(S.prefs.voice || {}), muted: !(S.prefs.voice || {}).muted } }); applyPrefs(); if (!S.prefs.voice.muted) AlertVoice.say('on', { force: true }); } catch (e) { toast('Voice alerts', e.message, 'error'); }
   }
+  // Settings › Style Studio: a class on <body> per choice (style-studio.css); the stars, clicks,
+  // sounds and the starship get theirs handed over. Donor choices only for donors.
+  function applyStyle(o) {
+    const L = LookOptions, level = L.levelOf(S.me), st = L.undonor({ style: L.cleanStyle(o) }, level).style, b = document.body;
+    b.classList.remove(...[...b.classList].filter((c) => c.startsWith('st-')));
+    for (const s of L.STYLE) if (s.css && st[s.id]) b.classList.add(`st-${s.id}-${st[s.id]}`);
+    if (FX.setStyle) FX.setStyle(Object.fromEntries(L.STYLE.filter((s) => !s.css && !s.t || s.t === 'range').map((s) => [s.id, L.val(st, s.id)])));
+    if (window.ShipCursor && ShipCursor.style) ShipCursor.style(st, level);
+    const name = $('.brand .name'), words = (st.brand || 'DEAD ORBIT').split(' ');
+    if (name) name.innerHTML = words.length > 1 ? `${esc(words[0])} <b>${esc(words.slice(1).join(' '))}</b>` : `<b>${esc(words[0])}</b>`;
+  }
+  // The theme to show: the one you picked, or with "Change the theme by itself" one for this start, hour or day
+  const thisStart = Math.floor(Math.random() * 1e9);
+  let shownTheme = '';
+  function themeNow() {
+    const p = S.prefs, how = (p.style || {}).shuffle;
+    if (!how) return Themes.known(p.theme) ? p.theme : 'Dark';
+    const names = Themes.names().filter((n) => n !== 'My Flow' && n !== 'High Contrast' && LookOptions.needs('theme', n) <= LookOptions.levelOf(S.me)), d = new Date();
+    const k = how === 'open' ? thisStart : how === 'hour' ? Math.floor(d / 36e5) : Math.floor((d - d.getTimezoneOffset() * 6e4) / 864e5);
+    return names[(Math.imul(k, 2654435761) >>> 0) % names.length];
+  }
+  setInterval(() => { if (S.prefs && (S.prefs.style || {}).shuffle && themeNow() !== shownTheme) applyPrefs(); }, 60e3);
   function applyPrefs() {
     const p = S.prefs;
     Themes.setCustom(p.customThemes || []);
-    Themes.apply(Themes.known(p.theme) ? p.theme : 'Dark', { accent: p.accent || '', opacity: p.opacity == null ? null : p.opacity });
+    Themes.setFlow(p.flow);
+    Themes.apply(shownTheme = themeNow(), { accent: p.accent || '', opacity: p.opacity == null ? null : p.opacity });
     // the font (Settings › Font) and a sound per alert (Settings › Sounds)
     document.body.classList.toggle('font-clean', p.font === 'clean' || p.font === 'large');
+    const ff = LookOptions.FONTS.find((f) => f[0] === p.font), alt = !!(ff && ff[3] && !['clean', 'large'].includes(ff[0]));
+    document.body.classList.remove(...[...document.body.classList].filter((c) => /^font-(alt|mono|road|exo|serif|type|round|bold)$/.test(c)));
+    if (alt) { document.body.classList.add('font-alt', 'font-' + ff[0]); document.body.style.setProperty('--ff', ff[3]); }
+    applyStyle(p.style);
     document.body.classList.toggle('font-large', p.font === 'large');
     if (FX.setCues) FX.setCues(p.sounds || {});
     AlertVoice.set({ on: false, muted: false, who: 'emma', vol: 0.9, off: [], ...(p.voice || {}) });
@@ -193,8 +227,8 @@ window.App = (() => {
     if (z !== zoom) { zoom = z; window.orbit.call('app.setZoom', z).catch(() => {}); }
     if (window.ShipCursor) {
       ShipCursor.enemies(p.enemies !== false);
-      if (ShipCursor.model) ShipCursor.model(['gunship', 'capital'].includes(p.shipModel) && !(S.me && S.me.rainbow) ? 'fighter' : p.shipModel || 'fighter');
-      if (ShipCursor.paint) ShipCursor.paint(p.shipPaint || {}, p.weapon || {}, !!(S.me && S.me.rainbow));
+      if (ShipCursor.model) ShipCursor.model(LookOptions.needs('ship', p.shipModel) > LookOptions.levelOf(S.me) ? 'fighter' : p.shipModel || 'fighter');
+      if (ShipCursor.paint) ShipCursor.paint(p.shipPaint || {}, p.weapon || {}, LookOptions.levelOf(S.me));
       ShipCursor.set(p.shipCursor !== false);
     }
     if (window.QuickBar) QuickBar.paint();
@@ -732,6 +766,6 @@ window.App = (() => {
 
   addEventListener('DOMContentLoaded', boot);
 
-  return { S, call, can, go, load, reload: scheduleReload, focusEvent, linkLeft, linkReminder, userName, applyPrefs, setPicture: (d) => { bgPic = d || null; paintPicture(S.prefs); }, paintBadge, paintUnread, setRequestBadge, refreshBugBadge, recentErrors: () => errors.slice(),
+  return { S, call, can, go, load, reload: scheduleReload, focusEvent, linkLeft, linkReminder, userName, applyPrefs, applyStyle, themeNow, setPicture: (d) => { bgPic = d || null; paintPicture(S.prefs); }, paintBadge, paintUnread, setRequestBadge, refreshBugBadge, recentErrors: () => errors.slice(),
     TABS, tabOrder, paintTabs, isOnline, lastSeen, paintPresence, DISCORD_URL, openDiscord, DONATE_URL, openDonate };
 })();

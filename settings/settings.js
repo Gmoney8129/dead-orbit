@@ -14,6 +14,8 @@ Views.settings = (() => {
   const tog = (id, on, label, disabled = false) =>
     `<label class="tog"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span class="track"><span class="knob"></span></span><span>${label}</span></label>`;
 
+  let group = 'all'; // which themes the grid shows
+  let paintShips = null;
   function render(el) {
     root = el;
     const p = App.S.prefs;
@@ -24,20 +26,24 @@ Views.settings = (() => {
       <div class="console">
         <div class="view-head"><div><h1>Command Console</h1><div class="sub">Systems configuration</div></div></div>
         <div class="console-grid scroll">
+          ${window.StyleStudio ? StyleStudio.looksHtml(p) : ''}
+
           <section class="panel theme-panel" style="--i:0">
             <div class="panel-title">Theme Selection<span class="grow"></span><span class="count">${Themes.names().length} themes</span></div>
-            <div class="theme-grid">${Themes.names().map((t) => (Themes.isDonor(t) && !App.S.me.rainbow ? `
-              <button type="button" class="theme-card locked" data-locked="${esc(t)}" title="For people who donated to Dead Orbit">
+            <div class="scene-pick th-groups">${LookOptions.GROUPS.map(([k, n]) => `<button type="button" data-thgroup="${k}" class="${k === group ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>
+            <div class="theme-grid" data-group="${group}">${Themes.names().map((t) => { const g = Themes.get(t)[5].g; const n = LookOptions.needs('theme', t), lv = LookOptions.levelOf(App.S.me); return n > lv ? `
+              <button type="button" class="theme-card locked" data-g="${g}" data-locked="${esc(t)}" data-needs="${n}" title="${esc(Themes.get(t)[0])} · ${n === 2 ? 'for Super Donors' : 'for people who donated to Dead Orbit'}">
                 ${Themes.preview(t)}
-                <b>${esc(t)} ${icons.lock}</b><small>For people who donated</small>
+                <b>${esc(t)} ${icons.lock}</b><small>${n === 2 ? 'Super Donors' : 'For people who donated'}</small>
               </button>` : `
-              <label class="theme-card ${(p.theme || 'Dark') === t ? 'on' : ''}" title="${esc(Themes.get(t)[0])}">
+              <label class="theme-card ${(p.theme || 'Dark') === t ? 'on' : ''} ${Themes.isDonor(t) ? 'donor' : ''}" data-g="${g}" title="${esc(Themes.get(t)[0])}">
                 <input type="radio" name="theme" value="${esc(t)}" ${(p.theme || 'Dark') === t ? 'checked' : ''}>
                 ${Themes.preview(t)}
                 <b>${esc(t)}</b><small>${esc(Themes.get(t)[0])}</small>
-              </label>`)).join('')}${window.LookPanels ? LookPanels.themeCards(p) : ''}</div>
+              </label>`; }).join('')}${window.LookPanels ? LookPanels.themeCards(p) : ''}</div>
+            ${window.StyleStudio ? StyleStudio.flowHtml(p) : ''}
             ${window.LookPanels ? LookPanels.themeExtras() : ''}
-            <div class="accent-row" id="accent-row" ${Themes.isDonor(p.theme) ? 'hidden' : ''}>
+            <div class="accent-row" id="accent-row" ${LookOptions.THEMES[p.theme] && Themes.get(p.theme)[5].g === 'donor' ? 'hidden' : ''}>
               <span class="label">Accent colour</span>
               <input type="color" id="p-accent" value="${p.accent || Themes.get(p.theme)[1]}" title="Pick any colour for buttons, glows and highlights">
               <span class="accent-note" id="accent-note">${p.accent ? 'Custom colour' : 'The theme’s own colour'}</span>
@@ -45,15 +51,15 @@ Views.settings = (() => {
             </div>
             <div class="accent-row">
               <span class="label">Background</span>
-              <div class="scene-pick" id="p-scene">
-                <button type="button" data-scene="stars" class="${p.scene === 'planet' ? '' : 'on'}"><i class="sc-ico sc-stars"></i>Stars</button>
-                <button type="button" data-scene="planet" class="${p.scene === 'planet' ? 'on' : ''}"><i class="sc-ico sc-planet"></i>Planet</button>
-                ${web ? '' : `<button type="button" data-scene="picture" class="${p.scene === 'picture' ? 'on' : ''}"><i class="sc-ico sc-pic"></i>My picture</button>`}
+              <div class="scene-pick sc-wrap" id="p-scene">
+                ${LookOptions.SCENES.filter(([k]) => k !== 'picture' || !web).map(([k, n, d]) => { const lock = (d || 0) > LookOptions.levelOf(App.S.me); return `<button type="button" data-scene="${k}" data-needs="${d || 0}" class="${(p.scene || 'stars') === k ? 'on' : ''} ${d ? 'donor' : ''} ${lock ? 'locked' : ''}" title="${d === 2 ? 'For Super Donors' : d ? 'For people who donated' : ''}">${k === 'stars' || k === 'planet' ? `<i class="sc-ico sc-${k}"></i>` : k === 'picture' ? '<i class="sc-ico sc-pic"></i>' : ''}${lock ? '🔒 ' : ''}${LookOptions.mark(d)}${esc(n)}</button>`; }).join('')}
               </div>
               <span class="accent-note">Works with every theme</span>
             </div>
             ${window.LookPanels ? LookPanels.pictureRow(p) : ''}
           </section>
+
+          ${window.StyleStudio ? StyleStudio.studioHtml() : ''}
 
           <section class="panel" style="--i:0">
             <div class="panel-title">Display & Controls</div>
@@ -77,8 +83,8 @@ Views.settings = (() => {
               ${tog('p-clock', !!p.clock24, '24-hour clock (13:00 instead of 1:00 PM)')}
             </div>
             ${window.ShipCursor && ShipCursor.models ? `<div class="label ship-pick-h">Starship <small>the ship your cursor flies</small></div>
-            <div class="ship-grid">${ShipCursor.models.map((s) => (s.donor && !App.S.me.rainbow ? `
-              <button type="button" class="ship-card locked" data-shiplocked="${esc(s.name)}" title="For people who donated to Dead Orbit">
+            <div class="ship-grid">${ShipCursor.models.map((s) => (s.donor > LookOptions.levelOf(App.S.me) ? `
+              <button type="button" class="ship-card locked" data-shiplocked="${esc(s.name)}" data-needs="${s.donor}" title="${s.donor === 2 ? 'For Super Donors' : s.donor ? 'For people who donated' : ''}">
                 <canvas data-shipprev="${s.id}"></canvas><b>${esc(s.name)} ${icons.lock}</b><small>${esc(s.note)}</small></button>` : `
               <label class="ship-card ${(p.shipModel || 'fighter') === s.id ? 'on' : ''} ${s.donor ? 'donor' : ''}" title="${esc(s.note)}">
                 <input type="radio" name="shipmodel" value="${s.id}" ${(p.shipModel || 'fighter') === s.id ? 'checked' : ''}>
@@ -197,7 +203,22 @@ Views.settings = (() => {
           <section class="panel" style="--i:5">
             <div class="panel-title">Support Dead Orbit</div>
             <p class="hint">Dead Orbit is free. If you want to chip in, donations go through PayPal, in your browser: <b>${esc(App.DONATE_URL.replace('https://www.', ''))}</b></p>
-            <p class="hint">${App.S.me.rainbow ? 'You have the donor themes, <b>Rainbow RGB</b> and <b>Donor Gold</b>, and the <b>gunship</b> and <b>capital ship</b> cursors. Thank you!' : 'People who donate get two themes, <b>Rainbow RGB</b> and <b>Donor Gold</b>, and the <b>capital ship</b> cursor (eight turrets and missile salvos). Tell an Administrator after you donate, and they turn it on for you.'}</p>
+            <p class="hint">${App.S.me.superDonor ? 'You are a <b>Super Donor</b>. <b>Thank you!</b> Look for the ♥ and the ★ in Settings:' : App.S.me.rainbow ? 'You have all the donor extras. <b>Thank you!</b> Look for the ♥ in Settings:' : 'People who donate get these extras. Tell an Administrator after you donate, and they turn them on for you:'}</p>
+            <ul class="donor-list">
+              <li><b>${Themes.DONORS.length - LookOptions.SUPER_THEMES.length} themes</b>, many that move or shine: Phoenix, Holo Prism, Galaxy Core, Platinum, Donor Gold, Rainbow RGB… and <b>My Flow</b>, your own moving colours</li>
+              <li><b>${LookOptions.SCENES.filter((s) => s[2] === 1).length} backgrounds:</b> Black hole, Aurora, Neon horizon, Wormhole, Supernova, Phoenix nebula, Golden world…</li>
+              <li><b>Starships:</b> Firebird, Crystal ship, Gunship, Capital ship, with <b>wingmen</b> that fly and shoot with you</li>
+              <li><b>Effects:</b> gold and rainbow trails, lightning and comet lasers, black hole explosions, gold coins or confetti on every click, flowing panel borders</li>
+              <li><b>Profile card:</b> moving name colours, foil banners, gold and fire frames, and a title of your own</li>
+            </ul>
+            <div class="label super-h">★ Super Donors get all of that, and</div>
+            <ul class="donor-list">
+              <li><b>The Javelin and the Bengal</b> to fly: a siege torpedo on one, a fighter escort and a main gun on the other</li>
+              <li><b>Fighter squadron:</b> six wingmen that fly and shoot with any ship</li>
+              <li><b>Fleet battle</b> background, the <b>Fleet Admiral</b> and <b>Singularity</b> themes, two ready-made looks</li>
+              <li><b>White gold</b> lasers, <b>Torpedo hit</b> explosions, Fleet Admiral ship paint</li>
+              <li><b>Fleet Admiral</b> banner, frame and name colour, and the Super Donor badge ♛</li>
+            </ul>
             <div class="console-actions"><button class="btn-secondary" id="donate">Donate with PayPal</button></div>
           </section>
 
@@ -229,13 +250,15 @@ Views.settings = (() => {
     // Theme cards, accent colour
     UI.$$('input[name="theme"]', root).forEach((r) => r.addEventListener('change', async () => {
       UI.$$('.theme-card', root).forEach((c) => c.classList.toggle('on', c.contains(r)));
-      await savePrefs({ theme: r.value });
-      root.querySelector('#accent-row').hidden = Themes.isDonor(App.S.prefs.theme); // donor themes keep their own colours
+      const { shuffle, ...st } = App.S.prefs.style || {}; // picking one stops the theme changing by itself
+      await savePrefs({ theme: r.value, ...(shuffle ? { style: st } : {}) });
+      if (r.value === 'My Flow' || root.querySelector('#flow-box')) return render(root); // its colours show under the themes
+      root.querySelector('#accent-row').hidden = !!LookOptions.THEMES[App.S.prefs.theme] && Themes.get(App.S.prefs.theme)[5].g === 'donor'; // moving and metal themes keep their own colours
       if (!App.S.prefs.accent) root.querySelector('#p-accent').value = Themes.get(r.value)[1];
       FX.sound('confirm');
     }));
     UI.$$('[data-locked]', root).forEach((locked) => locked.addEventListener('click', () => {
-      UI.toast(`${locked.dataset.locked} is for donors`, App.S.me.role === 'Administrator' ? 'Turn the donor themes on for yourself or anyone who donated: Crew Roster, Rank & permissions, Donor themes.' : 'Donate, then tell an Administrator. They turn it on for you.', 'info', null, 9000);
+      StyleStudio.say(locked.dataset.locked, +locked.dataset.needs);
       root.querySelector('#donate').closest('.panel').scrollIntoView({ block: 'center', behavior: 'smooth' });
     }));
     const accent = root.querySelector('#p-accent');
@@ -244,7 +267,7 @@ Views.settings = (() => {
       root.querySelector('#accent-reset').hidden = !App.S.prefs.accent;
     };
     // Live while picking, saved when the picker closes.
-    accent.addEventListener('input', () => Themes.apply(App.S.prefs.theme || 'Dark', { accent: accent.value, opacity: App.S.prefs.opacity ?? null }));
+    accent.addEventListener('input', () => Themes.apply(App.themeNow(), { accent: accent.value, opacity: App.S.prefs.opacity ?? null }));
     accent.addEventListener('change', async () => { await savePrefs({ accent: accent.value }); paintAccent(); });
     root.querySelector('#accent-reset').addEventListener('click', async () => {
       await savePrefs({ accent: '' });
@@ -253,6 +276,7 @@ Views.settings = (() => {
     });
 
     UI.$$('#p-scene [data-scene]', root).forEach((b) => b.addEventListener('click', async () => {
+      if (b.classList.contains('locked')) return StyleStudio.say('That background', +b.dataset.needs);
       UI.$$('#p-scene [data-scene]', root).forEach((x) => x.classList.toggle('on', x === b));
       const bgp = root.querySelector('#bgp');
       if (bgp) bgp.hidden = b.dataset.scene !== 'picture';
@@ -264,7 +288,7 @@ Views.settings = (() => {
 
     // Sliders: preview while dragging, save on release.
     const live = {
-      'p-opacity': (v) => Themes.apply(App.S.prefs.theme || 'Dark', { accent: App.S.prefs.accent || '', opacity: v }),
+      'p-opacity': (v) => Themes.apply(App.themeNow(), { accent: App.S.prefs.accent || '', opacity: v }),
       'p-stars': (v) => FX.setStars(v),
       'p-volume': (v) => { FX.setVolume(v); FX.sound('click'); },
     };
@@ -291,8 +315,10 @@ Views.settings = (() => {
     root.querySelector('#p-motion').addEventListener('change', (e) => savePrefs({ motion: e.target.checked }));
     root.querySelector('#p-sound').addEventListener('change', (e) => savePrefs({ sound: e.target.checked }));
     root.querySelector('#p-ship').addEventListener('change', (e) => savePrefs({ shipCursor: e.target.checked }));
-    // Starship picker: a picture of each ship; the gunship and the capital ship are for donors.
-    UI.$$('[data-shipprev]', root).forEach((cv) => requestAnimationFrame(() => ShipCursor.preview(cv, cv.dataset.shipprev)));
+    // Starship picker: a picture of each ship; some are for donors, two for Super Donors.
+    const drawShips = () => UI.$$('[data-shipprev]', root).forEach((cv) => requestAnimationFrame(() => cv.isConnected && ShipCursor.preview(cv, cv.dataset.shipprev)));
+    drawShips();
+    removeEventListener('ship-hull', paintShips); paintShips = drawShips; addEventListener('ship-hull', paintShips); // a real capital ship was read from the game files
     UI.$$('input[name="shipmodel"]', root).forEach((r) => r.addEventListener('change', async () => {
       UI.$$('.ship-card', root).forEach((c) => c.classList.toggle('on', c.contains(r)));
       await savePrefs({ shipModel: r.value, ...(App.S.prefs.shipCursor === false ? { shipCursor: true } : {}) });
@@ -300,7 +326,7 @@ Views.settings = (() => {
       FX.sound('confirm');
     }));
     UI.$$('[data-shiplocked]', root).forEach((b) => b.addEventListener('click', () => {
-      UI.toast(`The ${b.dataset.shiplocked.toLowerCase()} is for donors`, App.S.me.role === 'Administrator' ? 'Turn it on for yourself or anyone who donated: Crew Roster, Rank & permissions, Donor themes (it comes with them).' : 'Donate, then tell an Administrator. They turn it on for you, with the donor themes.', 'info', null, 9000);
+      StyleStudio.say(`The ${b.dataset.shiplocked}`, +b.dataset.needs);
       root.querySelector('#donate').closest('.panel').scrollIntoView({ block: 'center', behavior: 'smooth' });
     }));
     root.querySelector('#p-foes').addEventListener('change', (e) => savePrefs({ enemies: e.target.checked }));
@@ -312,6 +338,8 @@ Views.settings = (() => {
     if (window.OverlayLook) OverlayLook.wire(root);
     GameFolder.wire(root);
     if (window.LookPanels) LookPanels.wire(root, savePrefs);
+    if (window.StyleStudio) StyleStudio.wire(root, savePrefs);
+    UI.$$('[data-thgroup]', root).forEach((b) => b.addEventListener('click', () => { group = b.dataset.thgroup; root.querySelector('.theme-grid').dataset.group = group; UI.$$('[data-thgroup]', root).forEach((x) => x.classList.toggle('on', x === b)); }));
     if (window.ProfilePanel) ProfilePanel.wire(root);
     UI.$$('[data-qbpick]', root).forEach((b) => b.addEventListener('click', async () => {
       const id = b.dataset.qbpick, cur = App.S.prefs.quick || [];

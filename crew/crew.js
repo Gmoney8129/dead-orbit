@@ -130,11 +130,22 @@ Views.crew = (() => {
   }
 
   async function onPerm(e) {
+    const sd = e.target.closest('input[data-super]');
+    if (sd) {
+      const card = sd.closest('.crew-card');
+      try {
+        const r = await App.call('users.setSuper', card.dataset.id, sd.checked), d = card.querySelector('input[data-rainbow]');
+        if (sd.checked && d) d.checked = true;
+        UI.toast(sd.checked ? 'Super Donor' : 'Not a Super Donor any more', sd.checked ? `${r.name} can fly the Javelin and the Bengal and has every donor extra now` : `${r.name} keeps the donor extras`);
+      } catch { sd.checked = !sd.checked; }
+      return;
+    }
     const rb = e.target.closest('input[data-rainbow]');
     if (rb) {
       try {
         const r = await App.call('users.setRainbow', rb.closest('.crew-card').dataset.id, rb.checked);
-        UI.toast(rb.checked ? 'Donor themes turned on' : 'Donor themes turned off', rb.checked ? `${r.name} can pick Rainbow RGB or Donor Gold in Settings now` : `${r.name} goes back to the Dark theme`);
+        const s = rb.closest('.crew-card').querySelector('input[data-super]'); if (!rb.checked && s) s.checked = false;
+        UI.toast(rb.checked ? 'Donor extras turned on' : 'Donor extras turned off', rb.checked ? `${r.name} can pick every donor theme, background, starship and effect in Settings now` : `${r.name}'s donor looks go back to the plain ones`);
       } catch { rb.checked = !rb.checked; }
       return;
     }
@@ -162,7 +173,8 @@ Views.crew = (() => {
             <label class="chk ${p in (u.overrides || {}) ? 'custom' : ''}" title="${p in (u.overrides || {}) ? 'Changed from the ' + esc(u.role) + ' default' : 'Standard for ' + esc(u.role)}">
               <input type="checkbox" data-perm="${p}" ${u.can.includes(p) ? 'checked' : ''}>${tick}<span>${esc(d)}</span></label>`).join('')}</div>`}
       ${me && me.role === 'Administrator' ? `<span class="label">Donor</span>
-      <label class="chk rb-grant" title="For someone who donated. They pick one in Settings; untick to take them back"><input type="checkbox" data-rainbow ${u.rainbow ? 'checked' : ''}>${tick}<span>Donor themes: Rainbow RGB and Donor Gold</span></label>` : ''}
+      <label class="chk rb-grant" title="For someone who donated. They pick them in Settings; untick to take them back"><input type="checkbox" data-rainbow ${u.rainbow ? 'checked' : ''}>${tick}<span>Donor: the special themes, backgrounds, starships and effects (♥)</span></label>
+      <label class="chk rb-grant" title="The donor extras and more: also turns Donor on"><input type="checkbox" data-super ${u.superDonor ? 'checked' : ''}>${tick}<span>Super Donor: the Javelin, the Bengal, the fighter squadron and more (★)</span></label>` : ''}
       <div class="cc-edit-foot">
         ${custom.length && !top ? '<button class="btn-ghost" data-act="reset">Reset to rank defaults</button>' : ''}
         ${linked && me && me.id !== u.id ? `<button class="btn-ghost" data-act="unlink" title="Free this profile on the crew server so the right person's app can link it again">Reset login</button>` : ''}
@@ -325,7 +337,7 @@ Views.crew = (() => {
     if (!c && list.length <= 1) return '';
     const b = c || {};
     return `<div class="cc-prof pb-${esc(b.banner || 'nebula')}">
-      ${b.role || b.status ? `<div class="cc-prof-line">${b.role ? `<span class="pc-role">${esc(b.role)}</span>` : ''}${b.status ? `<span class="pc-status">“${esc(b.status)}”</span>` : ''}</div>` : ''}
+      ${b.role || b.status || b.title ? `<div class="cc-prof-line">${b.role ? `<span class="pc-role">${esc(b.role)}</span>` : ''}${b.title ? `<span class="pc-title">✦ ${esc(b.title)}</span>` : ''}${b.status ? `<span class="pc-status">“${esc(b.status)}”</span>` : ''}</div>` : ''}
       ${b.ship ? `<div class="cc-prof-ship">${window.ShipPic ? ShipPic.thumb(b.ship, '<span class="pc-shipico">✈</span>') : ''}<span>${esc(b.ship)}</span></div>` : ''}
       <div class="pc-badges">${list.filter((x) => x.id !== 'rank').map((x) => `<span class="pbadge ${b.badge === x.id ? 'on' : ''}" title="${esc(x.label)}">${esc(x.icon)} ${esc(x.label)}</span>`).join('')}</div>
     </div>`;

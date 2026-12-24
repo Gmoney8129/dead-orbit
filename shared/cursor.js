@@ -22,6 +22,8 @@ window.ShipCursor = (() => {
   let model = null, S = 1.35, D = 44;
   let lastMove = 0, raf = 0, last = 0, spin = 0, gun = 1;
   const lasers = [], parts = [], flashes = [];
+  // Settings › Style Studio (look-options.js): size, trail, shots, aiming mark, enemies, wingmen
+  let sty = { shipSize: 1, trail: 'thin', trailCol: '', shot: 'beam', foes: 'normal', foeHp: 'normal', killText: 'on', wing: 'none', ret: 'ring', retCol: 'theme', retSize: 1 };
 
   const TEXT = 'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]):not([type=color]):not([type=file]), textarea, [contenteditable]:not([contenteditable=false]), [data-noshoot]'; // [data-noshoot]: a surface you point at (the planet view), never shoot
   let HOT = 'button, a[href], select, label, summary, [role=button], [data-go]';
@@ -164,7 +166,7 @@ window.ShipCursor = (() => {
         if (!on) return;
         const g = gunAt(i);
         const tx = m.x + (spread ? (Math.random() - 0.5) * spread : 0), ty = m.y + (spread ? (Math.random() - 0.5) * spread : 0);
-        lasers.push({ x0: g.x, y0: g.y, x1: tx, y1: ty, t: 0, hit: false, col: laserCol(model.beam) });
+        shot(g.x, g.y, tx, ty);
         wake();
       };
       if (model.ripple && k) setTimeout(shoot, k * model.ripple); else shoot();
@@ -174,8 +176,89 @@ window.ShipCursor = (() => {
     ship.vx -= Math.cos(ship.hd) * kick; ship.vy -= Math.sin(ship.hd) * kick;
     if (window.FX) FX.sound('laser');
     if (n === 2 && model.clickMissiles) salvo(model.clickMissiles, false);
+    wingFire(n);
     wake();
   }
+  // One laser shot; lightning gets its kinks here, so it holds still while it fades
+  function shot(x0, y0, x1, y1, col) {
+    const l = { x0, y0, x1, y1, t: 0, hit: false, col: col || laserCol(model.beam) };
+    if (sty.shot === 'lightning') { const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(4, Math.min(26, Math.round(len / 26))); l.j = [...Array(n + 1)].map((_, i) => (i === 0 || i === n ? 0 : (Math.random() - 0.5) * Math.min(34, len * 0.12))); }
+    lasers.push(l);
+  }
+
+  // ---- wingmen (for donors): little drones that fly in formation, or orbs that circle you; they shoot too ----
+  const wings = []; let orbit = 0, wingTurn = 0;
+  const FORM = { two: [[-20, -34], [-20, 34]], four: [[-16, -32], [-16, 32], [-40, -54], [-40, 54]], squad: [[-18, -34], [-18, 34], [-42, -52], [-42, 52], [-66, -70], [-66, 70]], orbs: [0, 1, 2] };
+  const wingKind = () => (sty.wing !== 'none' ? sty.wing : model.escort || 'none'); // the carrier brings its own two
+  function wingSpot(i) {
+    const k = (model.big ? 1.9 : 1) * (0.5 + sty.shipSize * 0.5);
+    if (wingKind() === 'orbs') { const a = orbit + (i * Math.PI * 2) / 3, r = 38 * k; return { x: ship.x + Math.cos(a) * r, y: ship.y + Math.sin(a) * r }; }
+    const [fx, fy] = FORM[wingKind()][i], c = Math.cos(ship.hd), s = Math.sin(ship.hd); return { x: ship.x + (c * fx - s * fy) * k, y: ship.y + (s * fx + c * fy) * k };
+  }
+  function stepWings(dt) {
+    const n = (FORM[wingKind()] || []).length;
+    if (wings.length !== n) { wings.length = 0; for (let i = 0; i < n; i++) { const p = wingSpot(i); wings.push({ x: p.x, y: p.y, vx: 0, vy: 0, hd: ship.hd }); } }
+    if (!n) return;
+    orbit += dt * 2.2;
+    wings.forEach((w, i) => {
+      const p = wingSpot(i), k = 150 - i * 12, c = 2 * Math.sqrt(k) * 0.8;
+      if (Math.hypot(p.x - w.x, p.y - w.y) > 900) { w.x = p.x; w.y = p.y; w.vx = w.vy = 0; }
+      w.vx += ((p.x - w.x) * k - w.vx * c) * dt; w.vy += ((p.y - w.y) * k - w.vy * c) * dt; w.x += w.vx * dt; w.y += w.vy * dt;
+      w.hd += wrap(ship.hd - w.hd) * Math.min(1, dt * 7);
+      if (lively() && Math.hypot(w.vx, w.vy) > 170 && parts.length < 240) parts.push({ x: w.x - Math.cos(w.hd) * 6, y: w.y - Math.sin(w.hd) * 6, vx: 0, vy: 0, t: 0, life: 0.25, r: 1.1, col: sty.wing === 'orbs' ? orbCol(i) : trailRgb() });
+    });
+  }
+  const orbCol = (i) => (paintCfg.scheme === 'gold' ? '255,207,74' : rbNow(i * 120).join(','));
+  function wingFire(n) { // holding the button: they take turns
+    const list = n === 2 ? wings : wings.length ? [wings[wingTurn++ % wings.length]] : [];
+    for (const w of list) { const f = pickTarget(m.x, m.y); shot(w.x + Math.cos(w.hd) * 8, w.y + Math.sin(w.hd) * 8, f ? f.x : m.x + (Math.random() - 0.5) * 10, f ? f.y : m.y + (Math.random() - 0.5) * 10); }
+  }
+  function drawWings(now) {
+    if (!wings.length) return;
+    ctx.save(); if (textMode) ctx.globalAlpha = 0.35;
+    const base = ctx.globalAlpha;
+    wings.forEach((w, i) => {
+      ctx.save(); ctx.translate(w.x, w.y);
+      if (sty.wing === 'orbs') {
+        const c = orbCol(i), g = ctx.createRadialGradient(0, 0, 0, 0, 0, 11); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, `rgba(${c},0.95)`); g.addColorStop(1, `rgba(${c},0)`);
+        ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.rotate(w.hd); ctx.scale(0.95, 0.95); const acc = trimRgb(accent), fl = 4 + Math.min(9, Math.hypot(w.vx, w.vy) * 0.02) + Math.sin(now / 31 + i) * 0.8;
+        ctx.globalCompositeOperation = 'lighter'; const g = ctx.createLinearGradient(-5, 0, -5 - fl, 0); g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.35, `rgba(${trailRgb()},0.8)`); g.addColorStop(1, `rgba(${trailRgb()},0)`); ctx.fillStyle = g; poly(ctx, [-4.5, -1.5, -5 - fl, 0, -4.5, 1.5]); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+        poly(ctx, mirror([9, 0, 2, -2, -3, -7, -6, -7, -5, -2, -5, 0])); skin(ctx, acc, metal(ctx, '#eef3fa', '#aab6c6', '#5c687a', -7, 7), 0.6); canopy(ctx, acc, 2.2, 1.9, 1);
+      }
+      ctx.restore(); ctx.globalAlpha = base;
+    });
+    ctx.restore();
+  }
+
+  // ---- engine trail ----
+  const ribbon = []; // the ribbons' path: where the tail was, newest last
+  const trailRgb = () => (sty.trailCol ? hexRgb(sty.trailCol).join(',') : accent);
+  const GOLDS = ['255,236,170', '255,207,74', '255,176,46'], DUST = ['255,255,255', '190,220,255', '255,200,250', '200,255,240'];
+  const isRibbon = () => sty.trail === 'ribbon' || sty.trail === 'rainbow';
+  function exhaust(p, c, s, big) {
+    const v = sty.trail, k = big ? 1.6 : 1, rnd = Math.random, put = (o) => parts.push({ x: p.x, y: p.y, t: 0, ...o });
+    if (v === 'none' || isRibbon()) return;
+    if (v === 'long') put({ vx: -c * 26, vy: -s * 26, life: 0.75 + rnd() * 0.4, r: (1.2 + rnd() * 1.2) * k, col: trailRgb() });
+    else if (v === 'spark') { if (rnd() < 0.7) put({ vx: -c * 160 + (rnd() - 0.5) * 210, vy: -s * 160 + (rnd() - 0.5) * 210, life: 0.3 + rnd() * 0.3, r: 0.9 * k, col: rnd() < 0.4 ? '255,255,255' : trailRgb() }); }
+    else if (v === 'smoke') put({ vx: -c * 40 + (rnd() - 0.5) * 34, vy: -s * 40 + (rnd() - 0.5) * 34, life: 0.8 + rnd() * 0.5, r: (2 + rnd() * 2.6) * k, col: 's' });
+    else if (v === 'bubble') { if (rnd() < 0.45) put({ vx: -c * 30 + (rnd() - 0.5) * 60, vy: -s * 30 + (rnd() - 0.5) * 60 - 14, life: 0.7 + rnd() * 0.6, r: (2 + rnd() * 3.4) * k, col: trailRgb(), kind: 'ring' }); }
+    else if (v === 'gold') { for (let i = 0; i < 2; i++) put({ vx: -c * 50 + (rnd() - 0.5) * 90, vy: -s * 50 + (rnd() - 0.5) * 90, g: 130, life: 0.7 + rnd() * 0.6, r: (0.9 + rnd() * 1.1) * k, col: GOLDS[i + (rnd() < 0.5 ? 1 : 0)], kind: rnd() < 0.24 ? 'glint' : '' }); }
+    else if (v === 'fire') { put({ vx: -c * 70 + (rnd() - 0.5) * 44, vy: -s * 70 + (rnd() - 0.5) * 44 - 16, life: 0.4 + rnd() * 0.35, r: (2.4 + rnd() * 2.8) * k, col: 'o' }); if (rnd() < 0.3) put({ vx: (rnd() - 0.5) * 60, vy: -50 - rnd() * 60, life: 0.9, r: 0.9, col: '255,190,90' }); }
+    else if (v === 'stardust') put({ vx: -c * 24 + (rnd() - 0.5) * 46, vy: -s * 24 + (rnd() - 0.5) * 46, life: 0.8 + rnd() * 0.7, r: (1.2 + rnd() * 1.7) * k, col: DUST[Math.floor(rnd() * 4)], kind: 'glint' });
+    else put({ vx: -c * 60 + (rnd() - 0.5) * 30, vy: -s * 60 + (rnd() - 0.5) * 30, life: 0.28 + rnd() * 0.15, r: (1 + rnd()) * k, col: sty.trailCol ? trailRgb() : 'a' });
+  }
+  function drawRibbon() {
+    if (ribbon.length < 2) return;
+    ctx.lineCap = 'round';
+    for (let i = 1; i < ribbon.length; i++) {
+      const a = ribbon[i - 1], b = ribbon[i], k = 1 - b.t / 0.6, w = (model.big ? 13 : 6.5) * k * sty.shipSize;
+      if (sty.trail === 'rainbow') { const nx = -(b.y - a.y), ny = b.x - a.x, l = Math.hypot(nx, ny) || 1; for (let q = 0; q < 6; q++) { const o = ((q - 2.5) / 6) * w * 2.1; ctx.strokeStyle = `rgba(${RAIN[q]},${0.8 * k})`; ctx.lineWidth = Math.max(0.6, (w * 2.1) / 6 + 0.4); ctx.beginPath(); ctx.moveTo(a.x + (nx / l) * o, a.y + (ny / l) * o); ctx.lineTo(b.x + (nx / l) * o, b.y + (ny / l) * o); ctx.stroke(); } }
+      else { const c = trailRgb(); ctx.strokeStyle = `rgba(${c},${0.3 * k})`; ctx.lineWidth = w * 1.8; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.strokeStyle = `rgba(${c},${0.8 * k})`; ctx.lineWidth = w * 0.7; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+    }
+  }
+  const RAIN = ['255,80,100', '255,160,50', '255,232,80', '80,240,140', '60,180,255', '190,110,255'];
 
   // ---- missiles (right-click) ----
   // One leaves a wing pod, drifts out sideways for a moment, then turns and homes on
@@ -353,11 +436,12 @@ window.ShipCursor = (() => {
     prune(missiles, (s) => !s.done && s.x > -200 && s.x < W + 200 && s.y > -200 && s.y < H + 200);
   }
 
-  function burst(x, y, n, speed, life, col) {
+  const holes = []; // the black hole explosion's dark middle
+  function burst(x, y, n, speed, life, col, kind = '', size = 1, g = 0) {
     if (!lively()) return;
     for (let i = 0; i < n && parts.length < 260; i++) {
       const a = Math.random() * Math.PI * 2, v = speed * (0.35 + Math.random());
-      parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: life * (0.6 + Math.random() * 0.6), r: 0.8 + Math.random() * 1.3, col });
+      parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: life * (0.6 + Math.random() * 0.6), r: (0.8 + Math.random() * 1.3) * size, col, kind, g });
     }
   }
 
@@ -389,10 +473,15 @@ window.ShipCursor = (() => {
     if (sp > 140 && inside && lively() && parts.length < 260) {
       const c2 = Math.cos(ship.hd), s2 = Math.sin(ship.hd);
       for (const e of model.engines) {
-        const p = shipPoint(e);
-        parts.push({ x: p.x, y: p.y, vx: -c2 * 60 + (Math.random() - 0.5) * 30, vy: -s2 * 60 + (Math.random() - 0.5) * 30, t: 0, life: 0.28 + Math.random() * 0.15, r: (1 + Math.random()) * (model.big ? 1.6 : 1), col: 'a' });
+        exhaust(shipPoint(e), c2, s2, model.big);
       }
     }
+    if (isRibbon()) {
+      const tail = model.engines.reduce((q, e) => [q[0] + e[0] / model.engines.length, q[1] + e[1] / model.engines.length], [0, 0]), p = shipPoint(tail), l = ribbon[ribbon.length - 1];
+      if (inside && lively() && sp > 60 && (!l || Math.hypot(p.x - l.x, p.y - l.y) > 5)) { if (l && Math.hypot(p.x - l.x, p.y - l.y) > 400) ribbon.length = 0; ribbon.push({ x: p.x, y: p.y, t: 0 }); if (ribbon.length > 90) ribbon.shift(); }
+      for (const q of ribbon) q.t += dt; prune(ribbon, (q) => q.t < 0.6);
+    } else ribbon.length = 0;
+    stepWings(dt);
 
     if (railCharge > 0) railCharge = Math.min(1, railCharge + dt / 0.23);
     for (const r of rails) r.t += dt;
@@ -411,7 +500,7 @@ window.ShipCursor = (() => {
     stepFoes(dt);
     stepMissiles(dt);
     locked = inside && foeAt(m.x, m.y);
-    for (const p of parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - dt * 3; p.vy *= 1 - dt * 3; }
+    for (const p of parts) { p.t += dt; if (p.g) p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - dt * 3; p.vy *= 1 - dt * 3; }
     for (const f of flashes) f.t += dt;
     prune(lasers, (l) => l.t < 0.16);
     prune(parts, (p) => p.t < p.life);
@@ -453,12 +542,15 @@ window.ShipCursor = (() => {
   function planSpawn(first) {
     clearTimeout(spawnT);
     if (!on || !enemiesOn) return;
-    const wait = first ? 12 + Math.random() * 20 : 25 + Math.random() * 45;
+    // how many come: Settings › Style Studio › Starship
+    const often = { few: 2.6, many: 0.45, swarm: 0.22 }[sty.foes] || 1, most = { few: 2, many: 5, swarm: 9 }[sty.foes] || 3;
+    const wait = (first ? 12 + Math.random() * 20 : 25 + Math.random() * 45) * often;
     spawnT = setTimeout(() => {
       if (canSpawn() && !first && !foes.some((f) => f.boss) && Math.random() < 0.1) spawnBoss();
-      else if (canSpawn() && foes.length < 3) {
+      else if (canSpawn() && foes.length < most) {
         spawnFoe();
-        if (Math.random() < 0.3) setTimeout(() => { if (canSpawn()) spawnFoe(); }, 600 + Math.random() * 600);
+        if (sty.foes === 'swarm') for (let i = 1; i < 4; i++) setTimeout(() => { if (canSpawn() && foes.length < most) spawnFoe(); }, i * 350);
+        if (Math.random() < (sty.foes === 'many' ? 0.7 : 0.3)) setTimeout(() => { if (canSpawn()) spawnFoe(); }, 600 + Math.random() * 600);
       }
       planSpawn(false);
     }, wait * 1000);
@@ -473,7 +565,7 @@ window.ShipCursor = (() => {
   const inner = () => ({ x: W * (0.12 + Math.random() * 0.76), y: H * (0.15 + Math.random() * 0.7) });
   function spawnFoe() {
     const p = edgePoint(), tgt = inner();
-    foes.push({ x: p.x, y: p.y, vx: 0, vy: 0, hd: Math.atan2(tgt.y - p.y, tgt.x - p.x), bank: 0, hp: 3, flash: 0,
+    foes.push({ x: p.x, y: p.y, vx: 0, vy: 0, hd: Math.atan2(tgt.y - p.y, tgt.x - p.x), bank: 0, hp: { weak: 1, tough: 6 }[sty.foeHp] || 3, flash: 0,
       t: 0, stay: 6 + Math.random() * 7, tgt, mode: 'in', retarget: 2, shot: 1.5 + Math.random() * 1.5, speed: 150 + Math.random() * 70 });
     wake();
   }
@@ -567,6 +659,8 @@ window.ShipCursor = (() => {
     prune(bolts, (b) => b.t < 2.2 && b.x > -40 && b.x < W + 40 && b.y > -40 && b.y < H + 40);
     for (const r of rings) r.t += dt;
     prune(rings, (r) => r.t < r.life);
+    for (const h of holes) h.t += dt;
+    prune(holes, (h) => h.t < 0.5);
     for (const x of texts) x.t += dt;
     prune(texts, (x) => x.t < (x.life || 1.4));
   }
@@ -580,14 +674,15 @@ window.ShipCursor = (() => {
     kills += 1;
     try { localStorage.setItem('enemy.kills', String(kills)); } catch {}
     boomFx(f.x, f.y, true);
-    texts.push({ x: f.x, y: f.y - 20, t: 0, s: `KILL +1 · ${kills} total` });
+    if (sty.killText !== 'off') texts.push({ x: f.x, y: f.y - 20, t: 0, s: `KILL +1 · ${kills} total` });
     if (window.FX) FX.sound('boom');
   }
 
   function busy(now) {
-    if (foes.length || bolts.length || texts.length || rings.length || missiles.length) return true;
+    if (foes.length || bolts.length || texts.length || rings.length || missiles.length || holes.length) return true;
     if (lasers.length || rails.length || shells.length || railCharge > 0 || parts.length || flashes.length || ship.roll >= 0 || ship.recoil > 0) return true;
-    if (now - lastMove < 1000) return true;
+    if (now - lastMove < 1000 || ribbon.length) return true;
+    if (wings.length && sty.wing !== 'orbs' && wings.some((w, i) => { const p = wingSpot(i); return Math.hypot(p.x - w.x, p.y - w.y) > 0.6 || Math.hypot(w.vx, w.vy) > 3; })) return true;
     if (inside && Math.abs(wrap(aim - HOME)) > 0.002) return true;
     const tx = m.x - Math.cos(aim) * D, ty = m.y - Math.sin(aim) * D;
     return Math.hypot(ship.vx, ship.vy) > 2 || Math.hypot(tx - ship.x, ty - ship.y) > 0.3 || Math.abs(wrap(aim - ship.hd)) > 0.004 || Math.abs(ship.bank) > 0.004;
@@ -598,12 +693,17 @@ window.ShipCursor = (() => {
     ctx.clearRect(0, 0, W, H);
     if (!on) return;
     ctx.globalCompositeOperation = 'lighter';
+    drawRibbon();
     for (const p of parts) {
       const a = 1 - p.t / p.life;
       ctx.fillStyle = p.col && p.col.length > 1 ? `rgba(${p.col},${a})` : p.col === 'r' ? `rgba(255,${120 + 100 * a | 0},90,${a})`
         : p.col === 'o' ? `rgba(255,${70 + 170 * a | 0},${40 * a | 0},${a})`
         : p.col === 'e' ? `rgba(255,60,40,${a * 0.7})` : p.col === 's' ? `rgba(170,175,190,${a * 0.28})` : p.col === 'b' ? `rgba(${170 + 85 * a | 0},${180 + 60 * a | 0},255,${a})` : `rgba(${accent},${a * 0.8})`;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (0.5 + a * 0.5), 0, Math.PI * 2); ctx.fill();
+      const r = p.r * (0.5 + a * 0.5);
+      if (p.kind === 'ring') { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (1.3 - a * 0.6), 0, Math.PI * 2); ctx.stroke(); }
+      else if (p.kind === 'glint') { ctx.fillRect(p.x - r * 2.6, p.y - 0.5, r * 5.2, 1); ctx.fillRect(p.x - 0.5, p.y - r * 2.6, 1, r * 5.2); ctx.fillRect(p.x - r * 0.6, p.y - r * 0.6, r * 1.2, r * 1.2); }
+      else if (p.kind === 'px') ctx.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+      else { ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill(); }
     }
     for (const l of lasers) drawLaser(l);
     for (const r of rails) drawRail(r);
@@ -637,6 +737,7 @@ window.ShipCursor = (() => {
       ctx.beginPath(); ctx.arc(r.x, r.y, r.r * (0.35 + k * 0.9), 0, Math.PI * 2); ctx.stroke();
     }
     ctx.globalCompositeOperation = 'source-over';
+    for (const h of holes) { const r = h.r * Math.sin(Math.min(1, h.t / 0.5) * Math.PI); ctx.fillStyle = '#000'; ctx.strokeStyle = 'rgba(210,170,255,0.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(h.x, h.y, Math.max(0, r), 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
     foePaint = true; for (const f of foes) f.boss ? drawBoss(f, now) : drawFoe(f, now); foePaint = false;
     for (const f of new Set(missiles.map((s) => s.tgt).filter((f) => f && f.hp > 0))) drawLock(f, now);
     for (const s of missiles) drawMissile(s, now);
@@ -647,6 +748,7 @@ window.ShipCursor = (() => {
       ctx.fillStyle = `rgba(255,200,120,${1 - k})`; ctx.fillText(x.s, x.x, x.y - k * 30);
     }
     if (!inside) return;
+    drawWings(now);
     drawShip(now);
     if (!textMode) drawReticle();
   }
@@ -654,7 +756,8 @@ window.ShipCursor = (() => {
   function drawLaser(l) {
     const len = Math.hypot(l.x1 - l.x0, l.y1 - l.y0) || 1;
     const ux = (l.x1 - l.x0) / len, uy = (l.y1 - l.y0) / len;
-    if (!l.hit) { // the bolt on its way
+    if (sty.shot !== 'beam') shaped(l, len, ux, uy);
+    else if (!l.hit) { // the bolt on its way
       const head = Math.min(1, l.t / 0.06) * len, tail = Math.max(0, head - 22);
       seg(l.x0 + ux * tail, l.y0 + uy * tail, l.x0 + ux * head, l.y0 + uy * head, 1, l.col);
     } else { // the beam it leaves behind, fading
@@ -666,6 +769,21 @@ window.ShipCursor = (() => {
       ctx.beginPath(); ctx.arc(l.x0, l.y0, 3.5 * a + 1, 0, Math.PI * 2); ctx.fill();
     }
   }
+  // The other laser shapes: they fly for 0.06 s, then fade for 0.1 s, like the beam
+  function shaped(l, len, ux, uy) {
+    const fly = Math.min(1, l.t / 0.06), fade = l.hit ? Math.max(0, 1 - (l.t - 0.06) / 0.1) : 1, c = l.col || '255,55,90', head = fly * len, k = sty.shot, nx = -uy, ny = ux;
+    if (fade <= 0) return; ctx.lineCap = 'round';
+    const line = (w, col, a, pts) => { ctx.strokeStyle = `rgba(${col},${a})`; ctx.lineWidth = w; ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke(); };
+    const at = (d, o = 0) => [l.x0 + ux * d + nx * o, l.y0 + uy * d + ny * o];
+    if (k === 'bolt') { if (l.hit) return; const p = [at(Math.max(0, head - 34)), at(head)]; line(11, c, 0.35, p); line(6, c, 0.95, p); line(2.4, '255,255,255', 1, p); }
+    else if (k === 'twin') { for (const o of [-4, 4]) { const p = [at(l.hit ? 0 : Math.max(0, head - 40), o), at(head, o)]; line(5, c, 0.35 * fade, p); line(1.8, c, 0.95 * fade, p); line(0.8, '255,255,255', fade, p); } }
+    else if (k === 'thin') { const p = [at(l.hit ? 0 : Math.max(0, head - 60)), at(head)]; line(3, c, 0.3 * fade, p); line(1, '255,255,255', 0.95 * fade, p); }
+    else if (k === 'pulse') { ctx.strokeStyle = `rgba(${c},${0.95 * fade})`; for (let d = head, i = 0; d > 0 && i < 12; d -= 26, i++) { ctx.lineWidth = 2; const q = at(d); ctx.beginPath(); ctx.ellipse(q[0], q[1], 2.6, 7, Math.atan2(uy, ux), 0, Math.PI * 2); ctx.stroke(); if (!l.hit && i > 3) break; } }
+    else if (k === 'lightning' && l.j) { const n = l.j.length - 1, p = []; for (let i = 0; i <= n && (i / n) * len <= head + 1; i++) p.push(at((i / n) * len, l.j[i])); if (p.length < 2) return; line(8, c, 0.28 * fade, p); line(3, c, 0.9 * fade, p); line(1.1, '255,255,255', fade, p); for (let i = 2; i < n; i += 4) if (p[i]) line(1.2, c, 0.7 * fade, [p[i], at((i / n) * len + 16, l.j[i] * 2.4 + 9)]); }
+    else if (k === 'helix') { for (const s of [1, -1]) { const p = []; for (let d = l.hit ? 0 : Math.max(0, head - 90); d <= head; d += 5) p.push(at(d, Math.sin(d * 0.11 + l.t * 40) * 6 * s)); if (p.length < 2) continue; const col = s > 0 ? c : swap(c); line(5, col, 0.3 * fade, p); line(1.9, col, 0.95 * fade, p); } line(0.8, '255,255,255', 0.7 * fade, [at(l.hit ? 0 : Math.max(0, head - 90)), at(head)]); }
+    else if (k === 'comet') { const t0 = l.hit ? 0 : Math.max(0, head - 160), a = at(t0), b = at(head), g = ctx.createLinearGradient(a[0], a[1], b[0], b[1]); g.addColorStop(0, `rgba(${c},0)`); g.addColorStop(1, `rgba(${c},${0.9 * fade})`); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0] + nx * 6, b[1] + ny * 6); ctx.lineTo(b[0] - nx * 6, b[1] - ny * 6); ctx.fill(); if (!l.hit) { const q = ctx.createRadialGradient(b[0], b[1], 0, b[0], b[1], 15); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.35, `rgba(${c},0.9)`); q.addColorStop(1, `rgba(${c},0)`); ctx.fillStyle = q; ctx.beginPath(); ctx.arc(b[0], b[1], 15, 0, Math.PI * 2); ctx.fill(); } }
+  }
+  const swap = (c) => { const v = c.split(',').map(Number); return `${v[2]},${v[0]},${v[1]}`; }; // the helix's second strand
   function seg(x0, y0, x1, y1, a, col) {
     if (a <= 0) return;
     const c = col || '255,55,90'; // a model's own beam colour, else red
@@ -699,8 +817,9 @@ window.ShipCursor = (() => {
     for (const [ex, ey] of md.engines) {
       const g = c.createLinearGradient(ex, 0, ex - fl, 0);
       g.addColorStop(0, 'rgba(255,255,255,0.95)');
-      g.addColorStop(0.3, `rgba(${md.glow || accent},0.85)`);
-      g.addColorStop(1, `rgba(${md.glow || accent},0)`);
+      const gl = sty.trailCol ? trailRgb() : md.glow || accent;
+      g.addColorStop(0.3, `rgba(${gl},0.85)`);
+      g.addColorStop(1, `rgba(${gl},0)`);
       c.fillStyle = g;
       c.beginPath(); c.moveTo(ex + 0.5, ey - w); c.lineTo(ex - fl, ey); c.lineTo(ex + 0.5, ey + w); c.closePath(); c.fill();
     }
@@ -715,13 +834,9 @@ window.ShipCursor = (() => {
   // ---- paint and weapons (Settings → Starship paint / Weapons) ----
   // A scheme repaints the hull (every model's metal() gradient) and its trim (the accent lines and
   // canopy); Donor Gold and Rainbow RGB are for donors (checked by the core and in applyPrefs).
-  const SCHEMES = {
-    arctic: [['#ffffff', '#dfe8f0', '#9fb0c0'], '95,200,255'], gunmetal: [['#8a94a3', '#5a6370', '#2c323b'], '255,138,61'],
-    desert: [['#efdcae', '#c2a46a', '#7a6236'], '208,72,42'], navy: [['#5a7ab8', '#24407a', '#0f1f45'], '255,210,63'],
-    crimson: [['#e86874', '#a8202f', '#5a0c16'], '255,255,255'], jungle: [['#86a666', '#4a6a32', '#26381a'], '232,194,90'],
-    hazard: [['#ffe14a', '#e8b80a', '#8a6a00'], '30,30,30'], midnight: [['#474d66', '#1c1f2e', '#0a0b12'], '179,136,255'],
-    gold: [['#fff1b8', '#e0a82e', '#7a5310'], '255,244,200'],
-  };
+  const SCHEMES = Object.fromEntries(LookOptions.PAINTS.filter((p) => p[2] || p[5]).map(([id, , hull, trim, , flow, lap]) => [id, { hull, trim, flow, lap }]));
+  const LASER_FLOW = Object.fromEntries(LookOptions.LASERS.filter((l) => l[3]).map((l) => [l[0], { flow: l[3], lap: l[4] }]));
+  const inFlow = (o, off = 0) => LookOptions.flowAt(o.flow, performance.now() / 1000 / o.lap + off);
   let paintCfg = { scheme: 'factory' }, weaponCfg = { laser: '', boom: 'classic' };
   const hexRgb = (h) => { const n = parseInt(String(h).slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
   const shade = (rgb, k) => `rgb(${rgb.map((v) => Math.max(0, Math.min(255, Math.round(k > 1 ? v + (255 - v) * (k - 1) : v * k)))).join(',')})`;
@@ -732,18 +847,21 @@ window.ShipCursor = (() => {
     const s = paintCfg.scheme;
     if (s === 'custom' && paintCfg.hull) { const c = hexRgb(paintCfg.hull); return [shade(c, 1.35), shade(c, 1), shade(c, 0.55)]; }
     if (s === 'rainbow') { const c = rbNow(); return [shade(c, 1.3), shade(c, 0.9), shade(c, 0.45)]; }
-    return SCHEMES[s] ? SCHEMES[s][0] : null;
+    const p = SCHEMES[s]; if (!p) return null;
+    if (p.flow) return [shade(inFlow(p), 1.35), shade(inFlow(p, 0.3), 0.9), shade(inFlow(p, 0.6), 0.5)];
+    return p.hull;
   }
   function trimRgb(acc) {
     const s = paintCfg.scheme;
     if (s === 'custom') return paintCfg.trim ? hexRgb(paintCfg.trim).join(',') : acc;
     if (s === 'rainbow') return rbNow(180).join(',');
-    return SCHEMES[s] ? SCHEMES[s][1] : acc;
+    return SCHEMES[s] ? SCHEMES[s].trim : acc;
   }
   function laserCol(own) {
     const l = weaponCfg.laser;
     if (l === 'rainbow') return rbNow(Math.random() * 60).join(',');
     if (l === 'gold') return '255,207,74';
+    if (LASER_FLOW[l]) return inFlow(LASER_FLOW[l], Math.random() * 0.25).join(',');
     if (/^#[0-9a-f]{6}$/i.test(l || '')) return hexRgb(l).join(',');
     return own;
   }
@@ -759,10 +877,82 @@ window.ShipCursor = (() => {
     } else if (st === 'nova') {
       burst(x, y, 22 * k, 200, 0.6, '255,255,255'); burst(x, y, 18 * k, 120, 0.9, 'o');
       rings.push({ x, y, t: 0, r: 120 * k, life: 0.45, col: '255,255,255' }, { x, y, t: -0.08, r: 70 * k, life: 0.5, col: '255,230,180' });
+    } else if (st === 'ice') {
+      burst(x, y, 30 * k, 240, 0.9, '190,235,255', 'glint'); burst(x, y, 24 * k, 130, 1.1, '120,200,255'); rings.push({ x, y, t: 0, r: 74 * k, life: 0.6, col: '200,240,255' });
+    } else if (st === 'toxic') {
+      burst(x, y, 26 * k, 170, 1.2, '150,255,60', 'ring'); burst(x, y, 26 * k, 230, 0.8, '190,255,90'); rings.push({ x, y, t: 0, r: 66 * k, life: 0.7, col: '150,255,60' });
+    } else if (st === 'pixel') {
+      for (const c of ['255,90,60', '255,200,60', '255,255,255']) burst(x, y, 14 * k, 240, 0.9, c, 'px');
+    } else if (st === 'smoke') {
+      burst(x, y, 34 * k, 120, 1.7, 's', '', 3.2); burst(x, y, 16 * k, 260, 0.5, 'o');
+    } else if (st === 'golden') { // coins of light, falling
+      burst(x, y, 26 * k, 260, 1.4, '255,207,74', 'glint', 1.4, 260); burst(x, y, 34 * k, 210, 1.3, '255,226,140', '', 1.2, 260); rings.push({ x, y, t: 0, r: 86 * k, life: 0.55, col: '255,214,90' }, { x, y, t: -0.1, r: 56 * k, life: 0.5, col: '255,246,210' });
+    } else if (st === 'rainbow') {
+      RAIN.forEach((c, i) => { burst(x, y, 12 * k, 170 + i * 34, 1.1, c); rings.push({ x, y, t: -i * 0.05, r: (44 + i * 13) * k, life: 0.6, col: c }); });
+    } else if (st === 'vortex') { // sucked in, then thrown out
+      if (lively()) for (let i = 0; i < 54 * k && parts.length < 300; i++) { const a = Math.random() * Math.PI * 2, d = (60 + Math.random() * 70) * k, v = -d * 3.4; parts.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: Math.cos(a) * v - Math.sin(a) * 150, vy: Math.sin(a) * v + Math.cos(a) * 150, t: 0, life: 0.45 + Math.random() * 0.2, r: 1 + Math.random() * 1.4, col: Math.random() < 0.5 ? '180,120,255' : '110,190,255' }); }
+      holes.push({ x, y, t: 0, r: 26 * k }); rings.push({ x, y, t: -0.42, r: 130 * k, life: 0.5, col: '190,140,255' }, { x, y, t: -0.48, r: 80 * k, life: 0.45, col: '255,255,255' }); setTimeout(() => { if (on) { burst(x, y, 34 * k, 320, 0.8, 'b'); wake(); } }, 430);
+    } else if (st === 'warhead') { // a heavy torpedo: a white flash, a double shock wave, fire rolling out and smoke that hangs
+      burst(x, y, 30 * k, 520, 0.5, '255,255,255', '', 1.4); burst(x, y, 46 * k, 300, 1.1, 'o', '', 1.8); burst(x, y, 26 * k, 110, 2, 's', '', 3.4); burst(x, y, 18 * k, 400, 0.9, '255,214,120', 'glint', 1.3);
+      for (const [t, r, c] of [[0, 210, '255,255,255'], [-0.05, 165, '255,190,90'], [-0.22, 240, '255,110,50'], [-0.3, 110, '255,240,210']]) rings.push({ x, y, t, r: r * k, life: 0.75, col: c });
+      ship.recoil = Math.max(ship.recoil, 1.2);
+    } else if (st === 'supernova') {
+      burst(x, y, 40 * k, 380, 1.1, '255,255,255', 'glint', 1.5); burst(x, y, 40 * k, 250, 1.3, 'o'); burst(x, y, 24 * k, 150, 1.5, '140,190,255'); for (const [t, r, c] of [[0, 170, '255,255,255'], [-0.07, 130, '255,220,150'], [-0.15, 95, '255,130,80'], [-0.24, 200, '150,190,255']]) rings.push({ x, y, t, r: r * k, life: 0.7, col: c });
     } else {
       burst(x, y, 46 * k, 280, 0.9, 'o'); burst(x, y, 24 * k, 160, 1.1, 'r');
       rings.push({ x, y, t: 0, r: 70 * k, life: 0.55, col: '255,150,60' });
     }
+  }
+
+  // ---- the real capital ships: their picture from above is drawn by the core from the player's own Star
+  // Citizen files (src/core/hull-pic.js) and painted here. Without the game: each ship's own drawing. ----
+  const hulls = {};
+  function hullOf(name) {
+    const h = hulls[name] || (hulls[name] = { c: null, at: -1e9, busy: false, skins: new Map() });
+    if (h.c || h.busy || performance.now() - h.at < 60e3 || !(window.orbit && window.orbit.call)) return h.c ? h : null;
+    h.busy = true; h.at = performance.now();
+    window.orbit.call('game.hullPic', name).then((b) => {
+      if (!b || b.byteLength < 100) return;
+      const v = new DataView(b.buffer, b.byteOffset, b.byteLength), w = v.getUint32(4, true), hh = v.getUint32(8, true), c = document.createElement('canvas'); c.width = w; c.height = hh;
+      const im = new ImageData(w, hh), d = im.data;
+      for (let i = 0, p = 12; i < d.length; i += 4, p += 4) { d[i] = d[i + 1] = d[i + 2] = 255 * Math.min(1, Math.pow(b[p + 2] / 205, 1.55) * 1.08); d[i + 3] = b[p + 3]; } // plain grey light and shade
+      c.getContext('2d').putImageData(im, 0, 0); h.c = c;
+      for (const id of MODEL_IDS) if (MODELS[id].real === name) { Object.assign(MODELS[id], MODELS[id].geo); if (model === MODELS[id]) useModel(id); }
+      dispatchEvent(new Event('ship-hull'));
+      if (on) { draw(performance.now()); wake(); }
+    }).catch(() => {}).finally(() => { h.busy = false; });
+    return null;
+  }
+  const PAD = 12; // room for the glow around a painted hull
+  // Paint: the scheme's colours, the ship's own markings on top, then the light and shade of the real hull.
+  // Kept per size and paint; the moving paints are redone about 8 times a second.
+  function painted(h, md, w, acc, now) {
+    const p = hullPaint() || md.coat, flow = paintCfg.scheme === 'rainbow' || !!(SCHEMES[paintCfg.scheme] || {}).flow, glow = paintCfg.scheme === 'factory' ? md.aura : trimRgb(acc), key = md.real + w + paintCfg.scheme + (flow ? '' : p.join() + glow);
+    const was = h.skins.get(key); if (was && (!flow || now - was.at < 125 || !lively())) return was.c;
+    const hh = Math.max(1, Math.round((w * h.c.height) / h.c.width)), sheet = () => { const c = document.createElement('canvas'); c.width = w + PAD * 2; c.height = hh + PAD * 2; return c; }, a = sheet(), g = a.getContext('2d'), k = w / md.long;
+    g.imageSmoothingQuality = 'high';
+    const q = g.createLinearGradient(0, PAD, 0, PAD + hh); q.addColorStop(0, p[0]); q.addColorStop(0.5, p[1]); q.addColorStop(1, p[2]); g.fillStyle = q; g.fillRect(PAD, PAD, w, hh);
+    if (md.marks) { g.save(); g.translate(PAD + w / 2, PAD + hh / 2); g.scale(k, k); md.marks(g, trimRgb(acc)); g.restore(); }
+    g.globalCompositeOperation = 'multiply'; g.drawImage(h.c, PAD, PAD, w, hh);
+    g.globalCompositeOperation = 'destination-in'; g.drawImage(h.c, PAD, PAD, w, hh);
+    const out = was ? was.c : sheet(), o = out.getContext('2d'); o.clearRect(0, 0, out.width, out.height); o.shadowColor = `rgba(${glow},0.75)`; o.shadowBlur = 9; o.drawImage(a, 0, 0); o.shadowBlur = 0; o.shadowColor = 'transparent'; o.drawImage(a, 0, 0);
+    h.skins.delete(key); if (h.skins.size > 7) h.skins.delete(h.skins.keys().next().value); h.skins.set(key, { c: out, at: now });
+    return out;
+  }
+  function realHull(c, md, acc, now) {
+    const h = hullOf(md.real); if (!h) return false;
+    const t = c.getTransform(), w = Math.max(24, Math.min(h.c.width, Math.round((md.long * Math.hypot(t.a, t.b)) / 4) * 4)), s = painted(h, md, w, acc, now), k = md.long / w;
+    c.drawImage(s, -(s.width * k) / 2, -(s.height * k) / 2, s.width * k, s.height * k);
+    return true;
+  }
+  // What moves on a capital ship: turrets that follow the target, the main gun charging, bay and running lights
+  function aliveHull(c, md, acc, now, tAim) {
+    const own = trimRgb(acc), r = md.dome || 1.2;
+    if (md.rail || md.cannon) { const [x, y] = md.rail || md.cannon, ch = railCharge, a = 0.35 + 0.15 * Math.sin(now / 260) + ch * 0.5, R = 1.8 + ch * 7, g = c.createRadialGradient(x, y, 0, x, y, R); c.globalCompositeOperation = 'lighter'; g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(0.4, `rgba(${md.glow},${a * 0.8})`); g.addColorStop(1, `rgba(${md.glow},0)`); c.fillStyle = g; c.beginPath(); c.arc(x, y, R, 0, Math.PI * 2); c.fill(); c.globalCompositeOperation = 'source-over'; }
+    for (const [gx, gy] of md.guns) { c.save(); c.translate(gx, gy); c.rotate(tAim || 0); c.fillStyle = '#15181b'; c.fillRect(0, -r * 0.5, r * 2.5, r * 0.3); c.fillRect(0, r * 0.2, r * 2.5, r * 0.3); c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fillStyle = '#3a4047'; c.fill(); c.lineWidth = 0.28; c.strokeStyle = `rgba(${paintCfg.scheme === 'factory' ? md.trimCol : own},0.9)`; c.stroke(); c.restore(); }
+    c.fillStyle = 'rgba(255,90,70,0.85)'; for (const [bx, by] of md.bays) c.fillRect(bx - 0.9, by - 0.25, 1.8, 0.5);
+    for (let i = 0; i < md.lit.length; i++) { const [x, y] = md.lit[i]; c.fillStyle = `rgba(255,226,165,${0.5 + 0.45 * Math.sin(now / 300 + i * 1.7)})`; c.fillRect(x, -y - 0.2, 0.6, 0.4); c.fillRect(x, y - 0.2, 0.6, 0.4); }
+    const b = Math.sin(now / 420) > 0.2 ? 1 : 0.25, [nx, ny] = md.nav; c.fillStyle = `rgba(255,60,60,${b})`; c.beginPath(); c.arc(nx, -ny, 0.6, 0, Math.PI * 2); c.fill(); c.fillStyle = `rgba(70,255,120,${b})`; c.beginPath(); c.arc(nx, ny, 0.6, 0, Math.PI * 2); c.fill();
   }
 
   // ---- the ships (Settings → Starship); hulls drawn nose along +x, in ship units ----
@@ -811,6 +1001,24 @@ window.ShipCursor = (() => {
         c.strokeStyle = `rgba(${acc},0.9)`; c.lineWidth = 0.9;
         c.beginPath(); c.moveTo(12, 0); c.lineTo(-3, -12); c.moveTo(12, 0); c.lineTo(-3, 12); c.stroke();
         c.fillStyle = `rgba(${acc},0.85)`; c.beginPath(); c.moveTo(7, 0); c.lineTo(2, -2); c.lineTo(0, 0); c.lineTo(2, 2); c.closePath(); c.fill();
+      } },
+    racer: { name: 'Racer', note: 'A slim dart between two engine pods', S: 1.35, D: 48, guns: [[6, -8], [6, 8]], engines: [[-12, -8], [-12, 8]], flame: 1.7, k: 460,
+      hull(c, acc) {
+        for (const s of [-1, 1]) { poly(c, [-1, s * 1.5, 1, s * 7, -4, s * 7, -5, s * 1.5]); skin(c, acc, metal(c, '#c8d2df', '#8d9bad', '#4d596a'), 0.3); poly(c, [9, s * 8, 5, s * 6.4, -11, s * 6.2, -12, s * 8, -11, s * 9.8, 5, s * 9.6]); skin(c, acc, metal(c, '#f4f7fb', '#b4c0cf', '#647184', -10, 10)); c.strokeStyle = `rgb(${acc})`; c.lineWidth = 1.1; c.beginPath(); c.moveTo(4, s * 8); c.lineTo(-9, s * 8); c.stroke(); }
+        poly(c, mirror([20, 0, 9, -1.8, -4, -2.8, -9, -1.4, -9, 0])); skin(c, acc, metal(c, '#ffffff', '#c3cedb', '#6f7d90', -3, 3)); canopy(c, acc, 5, 3.6, 1.3);
+      } },
+    saucer: { name: 'Saucer', note: 'A round disc with a ring of lights', S: 1.35, D: 46, guns: [[9, -5], [9, 5]], engines: [[-10, 0]], flame: 0.7,
+      hull(c, acc, now) {
+        c.beginPath(); c.arc(0, 0, 12.5, 0, Math.PI * 2); skin(c, acc, metal(c, '#eef3f9', '#aab7c7', '#586577', -12, 12));
+        c.strokeStyle = 'rgba(10,14,22,0.5)'; c.lineWidth = 0.8; c.beginPath(); c.arc(0, 0, 9.6, 0, Math.PI * 2); c.stroke();
+        for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2, on = (Math.floor(now / 160) + i) % 5 === 0; c.fillStyle = `rgba(${acc},${on ? 1 : 0.35})`; c.beginPath(); c.arc(Math.cos(a) * 11, Math.sin(a) * 11, on ? 1.15 : 0.8, 0, Math.PI * 2); c.fill(); }
+        c.beginPath(); c.arc(0, 0, 6, 0, Math.PI * 2); skin(c, acc, metal(c, '#ffffff', '#c6d0dd', '#75839a', -6, 6), 0.4); canopy(c, acc, 0.6, 3.7, 3.5);
+      } },
+    bomber: { name: 'Bomber', note: 'Wide and slow, three missiles on right-click', S: 1.45, D: 54, guns: [[8, -5], [8, 5]], engines: [[-11, -7], [-11, -2.4], [-11, 2.4], [-11, 7]], flame: 1.1, k: 230, salvo: 3, bays: [[-2, -9], [-2, 9], [-2, 0]],
+      hull(c, acc) {
+        poly(c, mirror([13, 0, 11, -3, 3, -5, -3, -17, -9, -18, -8, -9, -11, -9, -11, 0])); skin(c, acc, metal(c, '#cfd8c8', '#8a957f', '#485040', -18, 18));
+        c.strokeStyle = 'rgba(10,14,12,0.45)'; c.lineWidth = 0.7; c.beginPath(); for (const s of [-1, 1]) { c.moveTo(3, s * 5); c.lineTo(-8, s * 5); c.moveTo(-1, s * 12); c.lineTo(-8, s * 13); } c.stroke();
+        c.fillStyle = 'rgba(20,24,20,0.7)'; c.fillRect(-7, -2, 9, 4); c.strokeStyle = `rgb(${acc})`; c.lineWidth = 1.3; c.beginPath(); for (const s of [-1, 1]) { c.moveTo(-3.6, s * 15.6); c.lineTo(-8.4, s * 16.4); } c.stroke(); canopy(c, acc, 7, 3, 2.1);
       } },
     // For donors: a gunship, dark grey and angular with red trim, layered blade wings, a light grey
     // middle section and a heavy cannon along its left side. Four red cannons fire together on every
@@ -862,7 +1070,27 @@ window.ShipCursor = (() => {
       bays: [[11.5, -8.4], [11.5, 8.4], [-22, -16.6], [-22, 16.6]],
       engines: [[-28, -3], [-28, 3], [-29, -16.6], [-29, 16.6]],
       rail: [32, 0],
+      // the real one (Idris-M), once it has been read from the player's game files, in the same paint: charcoal,
+      // grey tiger stripes, tan trim and the shark mouth
+      real: 'Aegis Idris-M', long: 64, coat: ['#6d747c', '#565c63', '#3a3f45'], aura: '255,190,80', trimCol: '185,169,135', dome: 1.15,
+      lit: [[12, 3], [7, 3.4], [2, 4], [-3, 4], [-22, 5.6], [-24, 3.6]], nav: [-17, 13],
+      geo: { S: 1.72, D: 98, guns: [[26.6, 0], [14.3, -7.2], [14.3, 7.2], [-4.6, -10.6], [-4.6, 10.6], [-12.9, -10.6], [-12.9, 10.6], [-26.4, -2.7], [-26.4, 2.7]], bays: [[8, -5.6], [8, 5.6], [-1, -5.6], [-1, 5.6]], engines: [[-21.4, -15.2], [-21.4, 15.2], [-17.6, -7.4], [-17.6, 7.4], [3.6, -9.8], [3.6, 9.8]], rail: [31.6, 0] },
+      marks(c, own) {
+        for (let i = 0; i < 30; i++) { // slanted, jagged stripes from both edges
+          const x0 = -31 + i * 2 + (i % 2) * 0.8, L = 6 + ((i * 5) % 7), w = 0.9 + ((i * 3) % 4) * 0.25; c.fillStyle = i % 4 === 3 ? 'rgba(8,9,11,0.8)' : 'rgba(176,186,196,0.7)';
+          for (const s of [-1, 1]) { const x = x0 + (s > 0 ? 1.3 : 0), l = s > 0 ? 13 - L * 0.6 : L, y = x < 4 ? 14 : x < 14 ? 11 : 9 - (x - 14) * 0.5; c.beginPath(); c.moveTo(x, s * y); c.lineTo(x + w, s * y); c.lineTo(x + w * 0.2 - 0.42 * l, s * Math.max(1.4, y - l)); c.closePath(); c.fill(); }
+        }
+        const T = paintCfg.scheme === 'factory' ? '#cbb890' : `rgb(${own})`; c.strokeStyle = T; c.lineWidth = 0.55; // trim: along the spine, round the landing pad, bands on the engines
+        for (const s of [-1, 1]) { c.beginPath(); c.moveTo(12, s * 1.9); c.lineTo(-3, s * 2.7); c.moveTo(-12, s * 13); c.lineTo(-19.5, s * 11.8); c.stroke(); c.fillStyle = T; c.fillRect(-19, s * 15.2 - 1.1, 0.9, 2.2); c.fillRect(6, s * 9.8 - 1.1, 0.9, 2.2); }
+        c.beginPath(); c.arc(-23, 0, 3.1, 0, Math.PI * 2); c.stroke();
+        for (const s of [-1, 1]) { // the shark mouth on the nose: red, white teeth, an eye behind it
+          c.beginPath(); c.moveTo(30.6, 0); c.lineTo(16.4, s * 7.6); c.quadraticCurveTo(18.6, s * 2.9, 27.5, s * 0.2); c.closePath(); c.fillStyle = '#ff2f3c'; c.fill(); c.strokeStyle = '#0b0c0e'; c.lineWidth = 0.35; c.stroke();
+          c.fillStyle = '#fff'; for (let k = 0; k < 7; k++) { const t = (k + 0.5) / 7, x = 30.2 - t * 13.4, y = s * (0.2 + t * 7.1); c.beginPath(); c.moveTo(x + 0.95, y - s * 0.5); c.lineTo(x - 0.95, y + s * 0.5); c.lineTo(x - 0.8, y - s * (1.7 - t * 0.2)); c.closePath(); c.fill(); }
+          c.fillStyle = '#fff7e0'; c.beginPath(); c.ellipse(14.6, s * 4.6, 1.3, 0.85, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#0b0c0e'; c.beginPath(); c.arc(14.9, s * 4.6, 0.55, 0, Math.PI * 2); c.fill();
+        }
+      },
       hull(c, acc, now, tAim) {
+        if (realHull(c, this, acc, now)) return aliveHull(c, this, acc, now, tAim);
         const TAN = '#b9a987', HULL = mirror([32, 0, 17, -5.6, 5, -8, -9, -9.4, -12, -10.2, -20, -15.4, -26.5, -15.4, -26.5, -12.8, -22, -9.2, -28, -5.6, -28, 0]);
         // wing engine pods and the forward weapon pods, under the hull's edge
         for (const sy of [-1, 1]) {
@@ -948,11 +1176,76 @@ window.ShipCursor = (() => {
         c.fillStyle = `rgba(255,60,60,${blink})`; c.beginPath(); c.arc(-18, -18, 0.7, 0, Math.PI * 2); c.fill();
         c.fillStyle = `rgba(70,255,120,${blink})`; c.beginPath(); c.arc(-18, 18, 0.7, 0, Math.PI * 2); c.fill();
       } },
+    // For Super Donors: the destroyer and the carrier, the real hulls from the player's game files.
+    javelin: { name: 'Javelin', note: 'Super Donors only: the destroyer, ten turrets, twelve torpedoes and a siege torpedo (middle-click)', donor: true, big: true, S: 2.2, D: 118, k: 120, kick: 9, volley: true, ripple: 20, spread: 30, perTick: 4, salvo: 12, beam: '120,215,255', glow: '110,190,255', flame: 2,
+      real: 'Aegis Javelin', long: 64, coat: ['#c9d2dc', '#a3adb9', '#7d8895'], aura: '120,200,255', trimCol: '90,170,255', dome: 0.95, cannon: [23.5, 0],
+      guns: [[12.5, -4.3], [12.5, 4.3], [6.4, -5.4], [6.4, 5.4], [2.7, -5.4], [2.7, 5.4], [-1.2, -5.4], [-1.2, 5.4]], bays: [[6, -4], [6, 4], [1.5, -4], [1.5, 4]], engines: [[-31.4, -5], [-31.4, 5], [-23.6, -13.1], [-23.6, 13.1], [-26, -9.6], [-26, 9.6]],
+      lit: [[10, 2.6], [5, 1.8], [0, 1.8], [-5, 1.8], [-15, 1.5], [-20, 1.5]], nav: [-11.5, 11.2],
+      marks(c, own) { const T = paintCfg.scheme === 'factory' ? '#2f7fd6' : `rgb(${own})`; c.fillStyle = T; for (const s of [-1, 1]) { poly(c, [20, s * 7, 17.6, s * 7, 14.6, s * 2, 17, s * 2]); c.fill(); poly(c, [22.6, s * 6.6, 21.4, s * 6.8, 19.4, s * 3, 20.6, s * 3]); c.fill(); c.fillRect(-13, s * 7.6 - 0.5, 7, 0.7); c.fillRect(-27, s * 5 - 2.4, 1.1, 4.8); c.fillRect(-20.5, s * 13.1 - 1.3, 0.9, 2.6); c.fillRect(-22.5, s * 9.6 - 1.3, 0.9, 2.6); } c.strokeStyle = T; c.lineWidth = 0.5; c.strokeRect(-14.6, -5.4, 8, 3.8); c.fillStyle = 'rgba(20,28,38,0.55)'; c.fillRect(-26, -0.45, 38, 0.9); },
+      hull(c, acc, now, tAim) {
+        if (!realHull(c, this, acc, now)) {
+          const M = (y0, y1) => metal(c, '#aab4c0', '#7c8794', '#4a5460', y0, y1), g = '120,200,255', T = `rgb(${paintCfg.scheme === 'factory' ? '90,170,255' : acc})`;
+          for (const s of [-1, 1]) {
+            c.strokeStyle = '#3a434e'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(-19.5, s * 6); c.lineTo(-19.5, s * 13); c.stroke();
+            for (const p of [[-16.3, 14, -22, 14.4, -23.6, 13.4, -22, 12.2, -16.3, 12.2], [-17.6, 10.8, -24.6, 10.9, -26, 9.6, -24, 8.2, -17.6, 8.4], [-10, 8.5, -13, 11.8, -10, 12, -6.5, 9]]) { poly(c, p.map((v, i) => (i % 2 ? v * s : v))); skin(c, g, M(s * 8, s * 14), 0.4); }
+            poly(c, [-16, s * 7.7, -27, s * 6.9, -31.4, s * 6, -31.4, s * 3, -27, s * 1.9, -17, s * 2.2]); skin(c, g, M(s * 2, s * 8), 0.5);
+            poly(c, [12.4, s * 6.6, 17.1, s * 6.9, 25, s * 4.6, 31.8, s * 3.3, 23, s * 2.9, 13.5, s * 0.8]); skin(c, g, M(s, s * 7), 0.6);
+          }
+          poly(c, mirror([15, 0, 14.4, -4.6, 12.5, -7.5, 10, -7.6, 4, -6.3, -4, -6.6, -9.5, -8.7, -14, -8.7, -19, -4.5, -27.4, -2.2, -27.4, 0])); skin(c, g, M(-9, 9), 0.6);
+          c.fillStyle = 'rgba(12,16,22,0.65)'; for (const s of [-1, 1]) for (const x of [0, 2.7, 5.4, 8.1]) c.fillRect(x, s * 4.6 - 0.9, 1.7, 1.8);
+          c.strokeStyle = T; c.lineWidth = 0.5; c.strokeRect(-14.4, -5.6, 7.6, 4); poly(c, [-26, -1.4, 11, -1.4, 13, 0, 11, 1.4, -26, 1.4]); c.fillStyle = M(-1.4, 1.4); c.fill(); c.lineWidth = 0.3; c.strokeStyle = 'rgba(5,8,12,0.8)'; c.stroke();
+          poly(c, [-7.6, 2.4, -2, 2.2, -0.8, 3.5, -2, 4.8, -7.6, 4.6]); skin(c, g, M(2, 5), 0.2); c.fillStyle = T; for (const s of [-1, 1]) { poly(c, [20, s * 6.1, 18, s * 6.6, 16.4, s * 2, 18, s * 2.4]); c.fill(); }
+        }
+        aliveHull(c, this, acc, now, tAim);
+      } },
+    bengal: { name: 'Bengal', note: 'Super Donors only: the carrier, its own fighter escort, a missile storm and a main gun (middle-click)', donor: true, big: true, S: 2.1, D: 138, k: 95, kick: 7, volley: true, ripple: 17, spread: 34, perTick: 4, salvo: 16, beam: '255,196,110', glow: '255,170,90', flame: 2.2, escort: 'two',
+      real: 'RSI Bengal', long: 84, coat: ['#b9c0c9', '#949ca7', '#6d7580'], aura: '255,196,120', trimCol: '255,190,90', dome: 1.1, rail: [38.6, 0],
+      guns: [[27.5, -3.5], [27.5, 3.5], [9.8, -4], [9.8, 4], [1.9, -5.2], [1.9, 5.2], [-8, -5.2], [-8, 5.2]], bays: [[-1.8, -7.4], [-1.8, 7.4], [-4.5, -7.4], [-4.5, 7.4]], engines: [[-33.4, -11.7], [-33.4, 11.7], [-31, -14.6], [-31, 14.6], [-40, -2], [-40, 2]],
+      lit: [[34, 5], [24, 3], [18, 3], [12, 5], [4, 9], [-6, 9], [-20, 4], [-30, 4]], nav: [-8.9, 24],
+      marks(c, own) { const T = paintCfg.scheme === 'factory' ? '#e8a13a' : `rgb(${own})`; c.fillStyle = T; for (const s of [-1, 1]) { poly(c, [40.5, s * 9, 38, s * 9, 34, s * 4, 36.4, s * 4]); c.fill(); poly(c, [9, s * 9.8, 6.8, s * 11, -2, s * 11.4, -2, s * 10.6, 6.2, s * 10.2]); c.fill(); c.fillRect(-13.5, s * 11.4 - 1.6, 1.3, 3.2); c.fillRect(-10, s * 15.6 - 2.4, 1.2, 4.8); c.fillRect(-37, s * 3.2, 9, 0.6); } c.fillStyle = 'rgba(16,20,26,0.5)'; c.fillRect(11, -2.4, 16, 4.8); c.fillStyle = T; for (let x = 12; x < 26; x += 2.4) c.fillRect(x, -0.2, 1.3, 0.4); },
+      hull(c, acc, now, tAim) {
+        if (!realHull(c, this, acc, now)) {
+          const M = (y0, y1) => metal(c, '#a5adb8', '#767f8b', '#454d58', y0, y1), g = '255,196,120', T = `rgb(${paintCfg.scheme === 'factory' ? '255,190,90' : acc})`;
+          for (const s of [-1, 1]) {
+            poly(c, [-9.2, s * 25, -8.4, s * 17, -9.8, s * 17]); c.fillStyle = '#59626e'; c.fill();
+            poly(c, [-28, s * 13, -28, s * 16.4, -14, s * 18.4, -8, s * 18, -5.3, s * 14.6, -9, s * 12.4]); skin(c, g, M(s * 12, s * 18), 0.5); poly(c, [-33, s * 13.3, -11, s * 12.9, -10.4, s * 9.8, -32, s * 10]); skin(c, g, M(s * 10, s * 13), 0.4);
+          }
+          poly(c, mirror([37.5, 0, 37.5, -3.6, 39.7, -4.3, 41.7, -8.4, 37.5, -8.5, 31.5, -5.5, 22, -5.4, 14, -6.6, 5.2, -11.4, -8, -11.7, -27, -8, -38, -6, -41, -4, -41, 0])); skin(c, g, M(-12, 12), 0.6);
+          c.fillStyle = 'rgba(14,18,24,0.6)'; c.fillRect(10, -2.5, 18, 5); c.fillStyle = T; for (let x = 11; x < 27; x += 2.4) c.fillRect(x, -0.2, 1.3, 0.4);
+          c.strokeStyle = 'rgba(8,11,15,0.7)'; c.lineWidth = 0.4; for (const x of [4, -8, -18, -28]) { c.beginPath(); c.moveTo(x, -10); c.lineTo(x, 10); c.stroke(); }
+          poly(c, [10, 0, 7, -2, -2, -2.2, -10, -1.4, -10, 1.4, -2, 2.2, 7, 2]); skin(c, g, M(-2.4, 2.4), 0.3); c.fillStyle = T; for (const s of [-1, 1]) { poly(c, [40, s * 8, 38, s * 8, 34.4, s * 4.4, 36, s * 4.4]); c.fill(); }
+        }
+        aliveHull(c, this, acc, now, tAim);
+      } },
+    // For donors: a bird of fire. Its wings beat as it flies, feathers trailing; right-click looses five missiles.
+    firebird: { name: 'Firebird', note: 'Donors only: burning wings that beat, fire bolts and five missiles', donor: true, S: 1.5, D: 58, k: 300, volley: true, perTick: 2, ripple: 26, salvo: 5, beam: '255,150,40', glow: '255,130,30', flame: 1.7,
+      guns: [[8, -5], [8, 5], [1, -13], [1, 13]], bays: [[-4, -6], [-4, 6]], engines: [[-13, 0]],
+      hull(c, acc, now) {
+        const beat = Math.sin(now / 150) * 0.12, own = paintCfg.scheme === 'factory' || foePaint;
+        for (const s of [-1, 1]) {
+          c.save(); c.scale(1, 1 + beat);
+          for (let i = 0; i < 6; i++) { const f = i / 5, tx = 4 - f * 21, ty = s * (20.5 - f * 7.5), g = c.createLinearGradient(2, s * 2, tx, ty); g.addColorStop(0, own ? '#fff0b0' : `rgb(${acc})`); g.addColorStop(0.45, own ? '#ff8a1e' : hullPaint()[1]); g.addColorStop(1, own ? 'rgba(200,20,40,0.85)' : hullPaint()[2]); c.fillStyle = g; c.beginPath(); c.moveTo(5 - f * 9, s * 1.6); c.quadraticCurveTo(tx + 9, s * (11 - f * 4), tx, ty); c.quadraticCurveTo(tx - 1, s * (9 - f * 3), -1 - f * 9, s * 1.6); c.closePath(); c.shadowColor = 'rgba(255,120,20,0.8)'; c.shadowBlur = i ? 0 : 7; c.fill(); c.shadowBlur = 0; c.strokeStyle = 'rgba(70,8,0,0.5)'; c.lineWidth = 0.45; c.stroke(); }
+          c.restore();
+        }
+        for (const s of [-1, 0, 1]) { const g = c.createLinearGradient(-7, 0, -23, 0); g.addColorStop(0, '#ffb030'); g.addColorStop(1, 'rgba(220,20,50,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(-6, s * 1.4 - 1); c.quadraticCurveTo(-15, s * 5 + Math.sin(now / 120 + s) * 1.4, -23, s * 6.4); c.quadraticCurveTo(-14, s * 3, -6, s * 1.4 + 1); c.fill(); }
+        poly(c, mirror([19, 0, 13, -1.5, 8, -2.6, -1, -3.2, -8, -2, -10, 0])); skin(c, '255,150,40', metal(c, '#fff6cc', '#ffae2e', '#c23a10', -3.4, 3.4));
+        c.fillStyle = '#2a0800'; c.beginPath(); c.ellipse(11.6, -1.25, 0.95, 0.55, 0.3, 0, Math.PI * 2); c.ellipse(11.6, 1.25, 0.95, 0.55, -0.3, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#fff8dc'; poly(c, mirror([19, 0, 15.4, -1, 14.8, 0])); c.fill();
+      } },
+    // For donors: a ship cut from crystal; its facets catch the light in turn.
+    crystal: { name: 'Crystal ship', note: 'Donors only: cut facets that catch the light, a prism broadside', donor: true, S: 1.45, D: 52, k: 340, volley: true, ripple: 18, perTick: 2, salvo: 4, beam: '190,240,255', glow: '200,220,255', flame: 1.2,
+      guns: [[13, 0], [3, -10], [3, 10]], bays: [[-3, -7], [-3, 7]], engines: [[-12, -3], [-12, 3]],
+      hull(c, acc, now) {
+        const F = [[20, 0, 8, -4.5, 3, 0], [8, -4.5, 2, -13.5, -2, -5, 3, 0], [2, -13.5, -8, -16, -2, -5], [-8, -16, -9, -6, -2, -5], [-2, -5, -9, -6, -13, 0, 3, 0]];
+        c.save(); c.shadowColor = 'rgba(190,225,255,0.9)'; c.shadowBlur = 9; c.fillStyle = '#9fc4ea'; poly(c, mirror([20, 0, 8, -4.5, 2, -13.5, -8, -16, -9, -6, -13, 0])); c.fill(); c.restore();
+        F.forEach((f, i) => { for (const s of [1, -1]) { const k = 0.5 + 0.5 * Math.sin(now / 420 + i * 1.5 + (s > 0 ? 0 : 0.9)), p = hullPaint(), hue = LookOptions.flowAt(['#9ee8ff', '#c9b4ff', '#ffb8e6', '#ffe9b8', '#b4ffe0'], now / 9000 + i * 0.17 + (s > 0 ? 0 : 0.08)); poly(c, f.map((v, q) => (q % 2 ? v * s : v))); c.fillStyle = p ? p[i % 3] : `rgb(${hue.map((v) => Math.round(v * (0.42 + k * 0.58))).join(',')})`; c.fill(); if (p) { c.fillStyle = `rgba(255,255,255,${k * 0.4})`; c.fill(); } c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 0.45; c.stroke(); } });
+        c.fillStyle = 'rgba(255,255,255,0.95)'; c.beginPath(); c.ellipse(5, 0, 2.6, 1, 0, 0, Math.PI * 2); c.fill();
+      } },
   };
   const MODEL_IDS = Object.keys(MODELS);
   function useModel(id) {
     model = MODELS[id] || MODELS.fighter;
-    S = model.S; D = model.D; gun = 0;
+    S = model.S * sty.shipSize; D = model.D * (0.45 + sty.shipSize * 0.55); gun = 0;
   }
   useModel('fighter');
   // A still picture of a ship, for the Settings picker.
@@ -961,7 +1254,7 @@ window.ShipCursor = (() => {
     const w = canvas.clientWidth || canvas.width, h = canvas.clientHeight || canvas.height;
     canvas.width = w * r; canvas.height = h * r;
     c.setTransform(r, 0, 0, r, 0, 0); c.clearRect(0, 0, w, h);
-    const span = md.big ? 60 : 34, k = Math.min(w, h) / span;
+    const span = md.long ? md.long * 0.86 : md.big ? 60 : 34, k = Math.min(w, h) / span;
     c.save(); c.translate(w / 2 + (md.big ? 3 : 2) * k, h / 2); c.rotate(-0.5); c.scale(k, k);
     flames(c, md, md.big ? 9 : 6);
     md.hull(c, trimRgb(accent), performance.now(), 0);
@@ -1151,18 +1444,27 @@ window.ShipCursor = (() => {
     ctx.save();
     ctx.translate(x, y);
     const hot = locked || hotEl();
-    const r = hot ? 8.5 : 6;
+    const r = hot ? 8.5 : 6, kind = sty.ret, col = RET[sty.retCol] || (sty.retCol === 'rainbow' ? rbNow().join(',') : accent);
+    ctx.scale(sty.retSize, sty.retSize);
     // Dark under-stroke so it shows on light panels too.
     for (const pass of [0, 1]) {
-      ctx.strokeStyle = pass ? (hot ? 'rgba(255,90,110,1)' : `rgba(${accent},0.95)`) : 'rgba(0,0,0,0.6)';
+      ctx.strokeStyle = pass ? (hot ? 'rgba(255,90,110,1)' : `rgba(${col},0.95)`) : 'rgba(0,0,0,0.6)';
       ctx.lineWidth = pass ? 1.3 : 3;
       ctx.save();
-      ctx.rotate(spin);
+      ctx.rotate(kind === 'ring' || kind === 'orbit' || hot ? spin : 0);
       if (hot) { // lock-on brackets
         for (let i = 0; i < 4; i++) {
           ctx.rotate(Math.PI / 2);
           ctx.beginPath(); ctx.moveTo(r, r - 4); ctx.lineTo(r, r); ctx.lineTo(r - 4, r); ctx.stroke();
         }
+      } else if (kind !== 'ring') {
+        const go = (...l) => { ctx.beginPath(); for (const p of l) { ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); } ctx.stroke(); };
+        if (kind === 'cross') go([-10, 0, -3.5, 0], [3.5, 0, 10, 0], [0, -10, 0, -3.5], [0, 3.5, 0, 10]);
+        else if (kind === 'box') go([-8, -4, -8, -8, -4, -8], [4, -8, 8, -8, 8, -4], [8, 4, 8, 8, 4, 8], [-4, 8, -8, 8, -8, 4]);
+        else if (kind === 'chev') go([-10, -4, -5.5, 0, -10, 4], [10, -4, 5.5, 0, 10, 4], [-4, 10, 0, 5.5, 4, 10]);
+        else if (kind === 'tri') go([0, -9, 8, 5.5, -8, 5.5, 0, -9]);
+        else if (kind === 'crown') go([-8, 6, -9, -5, -4, 0, 0, -8, 4, 0, 9, -5, 8, 6, -8, 6], [-8, 9, 8, 9]);
+        else if (kind === 'orbit') for (let i = 0; i < 3; i++) { ctx.rotate(Math.PI / 3); ctx.beginPath(); ctx.ellipse(0, 0, 10, 3.8, 0, 0, Math.PI * 2); ctx.stroke(); }
       } else {
         ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
         for (let i = 0; i < 4; i++) {
@@ -1173,9 +1475,11 @@ window.ShipCursor = (() => {
       ctx.restore();
     }
     ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.arc(0, 0, 1.3, 0, Math.PI * 2); ctx.fill();
+    if (kind === 'dot' && !hot) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath(); ctx.arc(0, 0, 4.4, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = `rgb(${col})`; ctx.beginPath(); ctx.arc(0, 0, 3.4, 0, Math.PI * 2); ctx.fill(); }
+    else { ctx.beginPath(); ctx.arc(0, 0, 1.3, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
   }
+  const RET = { white: '255,255,255', green: '80,255,130', red: '255,70,90', yellow: '255,232,74', pink: '255,120,220' };
 
   function frame(now) {
     raf = 0;
@@ -1202,24 +1506,32 @@ window.ShipCursor = (() => {
       if (next && !on) scanHot();
       on = next;
       document.body.classList.toggle('ship-cursor', on);
-      if (!on) { stopAuto(); clearTimeout(spawnT); missiles.length = 0; rails.length = 0; shells.length = 0; railCharge = 0; lasers.length = parts.length = flashes.length = foes.length = bolts.length = texts.length = rings.length = 0; ctx.clearRect(0, 0, W, H); }
+      if (!on) { stopAuto(); clearTimeout(spawnT); missiles.length = 0; rails.length = 0; shells.length = 0; railCharge = 0; lasers.length = parts.length = flashes.length = foes.length = bolts.length = texts.length = rings.length = ribbon.length = holes.length = wings.length = 0; ctx.clearRect(0, 0, W, H); }
       else { lastTarget = null; draw(performance.now()); wake(); planSpawn(true); }
     },
     tint(rgb) { accent = rgb; }, // Rainbow RGB theme
-    // Settings → Starship paint and Weapons (donor ones only when donor is true)
+    // Settings → Starship paint and Weapons. donor: 0, 1 (donated) or 2 (Super Donor), see look-options.js levelOf
     paint(p = {}, w = {}, donor = false) {
-      const s = ['factory', 'custom', ...Object.keys(SCHEMES), 'rainbow'].includes(p.scheme) ? p.scheme : 'factory';
-      paintCfg = { scheme: (s === 'gold' || s === 'rainbow') && !donor ? 'factory' : s, hull: p.hull || '', trim: p.trim || '' };
+      const no = (kind, id) => LookOptions.needs(kind, id) > +donor, s = LookOptions.PAINTS.some((x) => x[0] === p.scheme) ? p.scheme : 'factory';
+      paintCfg = { scheme: no('paint', s) ? 'factory' : s, hull: p.hull || '', trim: p.trim || '' };
       const l = w.laser || '';
-      weaponCfg = { laser: (l === 'gold' || l === 'rainbow') && !donor ? '' : l, boom: ['classic', 'plasma', 'firework', 'nova'].includes(w.boom) ? w.boom : 'classic' };
+      weaponCfg = { laser: no('laser', l) ? '' : l, boom: LookOptions.BOOMS.some((b) => b[0] === w.boom) && !no('boom', w.boom) ? w.boom : 'classic' };
+      if (on) { draw(performance.now()); wake(); }
+    },
+    // Settings → Style Studio (donor: the same level)
+    style(o = {}, donor = false) {
+      const was = sty; sty = Object.fromEntries(Object.keys(sty).map((k) => { let v = LookOptions.val(o, k); if (LookOptions.styleNeeds(k, v) > +donor) v = LookOptions.val({}, k); return [k, v]; }));
+      if (was.shipSize !== sty.shipSize) useModel(MODEL_IDS.find((k) => MODELS[k] === model));
+      if (was.wing !== sty.wing) wings.length = 0;
+      if (was.foes !== sty.foes) planSpawn(false);
       if (on) { draw(performance.now()); wake(); }
     },
     get paintCfg() { return { ...paintCfg }; },
     wreck(x, y) { if (!on) return; boomFx(x, y, true); wake(); }, // the 3D ship blows up
     boomTest(x, y) { boomFx(x, y, true); wake(); }, // the Settings preview button
     // Settings → Starship: which ship you fly ('capital' is for donors; the caller checks).
-    model(id) { const was = model; useModel(id); if (model !== was && on) { lasers.length = 0; draw(performance.now()); wake(); } },
-    get models() { return MODEL_IDS.map((id) => ({ id, name: MODELS[id].name, note: MODELS[id].note, donor: !!MODELS[id].donor })); },
+    model(id) { const was = model; useModel(id); if (model !== was) wings.length = 0; if (model !== was && on) { lasers.length = 0; draw(performance.now()); wake(); } },
+    get models() { return MODEL_IDS.map((id) => ({ id, name: MODELS[id].name, note: MODELS[id].note, donor: LookOptions.needs('ship', id) })); },
     preview,
     get on() { return on; },
     // Settings → Enemy ships.

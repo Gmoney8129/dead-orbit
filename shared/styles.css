@@ -505,34 +505,33 @@ textarea.holo { height: 84px; padding: 10px 12px; resize: none; line-height: 1.4
 @keyframes holo-ripple { from { background-position: 0 -40%; } to { background-position: 0 140%; } }
 @keyframes fade { from { opacity: 0; } }
 
-/* ---------- Rainbow RGB theme (for donors) ----------
+/* ---------- Rainbow RGB and the other moving themes (for donors) ----------
    The accent itself moves in themes.js; here are the parts that show the whole rainbow at
    once. themes.js slides them too (--rb-x), in small steps, so nothing animates on its own. */
 body.rb-step *, body.rb-step *::before, body.rb-step *::after { transition: none !important; }
-body.theme-rainbow-rgb { --rb: linear-gradient(90deg, #ff4f7d, #ff9f2e, #ffe84a, #46ff8e, #2ee6ff, #8a93ff, #e06bff, #ff4f7d); }
-body.theme-rainbow-rgb .view-head h1, body.theme-rainbow-rgb .brand .name b {
+body.tx-flow .view-head h1, body.tx-flow .brand .name b {
   background: var(--rb) var(--rb-x, 0) 0 / 420px 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-body.theme-rainbow-rgb .view-head h1 { width: max-content; max-width: 100%; }
-body.theme-rainbow-rgb .btn-primary::before { background: linear-gradient(180deg, rgba(255, 255, 255, 0.45), transparent 55%, rgba(0, 0, 0, 0.22)), var(--rb) var(--rb-x, 0) 0 / 420px 100%; }
-body.theme-rainbow-rgb .topbar { border-bottom-color: transparent; }
-body.theme-rainbow-rgb .topbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none; opacity: 0.85; background: var(--rb) var(--rb-x, 0) 0 / 840px 100%; }
-body.theme-rainbow-rgb .panel::after { border-color: var(--accent-2, var(--accent)); }
+body.tx-flow .view-head h1 { width: max-content; max-width: 100%; }
+body.tx-flow .btn-primary::before { background: linear-gradient(180deg, rgba(255, 255, 255, 0.45), transparent 55%, rgba(0, 0, 0, 0.22)), var(--rb) var(--rb-x, 0) 0 / 420px 100%; }
+body.tx-flow .topbar { border-bottom-color: transparent; }
+body.tx-flow .topbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none; opacity: 0.85; background: var(--rb) var(--rb-x, 0) 0 / 840px 100%; }
+body.tx-flow .panel::after { border-color: var(--accent-2, var(--accent)); }
 
-/* ---------- Donor Gold theme (for donors) ----------
+/* ---------- Donor Gold and the other metal themes (for donors) ----------
+   themes.js sets the metal: --gd (down), --gd-x (across), --gd-1 (its bright tone).
    Polished metal: a bright edge, a deep fold and a white glint, all still (no animation cost). */
-body.theme-donor-gold { --gd: linear-gradient(180deg, #fff6c8 0%, #ffd863 28%, #e9a915 52%, #ffe27a 70%, #b97a06 100%); --gd-x: linear-gradient(90deg, #8a5a04, #ffd863 30%, #fff6c8 50%, #ffd863 70%, #8a5a04); }
-body.theme-donor-gold .view-head h1, body.theme-donor-gold .brand .name b, body.theme-donor-gold .panel-title {
+body.tx-metal .view-head h1, body.tx-metal .brand .name b, body.tx-metal .panel-title {
   background: var(--gd); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-body.theme-donor-gold .view-head h1 { width: max-content; max-width: 100%; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.6)) drop-shadow(0 0 10px rgba(255, 200, 60, 0.25)); }
-body.theme-donor-gold .panel-title::before { background: #ffd863; box-shadow: 0 0 10px #ffcf4a; }
-body.theme-donor-gold .btn-primary { color: #2a1800; }
-body.theme-donor-gold .btn-primary::before { background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), transparent 45%), var(--gd); }
-body.theme-donor-gold .topbar { border-bottom-color: transparent; }
-body.theme-donor-gold .topbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none; background: var(--gd-x); }
-body.theme-donor-gold .panel { border-color: rgba(255, 207, 74, 0.26); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 0 28px rgba(255, 190, 40, 0.08), inset 0 1px 0 rgba(255, 236, 170, 0.12); }
-body.theme-donor-gold .panel::before, body.theme-donor-gold .panel::after { border-color: #ffd863; opacity: 0.9; }
+body.tx-metal .view-head h1 { width: max-content; max-width: 100%; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.6)) drop-shadow(0 0 10px rgba(var(--gd-1-rgb), 0.25)); }
+body.tx-metal .panel-title::before { background: var(--gd-1); box-shadow: 0 0 10px var(--gd-1); }
+body.tx-metal .btn-primary { color: #1c1206; }
+body.tx-metal .btn-primary::before { background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), transparent 45%), var(--gd); }
+body.tx-metal .topbar { border-bottom-color: transparent; }
+body.tx-metal .topbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none; background: var(--gd-x); }
+body.tx-metal .panel { border-color: rgba(var(--gd-1-rgb), 0.26); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 0 28px rgba(var(--gd-1-rgb), 0.08), inset 0 1px 0 rgba(var(--gd-0-rgb), 0.12); }
+body.tx-metal .panel::before, body.tx-metal .panel::after { border-color: var(--gd-1); opacity: 0.9; }
 
 /* Settings › Performance (perf.js): no blur behind windows below High; on Low no glows, shadows or filters either */
 body.perf-medium *, body.perf-low * { backdrop-filter: none !important; }
