@@ -5,6 +5,7 @@ jobs:
   kde:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { part: [a, b, c] } }
     steps:
       - uses: actions/checkout@v4
       - name: virtual graphics card
@@ -13,7 +14,7 @@ jobs:
           ls -la /dev/dri || true
       - name: run
         run: |
-          mkdir -p out; docker run --rm --privileged -v /dev:/dev -v "$PWD:/w" -w /w archlinux:latest bash t/inside.sh
+          mkdir -p out; docker run --rm -e PART=${{ matrix.part }} --privileged -v /dev:/dev -v "$PWD:/w" -w /w archlinux:latest bash t/inside.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: out, path: out }
+        with: { name: "out-${{ matrix.part }}", path: out }
