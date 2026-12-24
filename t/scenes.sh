@@ -12,7 +12,8 @@ scene() { # name, on-xwayland 0|1, hook, game platform (or none), game screen, a
   python /tmp/t/shot.py $O/$n.png > $O/$n.shot 2>&1 || tail -1 $O/$n.shot; python /tmp/t/overlaypos.py $O/$n.png
   [ -n "$PROBE" ] && . /tmp/t/probe.sh $n
   # clicks: the middle of the lower screen, then of the upper one
-  for p in "700 1300" "900 1500" "1500 900" "600 300"; do : > $O/c; c0=$(grep -c CLICK $O/$n.game); click $p; sleep 0.4; c1=$(grep -c CLICK $O/$n.game); echo "== click at $p: game got $((c1-c0))"; done
+  [ -n "$LONG" ] && sleep $LONG
+  IFS=";" read -ra P <<< "${CLICKS:-700 1300;900 1500;1500 900;600 300}"; for p in "${P[@]}"; do : > $O/c; c0=$(grep -c CLICK $O/$n.game); click $p; sleep 0.4; c1=$(grep -c CLICK $O/$n.game); echo "== click at $p: game got $((c1-c0))"; done
   grep -E "^HOOK|linux overlay|overlay|xwayland" $O/$n.app | head -40 | sed 's/^HOOK/HOOK/; t; s/^/HOOK log /'
   pkill -f game.py; pkill dead-orbit; sleep 2; pkill -9 dead-orbit; sleep 1
 }
