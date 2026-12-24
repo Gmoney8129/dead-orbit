@@ -196,7 +196,7 @@
   const DONOR_PAINTS = donorIds(PAINTS, 4), DONOR_LASERS = donorIds(LASERS, 2), DONOR_BOOMS = donorIds(BOOMS, 2), DONOR_SCENES = donorIds(SCENES, 2);
 
   // Starship ids (src/ui/shared/cursor.js draws them)
-  const SHIPS = ['fighter', 'interceptor', 'heavy', 'stealth', 'racer', 'saucer', 'bomber', 'gunship', 'capital', 'firebird', 'crystal', 'javelin', 'bengal'], SUPER_SHIPS = ['javelin', 'bengal'], DONOR_SHIPS = ['gunship', 'capital', 'firebird', 'crystal', ...SUPER_SHIPS];
+  const SHIPS = ['fighter', 'interceptor', 'heavy', 'racer', 'saucer', 'bomber', 'gunship', 'capital', 'firebird', 'crystal', 'javelin', 'bengal'], SUPER_SHIPS = ['javelin', 'bengal'], DONOR_SHIPS = ['gunship', 'capital', 'firebird', 'crystal', ...SUPER_SHIPS];
 
   // Profile cards. [id, name, donor]
   const BANNERS = [['nebula', 'Nebula'], ['sunset', 'Sunset'], ['aurora', 'Aurora'], ['crimson', 'Crimson'], ['ocean', 'Ocean'], ['gold', 'Gold'], ['void', 'Void'], ['hazard', 'Hazard'], ['synth', 'Synthwave'], ['forest', 'Forest'], ['ice', 'Ice'], ['desert', 'Desert'], ['toxic', 'Toxic'], ['candy', 'Candy'], ['steel', 'Steel'], ['stars', 'Starfield'], ['grid', 'Neon grid'], ['camo', 'Camouflage'], ['stripes', 'Racing stripes'], ['carbon', 'Carbon'],

@@ -207,13 +207,13 @@ Views.settings = (() => {
             <ul class="donor-list">
               <li><b>${Themes.DONORS.length - LookOptions.SUPER_THEMES.length} themes</b>, many that move or shine: Phoenix, Holo Prism, Galaxy Core, Platinum, Donor Gold, Rainbow RGB… and <b>My Flow</b>, your own moving colours</li>
               <li><b>${LookOptions.SCENES.filter((s) => s[2] === 1).length} backgrounds:</b> Black hole, Aurora, Neon horizon, Wormhole, Supernova, Phoenix nebula, Golden world…</li>
-              <li><b>Starships:</b> Firebird, Crystal ship, Gunship, Capital ship, with <b>wingmen</b> that fly and shoot with you</li>
+              <li><b>Starships:</b> Sabre Firebird, Mauler, Inferno, Idris-P, with <b>wingmen</b> that fly and shoot with you</li>
               <li><b>Effects:</b> gold and rainbow trails, lightning and comet lasers, black hole explosions, gold coins or confetti on every click, flowing panel borders</li>
               <li><b>Profile card:</b> moving name colours, foil banners, gold and fire frames, and a title of your own</li>
             </ul>
             <div class="label super-h">★ Super Donors get all of that, and</div>
             <ul class="donor-list">
-              <li><b>The Javelin and the Bengal</b> to fly: a siege torpedo on one, a fighter escort and a main gun on the other</li>
+              <li><b>The Javelin and the Bengal</b> to fly: a siege torpedo on one, an F8A Lightning escort and a main gun on the other</li>
               <li><b>Fighter squadron:</b> six wingmen that fly and shoot with any ship</li>
               <li><b>Fleet battle</b> background, the <b>Fleet Admiral</b> and <b>Singularity</b> themes, two ready-made looks</li>
               <li><b>White gold</b> lasers, <b>Torpedo hit</b> explosions, Fleet Admiral ship paint</li>
@@ -318,7 +318,7 @@ Views.settings = (() => {
     // Starship picker: a picture of each ship; some are for donors, two for Super Donors.
     const drawShips = () => UI.$$('[data-shipprev]', root).forEach((cv) => requestAnimationFrame(() => cv.isConnected && ShipCursor.preview(cv, cv.dataset.shipprev)));
     drawShips();
-    removeEventListener('ship-hull', paintShips); paintShips = drawShips; addEventListener('ship-hull', paintShips); // a real capital ship was read from the game files
+    removeEventListener('ship-hull', paintShips); paintShips = drawShips; addEventListener('ship-hull', paintShips); // a real ship was read from the game files
     UI.$$('input[name="shipmodel"]', root).forEach((r) => r.addEventListener('change', async () => {
       UI.$$('.ship-card', root).forEach((c) => c.classList.toggle('on', c.contains(r)));
       await savePrefs({ shipModel: r.value, ...(App.S.prefs.shipCursor === false ? { shipCursor: true } : {}) });
