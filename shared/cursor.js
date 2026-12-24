@@ -108,13 +108,13 @@ window.ShipCursor = (() => {
       launch();
       return;
     }
-    // Middle-click: the capital ship's railgun, the gunship's heavy cannon.
-    if (e.button === 1 && (model.rail || model.cannon)) {
+    // Middle-click: the ship's special weapon (a railgun, a heavy shell, the Mauler's beam, the Firebird's missile storm).
+    if (e.button === 1 && (model.rail || model.cannon || model.lance || model.storm)) {
       inside = true; m.x = e.clientX; m.y = e.clientY; classify(e.target);
       if (textMode) return;
       e.preventDefault(); e.stopImmediatePropagation();
       swallowBtn = 1; swallowUntil = performance.now() + 800;
-      if (model.rail) railgun(); else heavyShot();
+      if (model.rail) railgun(); else if (model.lance) lanceFire(); else if (model.storm) stormFire(); else heavyShot();
       return;
     }
     if (e.button !== 0) return;
@@ -189,7 +189,9 @@ window.ShipCursor = (() => {
   // ---- wingmen (for donors): little drones that fly in formation, or orbs that circle you; they shoot too ----
   const wings = []; let orbit = 0, wingTurn = 0;
   const FORM = { two: [[-20, -34], [-20, 34]], four: [[-16, -32], [-16, 32], [-40, -54], [-40, 54]], squad: [[-18, -34], [-18, 34], [-42, -52], [-42, 52], [-66, -70], [-66, 70]], orbs: [0, 1, 2] };
-  const wingKind = () => (sty.wing !== 'none' ? sty.wing : model.escort || 'none'); // the carrier brings its own two
+  // F8As fly with the Javelin and the Bengal, Stingers with the Mauler, nothing with the others: two, or as
+  // many as the setting says. Orbs go round any ship.
+  const wingKind = () => (sty.wing === 'orbs' ? 'orbs' : !model.escort ? 'none' : sty.wing === 'none' ? model.escort : sty.wing);
   function wingSpot(i) {
     const k = (model.big ? 1.9 : 1) * (0.5 + sty.shipSize * 0.5);
     if (wingKind() === 'orbs') { const a = orbit + (i * Math.PI * 2) / 3, r = 38 * k; return { x: ship.x + Math.cos(a) * r, y: ship.y + Math.sin(a) * r }; }
@@ -216,7 +218,8 @@ window.ShipCursor = (() => {
   function drawWings(now) {
     if (!wings.length) return;
     ctx.save(); if (textMode) ctx.globalAlpha = 0.35;
-    const base = ctx.globalAlpha, f8a = model.escort && sty.wing !== 'orbs';
+    const base = ctx.globalAlpha;
+    const pal = PACK[model.pack] || PACK.f8a;
     wings.forEach((w, i) => {
       ctx.save(); ctx.translate(w.x, w.y);
       if (sty.wing === 'orbs') {
@@ -224,9 +227,8 @@ window.ShipCursor = (() => {
         ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
       } else {
         ctx.rotate(w.hd); ctx.scale(0.95, 0.95); const acc = trimRgb(accent), fl = 4 + Math.min(9, Math.hypot(w.vx, w.vy) * 0.02) + Math.sin(now / 31 + i) * 0.8;
-        ctx.globalCompositeOperation = 'lighter'; const g = ctx.createLinearGradient(-5, 0, -5 - fl, 0); g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.35, `rgba(${trailRgb()},0.8)`); g.addColorStop(1, `rgba(${trailRgb()},0)`); ctx.fillStyle = g; if (f8a) for (const y of [-5, 5]) { ctx.save(); ctx.translate(-6, y); poly(ctx, [-4.5, -1.5, -5 - fl, 0, -4.5, 1.5]); ctx.fill(); ctx.restore(); } else { poly(ctx, [-4.5, -1.5, -5 - fl, 0, -4.5, 1.5]); ctx.fill(); } ctx.globalCompositeOperation = 'source-over';
-        if (f8a) { ctx.scale(0.9, 0.9); craft(ctx, F8A, acc, now + i * 130, () => f8(ctx, acc, F8A.coat)); }
-        else { poly(ctx, mirror([9, 0, 2, -2, -3, -7, -6, -7, -5, -2, -5, 0])); skin(ctx, acc, metal(ctx, '#eef3fa', '#aab6c6', '#5c687a', -7, 7), 0.6); canopy(ctx, acc, 2.2, 1.9, 1); }
+        ctx.globalCompositeOperation = 'lighter'; const g = ctx.createLinearGradient(-5, 0, -5 - fl, 0); g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.35, `rgba(${trailRgb()},0.8)`); g.addColorStop(1, `rgba(${trailRgb()},0)`); ctx.fillStyle = g; for (const [x, y] of pal.jets) { ctx.save(); ctx.translate(x, y); poly(ctx, [-4.5, -1.5, -5 - fl, 0, -4.5, 1.5]); ctx.fill(); ctx.restore(); } ctx.globalCompositeOperation = 'source-over';
+        ctx.scale(0.9, 0.9); craft(ctx, pal, acc, now + i * 130, () => pal.own(ctx, acc));
       }
       ctx.restore(); ctx.globalAlpha = base;
     });
@@ -310,6 +312,72 @@ window.ShipCursor = (() => {
     }
     if (window.FX && live.length) setTimeout(() => FX.sound('lock'), 90);
     ship.recoil = 0.8;
+  }
+  // ---- the Firebird's missile storm (middle-click): every missile it carries, out of both bays in a fan.
+  // They share out the enemies about; with none (left), they come down all round the reticle ----
+  let lastStorm = -1e9;
+  function stormFire() {
+    const now = performance.now(), n = model.storm, bays = model.bays;
+    if (!n || now - lastStorm < 2600) return;
+    lastStorm = now;
+    const live = foes.filter((f) => f.hp > 0), ax = m.x, ay = m.y;
+    if (window.FX && live.length) FX.sound('lock');
+    for (let i = 0; i < n; i++) setTimeout(() => {
+      if (!on || model.storm !== n) return;
+      const side = i % 2 ? 1 : -1, g = shipPoint(bays[i % bays.length]), a = i * 2.4, r = 20 + Math.sqrt(i / n) * 120, up = live.filter((f) => f.hp > 0);
+      missiles.push({ x: g.x, y: g.y, hd: ship.hd + side * (0.35 + Math.random() * 1.5), speed: 210, t: 0, tgt: up.length ? up[i % up.length] : null, aimX: ax + Math.cos(a) * r, aimY: ay + Math.sin(a) * r, done: false, few: true });
+      ship.recoil = 0.5;
+      if (window.FX && i % 3 === 0) FX.sound('missile');
+      wake();
+    }, i * 45);
+  }
+  // ---- the Mauler's Annihilator (middle-click): in the game a size 10 tachyon beam in its nose. It charges,
+  // then burns for over a second and follows the reticle: sweep it across the enemies ----
+  const LANCE = 1.3, lances = [];
+  let lastLance = -1e9;
+  function lanceFire() {
+    const now = performance.now();
+    if (!model.lance || railCharge > 0 || now - lastLance < 2900) return;
+    lastLance = now; railCharge = 0.001;
+    if (window.FX) FX.sound('lock');
+    wake();
+    setTimeout(() => {
+      railCharge = 0;
+      if (!on || !model.lance) return;
+      lances.push({ t: 0, tick: 0 });
+      if (window.FX) { FX.sound('laser'); FX.sound('boom'); }
+      wake();
+    }, 450);
+  }
+  function stepLances(dt) {
+    for (const l of lances) {
+      if (!model.lance || !inside) { l.t = LANCE; continue; }
+      const g = shipPoint(model.lance); l.t += dt; l.tick -= dt; l.x0 = g.x; l.y0 = g.y; l.x1 = m.x; l.y1 = m.y;
+      ship.recoil = 0.7;
+      if (l.tick <= 0) { // ten times a second: everything along it, then the spot it burns
+        l.tick = 0.1;
+        for (const f of foes) if (f.hp > 0 && lineHits(f, l.x0, l.y0, l.x1, l.y1, 10)) damage(f, 3);
+        burst(l.x1, l.y1, 7, 230, 0.4, 'r'); burst(l.x1, l.y1, 4, 160, 0.5, '190,110,255');
+        rings.push({ x: l.x1, y: l.y1, t: 0, r: 26, life: 0.25, col: model.glow });
+      }
+      if (l.t >= LANCE) {
+        burst(l.x1, l.y1, 34, 300, 0.8, 'r');
+        rings.push({ x: l.x1, y: l.y1, t: 0, r: 90, life: 0.6, col: '190,110,255' }, { x: l.x1, y: l.y1, t: 0, r: 52, life: 0.4, col: model.glow });
+        flashes.push({ x: l.x1, y: l.y1, t: 0 }); landed(l.x1, l.y1, 'rail');
+        if (window.FX) FX.sound('boom');
+      }
+    }
+    prune(lances, (l) => l.t < LANCE);
+  }
+  function drawLance(l) {
+    if (l.x0 === undefined) return;
+    const a = Math.min(1, l.t / 0.09, (LANCE - l.t) / 0.22), dx = l.x1 - l.x0, dy = l.y1 - l.y0, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len, c = laserCol(model.beam) || model.beam, w = a * (0.88 + 0.12 * Math.sin(l.t * 70));
+    if (a <= 0) return;
+    ctx.lineCap = 'round';
+    for (const [col, q, wide] of [['150,60,255', 0.22, 34], [c, 0.4, 18], [c, 0.95, 9], ['255,240,250', 1, 3.6]]) { ctx.strokeStyle = `rgba(${col},${q * a})`; ctx.lineWidth = wide * w; ctx.beginPath(); ctx.moveTo(l.x0, l.y0); ctx.lineTo(l.x1, l.y1); ctx.stroke(); }
+    ctx.lineWidth = 1.4; // two strands winding round it
+    for (const s of [1, -1]) { ctx.strokeStyle = `rgba(${s > 0 ? '205,150,255' : c},${0.85 * a})`; ctx.beginPath(); for (let d = 0; d <= len; d += 5) { const o = Math.sin(d / 15 - l.t * 26) * 9 * w * s * Math.min(1, d / 40), k = d / len, x = l.x0 + dx * k + nx * o, y = l.y0 + dy * k + ny * o; d ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); }
+    for (const [x, y, r] of [[l.x0, l.y0, 26], [l.x1, l.y1, 34]]) { const g = ctx.createRadialGradient(x, y, 0, x, y, r * w + 0.1); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(0.35, `rgba(${c},${0.75 * a})`); g.addColorStop(1, 'rgba(150,60,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * w + 0.1, 0, Math.PI * 2); ctx.fill(); }
   }
   // ---- the capital ship's railgun (middle-click) ----
   // The rails charge for a moment, then one slug: a white-hot beam with a blue-violet glow from the
@@ -424,7 +492,7 @@ window.ShipCursor = (() => {
       s.speed = Math.min(780, s.speed + 950 * dt);
       if (s.t > 0.14) s.hd = toward(s.hd, Math.atan2(ty - s.y, tx - s.x), (s.tgt ? 7.5 : 6) * dt);
       s.x += Math.cos(s.hd) * s.speed * dt; s.y += Math.sin(s.hd) * s.speed * dt;
-      if (lively() && parts.length < 300) // smoke
+      if (lively() && parts.length < 300 && !(s.few && Math.random() < 0.7)) // smoke (a storm's missiles leave less each)
         parts.push({ x: s.x - Math.cos(s.hd) * 7, y: s.y - Math.sin(s.hd) * 7, vx: (Math.random() - 0.5) * 24, vy: (Math.random() - 0.5) * 24, t: 0, life: 0.45 + Math.random() * 0.3, r: 1.4 + Math.random() * 1.4, col: 's' });
       if (s.tgt && foeDist(s.tgt, s.x, s.y) < hitR(s.tgt)) { blast(s.x, s.y); damage(s.tgt, 3); s.done = true; }
       else if (!s.tgt && Math.hypot(tx - s.x, ty - s.y) < 16) {
@@ -484,9 +552,9 @@ window.ShipCursor = (() => {
     } else ribbon.length = 0;
     stepWings(dt);
 
-    if (railCharge > 0) railCharge = Math.min(1, railCharge + dt / 0.23);
+    if (railCharge > 0) railCharge = Math.min(1, railCharge + dt / (model.lance ? 0.45 : 0.23));
     for (const r of rails) r.t += dt;
-    stepShells(dt);
+    stepShells(dt); stepLances(dt);
     prune(rails, (r) => r.t < 0.42);
     for (const l of lasers) {
       l.t += dt;
@@ -681,7 +749,7 @@ window.ShipCursor = (() => {
 
   function busy(now) {
     if (foes.length || bolts.length || texts.length || rings.length || missiles.length || holes.length) return true;
-    if (lasers.length || rails.length || shells.length || railCharge > 0 || parts.length || flashes.length || ship.roll >= 0 || ship.recoil > 0) return true;
+    if (lasers.length || rails.length || lances.length || shells.length || railCharge > 0 || parts.length || flashes.length || ship.roll >= 0 || ship.recoil > 0) return true;
     if (now - lastMove < 1000 || ribbon.length) return true;
     if (wings.length && sty.wing !== 'orbs' && wings.some((w, i) => { const p = wingSpot(i); return Math.hypot(p.x - w.x, p.y - w.y) > 0.6 || Math.hypot(w.vx, w.vy) > 3; })) return true;
     if (inside && Math.abs(wrap(aim - HOME)) > 0.002) return true;
@@ -708,6 +776,7 @@ window.ShipCursor = (() => {
     }
     for (const l of lasers) drawLaser(l);
     for (const r of rails) drawRail(r);
+    for (const l of lances) drawLance(l);
     for (const x of shells) drawShell(x);
     for (const f of flashes) {
       const k = f.t / 0.3;
@@ -936,7 +1005,7 @@ window.ShipCursor = (() => {
     if (md.marks || md.bands) { g.save(); g.translate(PAD + w / 2, PAD + hh / 2); g.scale(k, k); if (md.marks) md.marks(g, trimRgb(acc)); else bandsOf(g, md, trimRgb(acc)); g.restore(); }
     g.globalCompositeOperation = 'multiply'; g.drawImage(h.c, PAD, PAD, w, hh);
     g.globalCompositeOperation = 'destination-in'; g.drawImage(h.c, PAD, PAD, w, hh);
-    const out = was ? was.c : sheet(), o = out.getContext('2d'); o.clearRect(0, 0, out.width, out.height); o.shadowColor = `rgba(${glow},0.75)`; o.shadowBlur = 9; o.drawImage(a, 0, 0); o.shadowBlur = 0; o.shadowColor = 'transparent'; o.drawImage(a, 0, 0);
+    const out = was ? was.c : sheet(), o = out.getContext('2d'); o.clearRect(0, 0, out.width, out.height); o.shadowColor = `rgba(${glow},${md.halo ?? 0.75})`; o.shadowBlur = 9; o.drawImage(a, 0, 0); o.shadowBlur = 0; o.shadowColor = 'transparent'; o.drawImage(a, 0, 0);
     h.skins.delete(key); if (h.skins.size > 7) h.skins.delete(h.skins.keys().next().value); h.skins.set(key, { c: out, at: now });
     return out;
   }
@@ -978,17 +1047,20 @@ window.ShipCursor = (() => {
   function craft(c, md, acc, now, own) {
     if (!realHull(c, md, acc, now)) { own(); bandsOf(c, md, trimRgb(acc)); }
     const orb = (x, y, r, col, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(0.4, `rgba(${col},${a * 0.8})`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); };
-    if (md.cannon && railCharge > 0) { c.globalCompositeOperation = 'lighter'; orb(md.cannon[0], md.cannon[1], 1.5 + railCharge * 6, md.glow, 0.4 + railCharge * 0.6); c.globalCompositeOperation = 'source-over'; }
+    const hot = md.cannon || md.lance;
+    if (hot && railCharge > 0) { c.globalCompositeOperation = 'lighter'; orb(hot[0], hot[1], 1.5 + railCharge * 6, md.glow, 0.4 + railCharge * 0.6); c.globalCompositeOperation = 'source-over'; }
     for (const [x, y, r] of md.core || []) { c.globalCompositeOperation = 'lighter'; orb(x, y, r * 1.7, md.glow, 0.55 + 0.25 * Math.sin(now / 420 + x)); c.globalCompositeOperation = 'source-over'; }
     const b = Math.sin(now / 420) > 0.2 ? 1 : 0.25, [nx, ny] = md.nav, r = md.big ? 0.5 : 0.36; for (const [y, col] of [[-ny, '255,60,60'], [ny, '70,255,120']]) { c.fillStyle = `rgba(${col},${b})`; c.beginPath(); c.arc(nx, y, r, 0, Math.PI * 2); c.fill(); }
   }
-  function f8(c, acc, coat) { // the Lightning's own drawing: the F8C, and the Bengal's F8A escort
+  function f8(c, acc, coat) { // the Lightning's own drawing: the F8C, and the F8A escorts
     c.fillStyle = '#3a4048'; for (const s of [-1, 1]) c.fillRect(-4, s * 11.6 - 0.35, 5.4, 0.7);
     poly(c, mirror([15.8, 0, 15.8, -1, 9.3, -1.5, 16, -2.3, 10, -4.6, 5.9, -6.1, 4, -5, 0.7, -9.7, -4.1, -15.2, -8.3, -16.6, -8.9, -15.9, -7.2, -13.6, -14.5, -7.4, -15.6, -1.9, -9.9, -1, -9.9, 0])); skin(c, acc, metal(c, ...coat, -16, 16));
     seam(c, [[3, -5, -6, -13], [2, -3, -12, -4]]); ridge(c, [9, 0, 4, -1.7, -8, -2.2, -8, 2.2, 4, 1.7], coat); canopy(c, acc, 6, 2.4, 1);
   }
-  // the fighters that follow the Bengal
-  const F8A = { real: 'Anvil F8A Lightning', long: 32, wide: 34, coat: ['#8d98a5', '#6c7683', '#4c5561'], trimCol: '255,190,90', nav: [-8, 15.6], bands: [[-6.4, 11, 4.6, 1], [9, 2.6, 4, 0.6]] };
+  // the fighters that follow the Javelin and the Bengal, and the Vanduul ones that follow the Mauler
+  const PACK = { f8a: { real: 'Anvil F8A Lightning', jets: [[-6, -5], [-6, 5]], own(c, acc) { f8(c, acc, this.coat); }, long: 32, wide: 34, coat: ['#8d98a5', '#6c7683', '#4c5561'], trimCol: '255,190,90', nav: [-8, 15.6], bands: [[-6.4, 11, 4.6, 1], [9, 2.6, 4, 0.6]] },
+    stinger: { real: 'Vanduul Stinger', jets: [[-9, -2.4], [-9, 2.4]], long: 34, wide: 31, coat: ['#b3a2c4', '#8b78a0', '#64537a'], aura: '255,60,130', trimCol: '255,70,140', nav: [12, 15], bands: [],
+      own(c) { poly(c, mirror([14, 0, 14.6, 1.7, 7.4, 2.6, 6.4, 5.6, 7.6, 9.8, 10, 12.4, 16, 15.3, 11, 16, 6, 15.3, -1.2, 11, -6.7, 6.8, -16, 2, -14, 0])); skin(c, this.aura, metal(c, ...this.coat, -15, 15), 0.7); seam(c, [[5, 5.6, -8, 4], [6, 12.6, -2, 8]]); } } };
   const MODELS = {
     // The real ones, seen from above: from the player's own game files (src/core/capital-parts.json), else drawn
     // here by hand. long/wide: size in ship units; bands: painted patches [x, y, w, h], both sides.
@@ -1156,8 +1228,8 @@ window.ShipCursor = (() => {
         c.fillStyle = `rgba(70,255,120,${blink})`; c.beginPath(); c.arc(-18, 18, 0.7, 0, Math.PI * 2); c.fill();
       } },
     // For Super Donors: the destroyer and the carrier, the real hulls from the player's game files.
-    javelin: { name: 'Javelin', note: 'Super Donors only: the destroyer, ten turrets, twelve torpedoes and a siege torpedo (middle-click)', donor: true, big: true, S: 2.2, D: 118, k: 120, kick: 9, volley: true, ripple: 20, spread: 30, perTick: 4, salvo: 12, beam: '120,215,255', glow: '110,190,255', flame: 2,
-      real: 'Aegis Javelin', long: 64, coat: ['#c9d2dc', '#a3adb9', '#7d8895'], aura: '120,200,255', trimCol: '90,170,255', dome: 0.95, cannon: [23.5, 0],
+    javelin: { name: 'Javelin', note: 'Super Donors only: the destroyer, its own F8A Lightning escort, ten turrets, twelve torpedoes and a siege torpedo (middle-click)', donor: true, big: true, S: 2.2, D: 118, k: 120, kick: 9, volley: true, ripple: 20, spread: 30, perTick: 4, salvo: 12, beam: '120,215,255', glow: '110,190,255', flame: 2,
+      escort: 'two', real: 'Aegis Javelin', long: 64, coat: ['#c9d2dc', '#a3adb9', '#7d8895'], aura: '120,200,255', trimCol: '90,170,255', dome: 0.95, cannon: [23.5, 0],
       guns: [[12.5, -4.3], [12.5, 4.3], [6.4, -5.4], [6.4, 5.4], [2.7, -5.4], [2.7, 5.4], [-1.2, -5.4], [-1.2, 5.4]], bays: [[6, -4], [6, 4], [1.5, -4], [1.5, 4]], engines: [[-31.4, -5], [-31.4, 5], [-23.6, -13.1], [-23.6, 13.1], [-26, -9.6], [-26, 9.6]],
       lit: [[10, 2.6], [5, 1.8], [0, 1.8], [-5, 1.8], [-15, 1.5], [-20, 1.5]], nav: [-11.5, 11.2],
       marks(c, own) { const T = paintCfg.scheme === 'factory' ? '#2f7fd6' : `rgb(${own})`; c.fillStyle = T; for (const s of [-1, 1]) { poly(c, [20, s * 7, 17.6, s * 7, 14.6, s * 2, 17, s * 2]); c.fill(); poly(c, [22.6, s * 6.6, 21.4, s * 6.8, 19.4, s * 3, 20.6, s * 3]); c.fill(); c.fillRect(-13, s * 7.6 - 0.5, 7, 0.7); c.fillRect(-27, s * 5 - 2.4, 1.1, 4.8); c.fillRect(-20.5, s * 13.1 - 1.3, 0.9, 2.6); c.fillRect(-22.5, s * 9.6 - 1.3, 0.9, 2.6); } c.strokeStyle = T; c.lineWidth = 0.5; c.strokeRect(-14.6, -5.4, 8, 3.8); c.fillStyle = 'rgba(20,28,38,0.55)'; c.fillRect(-26, -0.45, 38, 0.9); },
@@ -1197,21 +1269,22 @@ window.ShipCursor = (() => {
         aliveHull(c, this, acc, now, tAim);
       } },
     // For donors: the Sabre Firebird, right-click looses five missiles.
-    firebird: { name: 'Sabre Firebird', note: 'Donors only: the Aegis Sabre Firebird, fire bolts and five missiles', donor: true, real: 'Aegis Sabre Firebird', long: 32, wide: 27, S: 1.6, D: 58, k: 300, volley: true, perTick: 2, ripple: 26, salvo: 5, beam: '255,150,40', glow: '255,130,30', flame: 1.7,
+    // halo 0: no glow round it, that made a diamond outline
+    firebird: { name: 'Sabre Firebird', note: 'Donors only: the Aegis Sabre Firebird, fire bolts, five missiles, and all 24 at once (middle-click)', donor: true, real: 'Aegis Sabre Firebird', long: 32, wide: 27, S: 1.6, D: 58, k: 300, volley: true, perTick: 2, ripple: 26, salvo: 5, storm: 24, beam: '255,150,40', glow: '255,130,30', flame: 1.7,
       guns: [[11.8, -2.1], [11.8, 2.1], [9, -4], [9, 4]], bays: [[-2, -3], [-2, 3]], engines: [[-15.2, 0]], nav: [-1, 13],
-      coat: ['#66707c', '#4c545f', '#353b44'], aura: '255,130,40', trimCol: '255,120,30', bands: [[-1.9, 11.4, 2.2, 1.9], [-4, 6, 4, 0.8], [3, 4.4, 4.6, 0.6]],
+      coat: ['#a3afbd', '#7f8a98', '#5b6572'], halo: 0, aura: '255,130,40', trimCol: '255,120,30', bands: [[-1.9, 11.4, 2.2, 1.9], [-4, 6, 4, 0.8], [3, 4.4, 4.6, 0.6]],
       hull(c, acc, now) { craft(c, this, acc, now, () => {
-        poly(c, mirror([16, 0, 13.4, -1, 10.6, -1.9, 10.4, -3, 2.6, -9.1, 0.5, -13.4, -2, -13.4, -7, -7, -6.4, -6.5, -9.9, -3, -15, -1.9, -15.7, 0])); skin(c, this.aura, metal(c, ...this.coat, -13, 13), 0.8);
+        poly(c, mirror([16, 0, 13.4, -1, 10.6, -1.9, 10.4, -3, 2.6, -9.1, 0.5, -13.4, -2, -13.4, -7, -7, -6.4, -6.5, -9.9, -3, -15, -1.9, -15.7, 0])); skin(c, this.aura, metal(c, ...this.coat, -13, 13), 0);
         seam(c, [[8, -3.4, -5, -9], [6, -2, -8, -3.6]]); ridge(c, [12, 0, 4, -1.3, -13, -1.4, -13, 1.4, 4, 1.3], this.coat); canopy(c, acc, 11.4, 2.6, 0.9);
       }); } },
     // For donors: the Vanduul Mauler.
-    crystal: { name: 'Mauler', note: 'Donors only: the Vanduul Mauler destroyer, a rippling broadside and four missiles', donor: true, big: true, real: 'Vanduul Mauler', long: 56, wide: 25, S: 1.6, D: 88, k: 200, volley: true, ripple: 18, perTick: 2, salvo: 4, beam: '255,70,140', glow: '255,90,120', flame: 1.4,
-      guns: [[27, -4.2], [27, 4.2], [19.6, 0], [11, -6], [11, 6]], bays: [[-3, -4], [-3, 4]], engines: [[-26, -1.7], [-26, 1.7]], nav: [-17, 6],
-      coat: ['#77697f', '#584c64', '#3c3448'], aura: '255,60,130', trimCol: '255,70,140', core: [[2.9, 0, 1.5], [9.4, 0, 1]], bands: [],
+    crystal: { name: 'Mauler', note: 'Donors only: the Vanduul Mauler destroyer, two Stingers beside it, a rippling broadside, six missiles and its Annihilator beam (middle-click)', donor: true, big: true, real: 'Vanduul Mauler', long: 56, wide: 25, S: 2.4, D: 124, k: 125, kick: 8, volley: true, ripple: 18, perTick: 3, salvo: 6, beam: '255,70,140', glow: '255,90,120', flame: 1.7, escort: 'two', pack: 'stinger', lance: [19.2, 0],
+      guns: [[9.3, 0], [2.7, 0], [15.5, -1.5], [15.5, 1.5], [-3.8, -3], [-3.8, 3], [-18.2, -4.5], [-18.2, 4.5]], bays: [[-3, -4], [-3, 4]], engines: [[-26, -1.7], [-26, 1.7]], nav: [-17, 6],
+      coat: ['#b3a2c4', '#8b78a0', '#64537a'], aura: '255,60,130', trimCol: '255,70,140', core: [[2.7, 0, 1.6], [9.3, 0, 1.2]], bands: [],
       hull(c, acc, now) { craft(c, this, acc, now, () => {
-        c.lineCap = 'round'; for (const s of [-1, 1]) for (const [x0, y0, qx, qy, x1, y1] of [[-17, 4.6, -13, 9.6, -5.6, 12], [-15, 5, -6, 9.6, 5, 10.6], [-14, 5, -5, 8, 1, 8.6]]) { c.strokeStyle = this.coat[1]; c.lineWidth = 0.9; c.beginPath(); c.moveTo(x0, s * y0); c.quadraticCurveTo(qx, s * qy, x1, s * y1); c.stroke(); }
-        poly(c, mirror([19.6, 0, 11.2, -2.5, 6.7, -4.1, 12.3, -4.7, 22.4, -4.1, 27.8, -4.1, 20.2, -5.8, 11.2, -7.3, 2.2, -6.9, -5.6, -5.3, -17.4, -5.8, -18.5, -3.6, -27.4, -1.7, -21.8, 0])); skin(c, this.aura, metal(c, ...this.coat, -7, 7), 0.8);
-        seam(c, [[0, -5.6, -4, -1], [-5, -4.6, -9, -1], [-10, -4.6, -14, -1]]); ridge(c, [8, 0, 1, -2, -18, -1, -18, 1, 1, 2], this.coat);
+        for (const s of [-1, 1]) for (const [x0, y0, ax, ay, tx, ty, bx, by, x1, y1] of [[-17, 6, -12, 9.6, -6, 12, -12, 8.6, -14.6, 5], [-15.4, 5.2, -7, 10.2, 5, 10.7, -6, 8.4, -12.4, 4.2], [-13, 4.4, -9, 6.2, -4.5, 6.8, -8, 5.2, -10.6, 3.6]]) { c.fillStyle = metal(c, ...this.coat, -11, 11); c.beginPath(); c.moveTo(x0, s * y0); c.quadraticCurveTo(ax, s * ay, tx, s * ty); c.quadraticCurveTo(bx, s * by, x1, s * y1); c.fill(); }
+        poly(c, mirror([19, 0, 22.5, 0.6, 18.5, 0.9, 11.5, 2.2, 6.2, 2.3, 7.4, 4.1, 10.5, 4.9, 16, 5.2, 22, 4.3, 27.5, 3.9, 22.3, 4.9, 17.5, 6.5, 11, 7.3, 4, 6.8, -3.5, 5, -12.5, 3.6, -16.5, 6, -21.5, 2.3, -27.2, 1.3, -22.4, 0])); skin(c, this.aura, metal(c, ...this.coat, -7, 7), 0.8);
+        seam(c, [[3, -5.4, -3, -1.6], [-4, -4, -9, -1.2], [-13, -3, -20, -1.2]]); ridge(c, [0, 0, -6, -1.1, -20, -0.7, -20, 0.7, -6, 1.1], this.coat);
       }); } },
   };
   const MODEL_IDS = Object.keys(MODELS);
@@ -1479,7 +1552,7 @@ window.ShipCursor = (() => {
       if (next && !on) scanHot();
       on = next;
       document.body.classList.toggle('ship-cursor', on);
-      if (!on) { stopAuto(); clearTimeout(spawnT); missiles.length = 0; rails.length = 0; shells.length = 0; railCharge = 0; lasers.length = parts.length = flashes.length = foes.length = bolts.length = texts.length = rings.length = ribbon.length = holes.length = wings.length = 0; ctx.clearRect(0, 0, W, H); }
+      if (!on) { stopAuto(); clearTimeout(spawnT); missiles.length = 0; rails.length = 0; lances.length = 0; shells.length = 0; railCharge = 0; lasers.length = parts.length = flashes.length = foes.length = bolts.length = texts.length = rings.length = ribbon.length = holes.length = wings.length = 0; ctx.clearRect(0, 0, W, H); }
       else { lastTarget = null; draw(performance.now()); wake(); planSpawn(true); }
     },
     tint(rgb) { accent = rgb; }, // Rainbow RGB theme

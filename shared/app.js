@@ -92,7 +92,7 @@ window.App = (() => {
       if (localStorage.getItem(key)) return;
       localStorage.setItem(key, '1');
     } catch { return; }
-    toast('Donor extras unlocked', `Thank you for supporting Dead Orbit! ${Themes.DONORS.length - LookOptions.SUPER_THEMES.length} donor themes, 14 backgrounds, four donor starships, wingmen, gold and rainbow effects and card frames are in Settings: look for the ♥.`, 'info', () => go('settings'), 12000);
+    toast('Donor extras unlocked', `Thank you for supporting Dead Orbit! ${Themes.DONORS.length - LookOptions.SUPER_THEMES.length} donor themes, 14 backgrounds, four donor starships, orbs, gold and rainbow effects and card frames are in Settings: look for the ♥.`, 'info', () => go('settings'), 12000);
   }
 
   function superNews(me) {
