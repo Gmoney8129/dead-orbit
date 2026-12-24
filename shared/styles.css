@@ -534,6 +534,10 @@ body.theme-donor-gold .topbar::after { content: ''; position: absolute; left: 0;
 body.theme-donor-gold .panel { border-color: rgba(255, 207, 74, 0.26); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 0 28px rgba(255, 190, 40, 0.08), inset 0 1px 0 rgba(255, 236, 170, 0.12); }
 body.theme-donor-gold .panel::before, body.theme-donor-gold .panel::after { border-color: #ffd863; opacity: 0.9; }
 
+/* Settings › Performance (perf.js): no blur behind windows below High; on Low no glows, shadows or filters either */
+body.perf-medium *, body.perf-low * { backdrop-filter: none !important; }
+body.perf-low *, body.perf-low *::before, body.perf-low *::after { text-shadow: none !important; box-shadow: none !important; }
+body.perf-low svg, body.perf-low svg * { filter: none !important; }
 body.no-motion *, body.no-motion *::before, body.no-motion *::after { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; }
 .tabs [data-go] .badge { display: inline-grid; place-items: center; min-width: 16px; height: 16px; margin-left: 7px; padding: 0 4px; border-radius: 8px; vertical-align: 1px; background: var(--solar); color: #05060a; font-size: 9px; font-weight: 700; letter-spacing: 0; box-shadow: 0 0 10px var(--solar); }
 .rsvp-btn { white-space: nowrap; }

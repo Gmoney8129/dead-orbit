@@ -4,6 +4,10 @@ Views.settings = (() => {
   let root = null;
   const MS = [[604800, 'T-7d'], [259200, 'T-3d'], [86400, 'T-24h'], [43200, 'T-12h'], [3600, 'T-1h'], [900, 'T-15m']];
 
+  const perfNote = (v) => {
+    const on = window.Perf ? Perf.level : 'high', name = on[0].toUpperCase() + on.slice(1);
+    return { auto: `Picks for this PC: ${name} right now`, low: 'For weak PCs: no glows, moving parts stand still, simpler 3D ships', medium: 'Fewer frames and no blur', high: 'Everything, as smooth as your screen allows' }[v];
+  };
   const pctLabel = (v) => Math.round(v * 100) + '%';
   const slider = (id, label, v, min, max, step, show) =>
     `<label class="sl"><span>${label}</span><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${v}"><b id="${id}-v">${show(+v)}</b></label>`;
@@ -53,6 +57,11 @@ Views.settings = (() => {
 
           <section class="panel" style="--i:0">
             <div class="panel-title">Display & Controls</div>
+            <div class="accent-row perf-row">
+              <span class="label">Performance</span>
+              <div class="scene-pick" id="p-perf">${[['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']].map(([v, n]) => `<button type="button" data-perf="${v}" aria-pressed="${(p.perf || 'auto') === v}" class="${(p.perf || 'auto') === v ? 'on' : ''}">${n}</button>`).join('')}</div>
+              <span class="accent-note" id="p-perf-note">${perfNote(p.perf || 'auto')}</span>
+            </div>
             <div class="sl-list">
               ${slider('p-scale', 'Interface size', p.scale ?? 1, 0.7, 1.4, 0.05, pctLabel)}
               ${slider('p-opacity', 'Panel darkness', p.opacity ?? 0.19, 0, 1, 0.05, pctLabel)}
@@ -268,9 +277,14 @@ Views.settings = (() => {
       });
       el.addEventListener('change', () => savePrefs({ [key[id]]: +el.value }));
     }
+    root.querySelectorAll('[data-perf]').forEach((b) => b.addEventListener('click', async () => {
+      await savePrefs({ perf: b.dataset.perf });
+      root.querySelectorAll('[data-perf]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+      root.querySelector('#p-perf-note').textContent = perfNote(b.dataset.perf);
+    }));
     root.querySelector('#p-glow').addEventListener('change', (e) => savePrefs({ glow: e.target.checked }));
     root.querySelector('#disp-reset').addEventListener('click', async () => {
-      await savePrefs({ scale: 1, opacity: null, stars: 1, volume: 0.7, glow: true, accent: '' });
+      await savePrefs({ scale: 1, opacity: null, stars: 1, volume: 0.7, glow: true, accent: '', perf: 'auto' });
       render(root);
     });
     paintTabList();

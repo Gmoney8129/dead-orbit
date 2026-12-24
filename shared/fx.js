@@ -17,6 +17,8 @@ window.FX = (() => {
   let motion = true;
   let last = performance.now();
 
+  const level = () => (window.Perf ? Perf.level : 'high'); // Settings › Performance
+
   const NEB = {
     Dark: [[58, 31, 93], [10, 30, 74], [0, 70, 110]],
     Nebula: [[120, 50, 170], [58, 31, 93], [30, 60, 160]],
@@ -24,12 +26,12 @@ window.FX = (() => {
   };
 
   function resize() {
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = Math.min(level() === 'high' ? 2 : 1, window.devicePixelRatio || 1);
     W = innerWidth; H = innerHeight;
     canvas.width = W * dpr; canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // Capped so very wide screens don't draw thousands of stars.
-    const n = Math.min(1000, Math.round(Math.min(700, (W * H) / 3200) * density));
+    const n = Math.min(1000, Math.round(Math.min(700, (W * H) / 3200) * density * (level() === 'low' ? 0.45 : 1)));
     stars = Array.from({ length: n }, () => makeStar(true));
     paintNebula();
   }
@@ -50,15 +52,57 @@ window.FX = (() => {
   // off. In the background the endless CSS loops freeze too (one-off fade-ins
   // still finish), except in Launch Mode, which people leave on a second screen.
   let raf = 0, lastDraw = 0, focused = document.hasFocus();
-  const fps = () => (warp > 0.02 || warpTarget > 0 ? 60 : 30);
+  // Between two redraws it sleeps: asking for every frame of a fast monitor costs, also when nothing is drawn.
+  const fps = () => (warp > 0.02 || warpTarget > 0 ? (level() === 'low' ? 30 : 60) : level() === 'low' ? 12 : 30);
+  let nap = 0, asked = 0;
+  const wanted = () => !document.hidden && ((motion && focused) || warp > 0.01 || warpTarget > 0);
+  const ask = () => { nap = 0; if (raf || !wanted()) return; asked = performance.now(); raf = requestAnimationFrame(loop); };
   function schedule() {
-    if (!raf && !document.hidden && ((motion && focused) || warp > 0.01 || warpTarget > 0)) raf = requestAnimationFrame(loop);
+    if (raf || nap || !wanted()) return;
+    const left = 1000 / fps() - (performance.now() - lastDraw) - 5;
+    if (left > 4) nap = setTimeout(ask, left); else ask();
   }
   function loop(now) {
     raf = 0;
-    if (now - lastDraw >= 1000 / fps() - 2) { lastDraw = now; frame(now); }
+    if (window.Perf && focused) Perf.frame(performance.now() - asked);
+    lastDraw = now; frame(now);
     schedule();
   }
+  // The endless CSS loops (spinning rings, glows, bobbing planets) would each redraw as often as the
+  // monitor can, up to 240 times a second. They are stepped by hand instead: 60 a second on High, 30 on
+  // Medium, none on Low, blinking ones 5, and only those on screen. Launch Mode runs its own.
+  const STEP = { high: 1000 / 60, medium: 1000 / 30, low: 0 };
+  const held = new Set(), shows = new WeakMap(); // the loops held here; whether what they move is on screen
+  const eye = window.IntersectionObserver ? new IntersectionObserver((l) => l.forEach((e) => shows.set(e.target, e.isIntersecting)), { rootMargin: '40px' }) : null;
+  const jumpy = (a) => { try { return /^steps/.test(a.effect.getTiming().easing) || a.effect.getKeyframes().some((k) => /^steps/.test(k.easing)); } catch { return false; } };
+  let stepT = 0, stepAt = 0, sweepAt = 0;
+  const letGo = () => { for (const a of held) { try { if (a.playState === 'paused') a.play(); } catch {} } held.clear(); };
+  function sweep() {
+    for (const a of held) if (a.playState === 'idle' || !a.effect || !a.effect.target || !a.effect.target.isConnected) held.delete(a);
+    for (const a of loops()) {
+      if (held.has(a) || a.playState !== 'running') continue;
+      const el = a.effect.target; a.pause(); a.__slow = jumpy(a); a.__at = performance.now(); held.add(a);
+      if (eye && el && !shows.has(el)) { shows.set(el, true); eye.observe(el); }
+    }
+  }
+  function stepLoops() {
+    clearTimeout(stepT); stepT = 0;
+    if (document.hidden || !focused || !motion) return;
+    const now = performance.now(), gap = STEP[level()];
+    if (document.body.classList.contains('launching')) { letGo(); stepT = setTimeout(stepLoops, 1000); return; }
+    if (now - sweepAt > 700) { sweepAt = now; sweep(); }
+    let any = false;
+    if (gap) for (const a of held) {
+      const d = now - a.__at; if (d < (a.__slow ? 200 : gap - 3)) { any = true; continue; }
+      any = true; if (shows.get(a.effect && a.effect.target) === false) { a.__at = now; continue; }
+      a.__at = now; try { a.currentTime = (a.currentTime || 0) + Math.min(d, 250) * (a.playbackRate || 1); } catch {}
+    }
+    stepAt = now;
+    stepT = any && gap ? setTimeout(() => requestAnimationFrame(stepLoops), Math.max(0, gap - 9)) : setTimeout(stepLoops, 700);
+  }
+  // a loop that just started is taken over at once, not at the next look round
+  document.addEventListener('animationstart', (e) => { if (sweepAt && focused && !stepSoon) { stepSoon = setTimeout(() => { stepSoon = 0; sweepAt = 0; clearTimeout(stepT); stepLoops(); }, 60); } }, true);
+  let stepSoon = 0;
   let idleTimer = 0;
   const loops = () => document.getAnimations().filter((a) => a.effect && a.effect.getTiming().iterations === Infinity);
   function freeze() {
@@ -67,13 +111,15 @@ window.FX = (() => {
   }
   function idle(on) {
     clearInterval(idleTimer);
+    clearTimeout(stepT); stepT = 0;
     if (on) { freeze(); idleTimer = setInterval(freeze, 2000); } // catches loops on screens drawn while idle
-    else document.getAnimations().forEach((a) => { if (a.__idle) { a.__idle = false; a.play(); } });
+    else { document.getAnimations().forEach((a) => { if (a.__idle) { a.__idle = false; a.play(); } }); for (const a of held) a.__at = performance.now(); sweepAt = 0; stepLoops(); }
   }
   addEventListener('focus', () => { focused = true; idle(false); last = performance.now(); schedule(); });
   addEventListener('blur', () => { focused = false; idle(true); });
-  if (!focused) idle(true);
-  document.addEventListener('visibilitychange', () => { last = performance.now(); schedule(); });
+  if (!focused) idle(true); else setTimeout(() => { if (focused && !stepT) stepLoops(); }, 400);
+  document.addEventListener('visibilitychange', () => { last = performance.now(); schedule(); if (!document.hidden && focused && !stepT) stepLoops(); });
+  addEventListener('perf-level', () => { resize(); still(); schedule(); });
 
   // Nebula clouds are drawn once to an offscreen canvas and drifted slowly.
   function paintNebula() {
@@ -295,7 +341,7 @@ window.FX = (() => {
   let lastSpark = 0;
   addEventListener('mousemove', (e) => {
     mouse.x = e.clientX / W; mouse.y = e.clientY / H;
-    if (!motion) return;
+    if (!motion || level() === 'low') return;
     const now = performance.now();
     if (now - lastSpark < 55) return;
     if (!e.target.closest('button, .hsel-opt, .card, .day, .crew-card, .rail-btn, .crew-badge, label')) return;
@@ -422,7 +468,7 @@ window.FX = (() => {
     setScene: (v) => { const s = v === 'planet' ? 'planet' : 'stars'; if (s === scene) return; scene = s; paintPlanet(); still(); },
     setStars: (d) => { const v = Math.min(2, Math.max(0, Number(d))); if (!Number.isFinite(v) || v === density) return; density = v; resize(); still(); },
     setVolume: (v) => { volume = Math.min(1, Math.max(0, Number(v) || 0)); },
-    setMotion: (on) => { motion = !!on; document.body.classList.toggle('no-motion', !on); last = performance.now(); schedule(); still(); },
+    setMotion: (on) => { motion = !!on; document.body.classList.toggle('no-motion', !on); last = performance.now(); if (!motion) letGo(); else if (!stepT && focused) stepLoops(); schedule(); still(); },
     setSound: (on) => (soundOn = !!on),
     cue,
     setCues: (c) => { cues = c && typeof c === 'object' ? { ...c } : {}; },

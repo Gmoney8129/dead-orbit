@@ -243,3 +243,4 @@ button.theme-card { font: inherit; color: inherit; text-align: left; }
 .va-who { display: flex; flex-wrap: wrap; gap: 6px; }
 .va-who .on { border-color: var(--accent); color: var(--accent); }
 .va small { opacity: .65; margin-left: 4px; }
+.perf-row { margin-bottom: 14px; flex-wrap: wrap; }

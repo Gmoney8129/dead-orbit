@@ -613,6 +613,22 @@ Views.dps = (() => {
     paintList();
   }
 
+  // The burst dps next to each ship in the list: worked out once per fit, and a few ships at a time, so
+  // opening the tab doesn't stand still for all 225.
+  const burst = new Map(); // ship id -> [what it was worked out from, the number]
+  const burstKey = (s) => { let k = `${st.opt.gimbal}|${st.opt.charge}|${st.opt.beam}|${JSON.stringify(st.pwr.get(s.id) || 0)}`; walk(fitOf(s), (n) => { k += `,${n.item}`; if (n.q) k += 'q' + JSON.stringify(n.q); }); return k; };
+  const burstNow = (s) => { const c = burst.get(s.id); return c && c[0] === burstKey(s) ? c[1] : null; };
+  let filling = 0;
+  function fillBurst() {
+    clearTimeout(filling); filling = 0;
+    if (!root || !root.isConnected) return;
+    const till = performance.now() + 6;
+    for (const b of root.querySelectorAll('#dp-list [data-wait]')) {
+      if (performance.now() > till) { filling = setTimeout(fillBurst, 12); return; }
+      const s = SHIPS[b.dataset.wait], v = totals(fitOf(s), s).b;
+      burst.set(s.id, [burstKey(s), v]); b.removeAttribute('data-wait'); b.textContent = n0(v);
+    }
+  }
   function paintList() {
     const words = st.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const pool = SHIPS.filter((s) => words.every((w) => s.text.includes(w)));
@@ -629,14 +645,15 @@ Views.dps = (() => {
       : st.type === 'hangar' ? `${n0(list.length)} ship${list.length === 1 ? '' : 's'} you own`
       : `${n0(list.length)} ${st.type === 'ground' ? 'vehicle' : 'ship'}${list.length === 1 ? '' : 's'}`;
     root.querySelector('#dp-list').innerHTML = list.length ? list.map((s) => {
-      const t = totals(fitOf(s), s);
+      const v = burstNow(s);
       return `<button class="mn-row ${s.id === st.ship ? 'on' : ''}" data-ship="${s.id}">
         ${ShipPic.thumb(s.n, s.gv ? UI.icons.supplies : UI.icons.launch)}
         <span class="mn-row-main"><b>${esc(s.n.replace(new RegExp('^' + (s.m || '').split(' ')[0] + '\\s+'), ''))}</b><small>${esc([s.m, s.r].filter(Boolean).join(' · '))}${owns(s) ? ' · <em class="dp-owned">owned</em>' : ''}${nBuilds.has(s.n) ? ` · <em class="dp-nb">${nBuilds.get(s.n)} build${nBuilds.get(s.n) === 1 ? '' : 's'}</em>` : ''}</small></span>
-        <span class="mn-row-num"><b>${n0(t.b)}</b><small>burst dps</small></span>
+        <span class="mn-row-num"><b${v === null ? ` data-wait="${s.id}"` : ''}>${v === null ? '…' : n0(v)}</b><small>burst dps</small></span>
       </button>`;
     }).join('') : st.type === 'builds' ? `<div class="empty"><span class="orb">No builds yet</span>${st.mineOnly ? 'None for the ships in My Fleet yet.' : 'Fit a ship and press Save build: everyone in your crew sees it here.'}</div>`
       : st.type === 'hangar' ? '<div class="empty"><span class="orb">Hangar empty</span>Open a ship you own and press “+ My Fleet” next to its name, or add ships on the My Fleet tab.</div>' : '<div class="empty"><span class="orb">Nothing found</span>Try another name.</div>';
+    clearTimeout(filling); filling = setTimeout(fillBurst, 30);
     paintShip();
   }
 

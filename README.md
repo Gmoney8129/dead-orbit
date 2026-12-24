@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.58.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.59.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.59](#whats-new-in-159): a control deck for your tablet or phone, smoother 3D ships, Low / Medium / High performance
 - [What's new in 1.58](#whats-new-in-158): voice alerts with real voices, doors that open, pop out and shoot the 3D ship
 - [What's new in 1.57](#whats-new-in-157): the Idris-P's railgun and laser, and the stuck direction marker fixed
 - [What's new in 1.56](#whats-new-in-156): the Prospector's mining arm and drill and the Origin 100 series' nose bay in 3D
@@ -78,6 +79,18 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.59
+
+- **A control deck on the second screen.** The first page on your tablet, phone or other PC now has your gauges on the left, your ship in its shield in the middle, and big buttons on the right. The buttons come in groups: Flight, Combat, Landing, Power, Mining, Salvage and On foot. They light up when the game says something is on. It takes the place of the Controls page.
+- **Favorites.** Hold a button to add it, or press **Edit** to pick and reorder them. Every screen shares the list.
+- **Scan to connect.** Locations › Game link shows a QR code for the second screen: point your phone or tablet's camera at it.
+- **33 new buttons**, among them mining consumables, salvage beams and heads, docking, helmet, flashlight and inventory. The keys are Star Citizen 5.0's own, or yours if you changed them. A few actions have no key in the game until you set one (doors, guns mode, missile mode and others); those buttons say so.
+- Fixed: the mining mode button missed your own key, because 5.0 renamed that action.
+- **The ship on the cockpit screens is easier to see**: solid instead of see-through, with its shield as a thin rim round it.
+- **Smoother 3D ships.** They turn at up to 120 frames a second while you drag them (it was 30) and use nothing when they stand still. Shooting and pointing at doors is quicker too.
+- **Performance setting** in Settings › Display & Controls: **Low**, **Medium**, **High**, or **Auto**, which picks one for your PC. Low is for weak PCs: no glows, moving parts stand still, simpler 3D ships.
+- The app's moving parts take much less of your PC on every level, and the DPS Calculator's ship list no longer holds things up.
 
 ## What's new in 1.58
 
@@ -304,7 +317,7 @@ Dead Orbit 1.13 and later on Windows update themselves to 1.48. No crew server S
   - **Live readings** from the game's own **Game Telemetry**: ship, speed, heading, height above ground, fuel, shields, quantum travel, vitals and your tracked contract. Turn it on in the game: Options › **Comms, FOIP, VR & Head Tracking** (last tab), at the bottom: **Game Telemetry** on, and type a passphrase. Dead Orbit reads it from the game's settings by itself.
 - **Overlay over the game:** press **Directions over the game** on any place (or ➤ on a saved spot) and small cards over Star Citizen show your spot, the distance and which way to head with a turn arrow and ETA, a heading tape, quantum travel and PULL UP / SINK RATE / TOO LOW warnings. Clicks go straight through it, it only shows while the game is in front (play in Borderless or Windowed), and **Ctrl+Shift+N** hides it. A diamond over the game marks the direction to fly. Each card has its own show / hide key (**Ctrl+Shift+1** to **7**, **Ctrl+Shift+P** for pinned rows), **Ctrl+Shift+B** bookmarks your spot, **Ctrl+Shift+G** gives directions to your bookmarks, and **Ctrl+Shift+0** shows them all. Pick its corner, size and cards in Game link.
 - **Second screen (phone, tablet or another PC):** cockpit screens with the game's readings in a browser on your home Wi-Fi: Flight, Power, Ship, Combat, Vitals, Route and Contract, in four themes (Cockpit, Amber, Bridge, Night). Turn it on in Game link and open the link it shows. The first time, Windows asks whether Dead Orbit may use the network: allow it on private networks.
-- **Buttons on the second screen:** turn on **Buttons** and the second screen gets:
+- **Buttons on the second screen** (1.59 put them on the Deck page, see above): turn on **Buttons** and the second screen gets:
   - a **Power** page: weapons, engines and shields pips (+ and − move one, Max and Min send them all), each one's on/off, the power plant throttle and Reset pips;
   - a **Controls** page: landing gear, autoland, flight ready, lights, VTOL, decoupled, cruise, decoys, noise, targeting, scanning and more.
   They press the key from your own game bindings (or the game's default), only while Star Citizen is the window in front. **Button keys** in Game link lets you change one. Self-destruct, eject and jettison are left out.

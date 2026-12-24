@@ -36,7 +36,7 @@ void main() {
   const SHIELD_F = `#version 300 es
 precision highp float;
 in vec3 vPos, vDir, vBary, vN; out vec4 o;
-uniform vec3 uGood, uWarn, uBad; uniform float uLevel[4], uHit[4], uTime, uFade; uniform int uFaces;
+uniform vec3 uGood, uWarn, uBad; uniform float uLevel[4], uHit[4], uTime, uFade, uClear; uniform int uFaces;
 int face(vec3 d) { if (uFaces == 1) return 0; if (uFaces == 2 || abs(d.y) >= abs(d.x)) return d.y >= 0.0 ? 0 : 1; return d.x < 0.0 ? 2 : 3; }
 void main() {
   int f = face(vDir); float l = uLevel[f], hit = uHit[f];
@@ -47,7 +47,8 @@ void main() {
   float edge = uFaces == 4 ? (1.0 - smoothstep(0.075, 0.105, abs(abs(vDir.y) - abs(vDir.x)))) * gap : 0.0; // and each with its own edge
   float weak = l < 0.35 && l > 0.0 ? 0.75 + 0.25 * sin(uTime * 9.0) : 1.0;
   float a = (rim * 0.85 + line * 0.10 + edge * 0.35 + 0.015) * (0.12 + 0.88 * l) * weak * gap + hit * (0.35 + rim * 0.5 + line * 0.5);
-  if (l <= 0.001) a = (line * 0.05 + rim * 0.10 + edge * 0.12) * gap + hit * 0.4;
+  if (uClear > 0.0) a = (pow(rim, 1.7) * 1.25 + edge * rim * 0.4) * (0.25 + 0.75 * l) * weak * gap + hit * (0.12 + rim * 0.8); // a thin rim round the ship, nothing over it
+  if (l <= 0.001) a = uClear > 0.0 ? rim * rim * 0.22 * gap + hit * 0.3 : (line * 0.05 + rim * 0.10 + edge * 0.12) * gap + hit * 0.4;
   o = vec4(mix(c, vec3(1.0), hit * 0.5) * a * uFade, 0.0); // light on top of what's behind it
 }`;
 
@@ -71,22 +72,29 @@ void main() {
     return { mid: f3(12), half: f3(24), pos: new Int16Array(buf, 36, nv * 3), idx: new Uint32Array(buf, buf.byteLength - ni * 4, ni) };
   }
 
-  // the lines a drawing of the ship would have: where two surfaces meet at an angle, and open edges
+  // the lines a drawing of the ship would have: where two surfaces meet at an angle, and open edges.
+  // Every edge hangs on its lower corner's list, so a ship of 160,000 triangles takes a few hundredths of a second.
   function edges({ half, pos, idx }) {
-    const nv = pos.length / 3, seen = new Map(), out = [], P = (i, a) => (pos[i * 3 + a] / 32767) * half[a];
-    const nrm = new Float32Array(idx.length);
-    for (let i = 0; i < idx.length; i += 3) {
-      const [a, b, c] = [idx[i], idx[i + 1], idx[i + 2]], u = [0, 1, 2].map((k) => P(b, k) - P(a, k)), v = [0, 1, 2].map((k) => P(c, k) - P(a, k));
-      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1;
-      for (let k = 0; k < 3; k++) nrm[i + k] = n[k] / l;
-      for (const [p, q] of [[a, b], [b, c], [c, a]]) {
-        const key = p < q ? p * nv + q : q * nv + p, o = seen.get(key);
-        if (o == null) seen.set(key, i);
-        else if (o >= 0) { seen.set(key, -1); if (Math.abs(nrm[o] * nrm[i] + nrm[o + 1] * nrm[i + 1] + nrm[o + 2] * nrm[i + 2]) < 0.82) out.push(p, q); }
+    const nv = pos.length / 3, ni = idx.length, hx = half[0] / 32767, hy = half[1] / 32767, hz = half[2] / 32767;
+    const nrm = new Float32Array(ni), head = new Int32Array(nv).fill(-1), next = new Int32Array(ni), lo = new Uint32Array(ni), hi = new Uint32Array(ni), first = new Int32Array(ni);
+    let out = new Uint32Array(1024), n = 0, all = 0;
+    const add = (p, q) => { if (n + 2 > out.length) { const o = new Uint32Array(out.length * 2); o.set(out); out = o; } out[n++] = p; out[n++] = q; };
+    for (let i = 0; i < ni; i += 3) {
+      const a = idx[i], b = idx[i + 1], c = idx[i + 2], ax = pos[a * 3] * hx, ay = pos[a * 3 + 1] * hy, az = pos[a * 3 + 2] * hz;
+      const ux = pos[b * 3] * hx - ax, uy = pos[b * 3 + 1] * hy - ay, uz = pos[b * 3 + 2] * hz - az, vx = pos[c * 3] * hx - ax, vy = pos[c * 3 + 1] * hy - ay, vz = pos[c * 3 + 2] * hz - az;
+      const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.sqrt(x * x + y * y + z * z) || 1;
+      nrm[i] = x / l; nrm[i + 1] = y / l; nrm[i + 2] = z / l;
+      for (let k = 0; k < 3; k++) {
+        const p = idx[i + k], q = idx[i + (k === 2 ? 0 : k + 1)], m = p < q ? p : q, w = p < q ? q : p;
+        let e = head[m]; while (e >= 0 && hi[e] !== w) e = next[e];
+        if (e < 0) { e = all++; lo[e] = m; hi[e] = w; first[e] = i; next[e] = head[m]; head[m] = e; } else {
+          const o = first[e];
+          if (o >= 0) { first[e] = -1; if (Math.abs(nrm[o] * nrm[i] + nrm[o + 1] * nrm[i + 1] + nrm[o + 2] * nrm[i + 2]) < 0.82) add(p, q); }
+        }
       }
     }
-    for (const [key, o] of seen) if (o >= 0) out.push(Math.floor(key / nv), key % nv);
-    return new Uint32Array(out);
+    for (let e = 0; e < all; e++) if (first[e] >= 0) add(lo[e], hi[e]);
+    return out.slice(0, n);
   }
 
   // a door: 'DOD1', then what moves together as shapes of their own, each with its places from closed to open
@@ -105,6 +113,19 @@ void main() {
     return [0, 1, 2].flatMap((j) => [r[j * 3], r[j * 3 + 1], r[j * 3 + 2], -(r[j * 3] * x + r[j * 3 + 1] * y + r[j * 3 + 2] * z)]);
   }
   const put3 = (m, p, w) => [0, 1, 2].map((r) => m[r * 4] * p[0] + m[r * 4 + 1] * p[1] + m[r * 4 + 2] * p[2] + (w ? m[r * 4 + 3] : 0));
+  const BOX = 48 * 3; // corners a box
+  function boxes(P, T) {
+    const n = Math.ceil(T.length / BOX), G = new Float32Array(n * 6);
+    for (let g = 0; g < n; g++) {
+      let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
+      for (let i = g * BOX, e = Math.min(T.length, i + BOX); i < e; i++) {
+        const v = T[i] * 3, x = P[v], y = P[v + 1], z = P[v + 2];
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+      }
+      G[g * 6] = x0 - 1; G[g * 6 + 1] = y0 - 1; G[g * 6 + 2] = z0 - 1; G[g * 6 + 3] = x1 + 1; G[g * 6 + 4] = y1 + 1; G[g * 6 + 5] = z1 + 1;
+    }
+    return G;
+  }
   // how far along a line (from o, step d, in the shape's own metres) it first meets a shape; Infinity: it doesn't
   function meets(s, o, d, best) {
     const [hx, hy, hz] = s.half.map((h) => h / 32767), mid = s.mid0 || s.mid, P = s.pos, T = s.idx;
@@ -112,26 +133,44 @@ void main() {
     let a = 0, b = best; // its box first
     for (const [p, q] of [[ox, dx], [oy, dy], [oz, dz]]) { if (Math.abs(q) < 1e-12) { if (Math.abs(p) > 32768) return best; continue; } const u = (-32768 - p) / q, v = (32768 - p) / q; a = Math.max(a, Math.min(u, v)); b = Math.min(b, Math.max(u, v)); }
     if (a > b) return best;
-    for (let i = 0; i < T.length; i += 3) {
-      const A = T[i] * 3, B = T[i + 1] * 3, C = T[i + 2] * 3, ax = P[A], ay = P[A + 1], az = P[A + 2];
-      const ux = P[B] - ax, uy = P[B + 1] - ay, uz = P[B + 2] - az, vx = P[C] - ax, vy = P[C + 1] - ay, vz = P[C + 2] - az;
-      const px = dy * vz - dz * vy, py = dz * vx - dx * vz, pz = dx * vy - dy * vx, det = ux * px + uy * py + uz * pz;
-      if (det === 0) continue;
-      const k = 1 / det, tx = ox - ax, ty = oy - ay, tz = oz - az, u = (tx * px + ty * py + tz * pz) * k;
-      if (u < 0 || u > 1) continue;
-      const qx = ty * uz - tz * uy, qy = tz * ux - tx * uz, qz = tx * uy - ty * ux, v = (dx * qx + dy * qy + dz * qz) * k;
-      if (v < 0 || u + v > 1) continue;
-      const t = (vx * qx + vy * qy + vz * qz) * k;
-      if (t > 0 && t < best) best = t;
+    // then the boxes round every few triangles (made the first time it is asked): only those on the line are looked into
+    const G = s.boxes || (s.boxes = boxes(P, T)), ex = 1 / (dx || 1e-12), ey = 1 / (dy || 1e-12), ez = 1 / (dz || 1e-12);
+    for (let g = 0; g < G.length; g += 6) {
+      const x1 = (G[g] - ox) * ex, x2 = (G[g + 3] - ox) * ex, y1 = (G[g + 1] - oy) * ey, y2 = (G[g + 4] - oy) * ey, z1 = (G[g + 2] - oz) * ez, z2 = (G[g + 5] - oz) * ez;
+      const near = Math.max(Math.min(x1, x2), Math.min(y1, y2), Math.min(z1, z2)), away = Math.min(Math.max(x1, x2), Math.max(y1, y2), Math.max(z1, z2));
+      if (near > away || away < 0 || near > best) continue;
+      const end = Math.min(T.length, (g / 6 + 1) * BOX);
+      for (let i = (g / 6) * BOX; i < end; i += 3) {
+        const A = T[i] * 3, B = T[i + 1] * 3, C = T[i + 2] * 3, ax = P[A], ay = P[A + 1], az = P[A + 2];
+        const ux = P[B] - ax, uy = P[B + 1] - ay, uz = P[B + 2] - az, vx = P[C] - ax, vy = P[C + 1] - ay, vz = P[C + 2] - az;
+        const px = dy * vz - dz * vy, py = dz * vx - dx * vz, pz = dx * vy - dy * vx, det = ux * px + uy * py + uz * pz;
+        if (det === 0) continue;
+        const k = 1 / det, tx = ox - ax, ty = oy - ay, tz = oz - az, u = (tx * px + ty * py + tz * pz) * k;
+        if (u < 0 || u > 1) continue;
+        const qx = ty * uz - tz * uy, qy = tz * ux - tx * uz, qz = tx * uy - ty * ux, v = (dx * qx + dy * qy + dz * qz) * k;
+        if (v < 0 || u + v > 1) continue;
+        const t = (vx * qx + vy * qy + vz * qz) * k;
+        if (t > 0 && t < best) best = t;
+      }
     }
     return best;
   }
 
   // opts.controls: zoom (wheel, pinch) and move (right or Shift drag, two fingers) as well as turning
-  // opts.solid: the close-up look (the DPS Calculator) instead of the cockpit's see-through one
+  // opts.solid: the close-up look (the DPS Calculator) instead of the cockpit's see-through one.
+  // opts.clear: the cockpit's, but the ship looks solid and its shield is a thin rim round it, not a haze over it
+  // opts.above: seen from above with the nose up and swaying a little, as big as fits (the control deck)
+  // It draws only while something changes, and every frame while you turn it; the cockpit's keeps 30 a second.
+  // opts.level: 'low', 'medium' or 'high' (Settings › Performance; shared/perf.js)
+  const LEVELS = { // smoothed edges, pixels at most, ms between frames in your hands and turning by itself, smallest part drawn and smallest with outlines (pixels)
+    high: { smooth: true, ratio: 2, hands: 6, turning: 12, part: 1.2, lines: 10 },
+    medium: { smooth: true, ratio: 1.25, hands: 12, turning: 30, part: 2, lines: 40 },
+    low: { smooth: false, ratio: 0.85, hands: 12, turning: 45, part: 4, lines: 160 },
+  };
   const ONE = [1, 0, 0, 0, 1, 0, 0, 0, 1];
   function create(canvas, opts = {}) {
-    const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, powerPreference: 'low-power' });
+    const Q = LEVELS[opts.level] || LEVELS.high;
+    const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: Q.smooth, powerPreference: 'low-power' });
     if (!gl) return null;
     let ready = false, ship = null, raw = null, prog = {}, sh = null, raf = 0, last = 0, lost = false;
     let fitted = [], models = new Map(); // the parts on the ship: [{ key, m, fresh, n and door: a piece of a door }], and their shapes
@@ -144,8 +183,13 @@ void main() {
       if (f.was !== o) { const x = o * (mv.length - 1), i = Math.min(mv.length - 2, Math.floor(x)), k = x - i; f.was = o; f.now = times(f.m, mv[i].map((v, n) => v * (1 - k) + mv[i + 1][n] * k)); }
       return f.now;
     }
+    let nap = 0, dirty = true, busyTill = 0, seenOn = true, sharp = 1, gaps = [], bumpAt = 0, tries = 0, calm = 0; // sharp: how many of the pixels while it moves (1, 0.75, 0.55), by how well this PC keeps up
+    const poke = (ms = 0) => { dirty = true; if (ms) busyTill = Math.max(busyTill, performance.now() + ms); clearTimeout(nap); nap = 0; if (!raf && !lost) raf = requestAnimationFrame(draw); };
+    // turning by itself: it sleeps until the next frame is due, instead of asking for every one the monitor has
+    const later = (ms) => { if (ms < 9) { raf = requestAnimationFrame(draw); return; } clearTimeout(nap); nap = setTimeout(() => { nap = 0; if (!raf) raf = requestAnimationFrame(draw); }, ms - 7); };
     let marks = [], blow = 0, aiming = false, hotDoor = null, seen = null, hull0 = null;
-    let yaw = -0.7, pitch = 0.38, zoom = 1, zoomTo = 1, move = [0, 0], spin = true, shield = true, partsOn = true, freeUntil = 0;
+    const YAW = opts.above ? 0 : -0.7, PITCH = opts.above ? 1.12 : 0.38;
+    let yaw = YAW, pitch = PITCH, zoom = 1, zoomTo = 1, move = [0, 0], spin = true, shield = true, partsOn = true, freeUntil = 0;
     const fingers = new Map(); let pinch = null, elsewhere = 0;
     const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const S = { faces: [], hull: null, hit: [0, 0, 0, 0], col: [[0.37, 0.85, 0.96], [1, 0.71, 0.25], [1, 0.3, 0.37]] };
@@ -175,10 +219,12 @@ void main() {
       return { ...m, vao, tb, lb, bufs: [vb, tb, lb], nl: ln.length };
     }
     function upload(m) {
+      calm = performance.now() + 2500; // frames come late while a ship loads: that says nothing about this PC
       drop(ship); const x = solid(m);
       // the shield: an egg round the whole ship, never flatter than a third of its width
       const big = Math.max(...m.half), e = m.half.map((h) => Math.max(h, big * 0.3)); let k = 0;
-      for (let i = 0; i < m.pos.length; i += 3) { let d = 0; for (let a = 0; a < 3; a++) d += ((m.pos[i + a] / 32767) * m.half[a] / e[a]) ** 2; if (d > k) k = d; }
+      const [fx, fy, fz] = m.half.map((h, a) => h / 32767 / e[a]);
+      for (let i = 0; i < m.pos.length; i += 3) { const u = m.pos[i] * fx, v = m.pos[i + 1] * fy, w = m.pos[i + 2] * fz, d = u * u + v * v + w * w; if (d > k) k = d; }
       ship = { ...x, e, k, size: e.map((v) => v * Math.sqrt(k) * 1.05) };
       room();
     }
@@ -188,23 +234,58 @@ void main() {
       let k = ship.k;
       for (const f of fitted) {
         const p = shapeOf(f); if (!p || !p.vao) continue;
-        const m = placeOf(f);
-        for (let i = 0; i < p.pos.length; i += 3) {
-          const q = [0, 1, 2].map((a) => (p.pos[i + a] / 32767) * p.half[a] + p.mid[a]); let d = 0;
-          for (let r = 0; r < 3; r++) d += ((m[r * 4] * q[0] + m[r * 4 + 1] * q[1] + m[r * 4 + 2] * q[2] + m[r * 4 + 3] - ship.mid[r]) / ship.e[r]) ** 2;
+        const m = placeOf(f), M = []; // straight from the file's numbers to the egg's
+        for (let r = 0; r < 3; r++) { for (let a = 0; a < 3; a++) M.push((m[r * 4 + a] * p.half[a]) / 32767 / ship.e[r]); M.push((m[r * 4] * p.mid[0] + m[r * 4 + 1] * p.mid[1] + m[r * 4 + 2] * p.mid[2] + m[r * 4 + 3] - ship.mid[r]) / ship.e[r]); }
+        const [a0, a1, a2, a3, b0, b1, b2, b3, c0, c1, c2, c3] = M, H = 32767, P = p.pos;
+        // most parts sit well inside: their box says so
+        const far = (Math.abs(a3) + (Math.abs(a0) + Math.abs(a1) + Math.abs(a2)) * H) ** 2 + (Math.abs(b3) + (Math.abs(b0) + Math.abs(b1) + Math.abs(b2)) * H) ** 2 + (Math.abs(c3) + (Math.abs(c0) + Math.abs(c1) + Math.abs(c2)) * H) ** 2;
+        if (far <= k) continue;
+        for (let i = 0; i < P.length; i += 3) {
+          const x = P[i], y = P[i + 1], z = P[i + 2], u = a0 * x + a1 * y + a2 * z + a3, v = b0 * x + b1 * y + b2 * z + b3, w = c0 * x + c1 * y + c2 * z + c3, d = u * u + v * v + w * w;
           if (d > k) k = d;
         }
       }
       ship.size = ship.e.map((v) => v * Math.sqrt(k) * 1.05);
     }
-    const resize = () => { const r = Math.min(2, window.devicePixelRatio || 1), w = Math.round(canvas.clientWidth * r), h = Math.round(canvas.clientHeight * r); if (w && h && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; } return w && h; };
+    const resize = (k) => { const r = Math.min(Q.ratio, window.devicePixelRatio || 1) * k, w = Math.round(canvas.clientWidth * r), h = Math.round(canvas.clientHeight * r); if (w && h && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; } return w && h; };
+    // Frames that come late while it moves: fewer pixels (it is sharp again once it stands still); a while of quick ones: more again
+    function keepUp(gap) {
+      if (gap > 200 || fitted.some((f) => f.fresh) || performance.now() < calm) { gaps = []; return; } // it was not drawing, or a ship or part just came in
+      gaps.push(gap); if (gaps.length < 24) return;
+      const g = [...gaps].sort((a, b) => a - b)[12], now = performance.now(); gaps = [];
+      if (g > 27 && sharp > 0.55) { sharp = sharp > 0.75 ? 0.75 : 0.55; bumpAt = now + 6000 * ++tries; } else if (g < 19 && sharp < 1 && now > bumpAt && tries < 4) { sharp = sharp < 0.75 ? 0.75 : 1; bumpAt = now + 4000; }
+    }
 
+    // how many pixels across a part is on the screen; 0: it isn't on it
+    function onScreen(p, m, rot, fit, wide) {
+      const [hx, hy, hz] = p.half, [mx, my, mz] = p.mid, g = Math.sqrt(Math.max(m[0] * m[0] + m[4] * m[4] + m[8] * m[8], m[1] * m[1] + m[5] * m[5] + m[9] * m[9], m[2] * m[2] + m[6] * m[6] + m[10] * m[10])), rad = Math.sqrt(hx * hx + hy * hy + hz * hz) * g;
+      const x = m[0] * mx + m[1] * my + m[2] * mz + m[3] - ship.mid[0], y = m[4] * mx + m[5] * my + m[6] * mz + m[7] - ship.mid[1], z = m[8] * mx + m[9] * my + m[10] * mz + m[11] - ship.mid[2];
+      const X = rot[0] * x + rot[3] * y + rot[6] * z, Y = rot[1] * x + rot[4] * y + rot[7] * z, Z = rot[2] * x + rot[5] * y + rot[8] * z, w = Math.max(0.2, 1 - ((Z + rad) / wide) * 0.22);
+      if (Math.abs(X * fit[0] / w + move[0]) > 1.15 + rad * fit[0] / w || Math.abs(Y * fit[1] / w + move[1]) > 1.15 + rad * fit[1] / w) return 0;
+      return (rad * fit[1] / w) * canvas.height;
+    }
+
+    let came = 0;
     function draw(now) {
-      raf = requestAnimationFrame(draw);
-      if (now - last < 32 || lost || !ship || !ready || document.hidden || !canvas.isConnected || !resize()) return; // 30 a second, only when seen
+      raf = 0;
+      if (lost || !ship || !ready) return; // load() and the graphics card coming back wake it
+      if (opts.solid && (!canvas.isConnected || !seenOn)) return; // so does being on screen again
+      const gone = document.hidden || !canvas.isConnected;
+      const hands = fingers.size > 0 || zoom !== zoomTo || now < busyTill || blow > 0 || S.hit.some((x) => x > 0) || marks.some((k) => k.heat > 0) || fitted.some((f) => f.fresh && now - f.fresh < 2700) || [...doors.values()].some((d) => d.o !== d.to);
+      const turning = spin && !still, beats = !still && ((S.hull != null && S.hull < 0.25) || (shield && S.faces.some((x) => x > 0 && x < 0.35)));
+      const wait = !opts.solid ? 32 : hands ? Q.hands : document.hasFocus() ? Q.turning : Math.max(30, Q.turning); // High: up to 120 a second in your hands, 60 turning by itself
+      if (hands) raf = requestAnimationFrame(draw); else if (!opts.solid || turning || beats || dirty) later(now - last < wait ? wait - (now - last) : wait); else { came = 0; return; }
+      if (opts.solid && hands && came) keepUp(now - came);
+      came = hands ? now : 0;
+      if (gone || now - last < wait) return;
+      const moves = hands || (turning && now > freeUntil) || beats;
+      if (!resize(opts.solid && moves ? sharp : 1)) return;
+      dirty = opts.solid && (hands || sharp < 1 && moves); // and once more when it comes to rest
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
-      zoom += (zoomTo - zoom) * (still ? 1 : Math.min(1, dt * 12));
-      if (!fingers.size && now > freeUntil && spin && !still) yaw += dt * (opts.solid ? 0.22 : 0.35);
+      zoom += (zoomTo - zoom) * (still ? 1 : Math.min(1, dt * 12)); if (Math.abs(zoomTo - zoom) < 0.002) zoom = zoomTo;
+      if (opts.above) { // back to its place after you turned it by hand
+        if (!fingers.size && now > freeUntil) { const k = still ? 1 : Math.min(1, dt * 2.5); yaw += (Math.sin(still ? 0 : now / 2600) * 0.2 - yaw) * k; pitch += (PITCH + Math.sin(still ? 0 : now / 3900) * 0.1 - pitch) * k; }
+      } else if (!fingers.size && now > freeUntil && spin && !still) yaw += dt * (opts.solid ? 0.22 : 0.35);
       for (let i = 0; i < 4; i++) S.hit[i] = Math.max(0, S.hit[i] - dt * 1.8);
       for (const d of doors.values()) if (d.o !== d.to) { const step = still ? 1 : dt / Math.max(0.8, Math.min(5, d.secs)); d.o = d.to > d.o ? Math.min(d.to, d.o + step) : Math.max(d.to, d.o - step); }
       for (const k of marks) k.heat = Math.max(0, k.heat - dt * 0.7);
@@ -212,7 +293,9 @@ void main() {
       const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
       // ship axes (x right, y forward, z up) to the screen (x right, y up, z to the viewer), by columns
       const rot = [cy, sy * sp, -sy * cp, -sy, cy * sp, -cy * cp, 0, cp, sp];
-      const s = Math.min(asp / wide, 1 / Math.hypot(ez * cp, wide * sp)) * 0.86 * zoom, fit = [s / asp, s, 0.7 / (wide * 1.3)];
+      let s = Math.min(asp / wide, 1 / Math.hypot(ez * cp, wide * sp)) * 0.86 * zoom; const all = (i) => Math.hypot(ex * rot[i], ey * rot[i + 3], ez * rot[i + 6]) * (1 + 0.1 * Math.hypot(ex * rot[2], ey * rot[5], ez * rot[8]) / wide);
+      if (opts.above) s = 0.97 * zoom * Math.min(asp / all(0), 1 / all(1)); // as big as the whole of it fits
+      const fit = [s / asp, s, 0.7 / (wide * 1.3)];
       seen = { rot, fit, deep: 0.22 / wide, wide };
       gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
@@ -220,25 +303,26 @@ void main() {
       const a = prog.ship, hull = S.hull, c = S.col[hull == null || hull >= 0.5 ? 0 : hull >= 0.25 ? 1 : 2];
       // the ship, then every part on it, each with its own place and turn
       const each = (fn) => {
-        gl.bindVertexArray(ship.vao); gl.uniform3f(a.u.uMid, 0, 0, 0); gl.uniform3fv(a.u.uHalf, ship.half); gl.uniform3f(a.u.uAt, 0, 0, 0); gl.uniformMatrix3fv(a.u.uTurn, false, ONE); gl.uniform3f(a.u.uHull, 0.50, 0.55, 0.61); gl.uniform1f(a.u.uNew, 0); fn(ship, null);
+        gl.bindVertexArray(ship.vao); gl.uniform3f(a.u.uMid, 0, 0, 0); gl.uniform3fv(a.u.uHalf, ship.half); gl.uniform3f(a.u.uAt, 0, 0, 0); gl.uniformMatrix3fv(a.u.uTurn, false, ONE); if (opts.clear) gl.uniform3f(a.u.uHull, 0.30 + c[0] * 0.24, 0.33 + c[1] * 0.24, 0.37 + c[2] * 0.24); else gl.uniform3f(a.u.uHull, 0.50, 0.55, 0.61); gl.uniform1f(a.u.uNew, 0); fn(ship, null);
         for (const f of fitted) {
           if (!partsOn && !f.hull) continue;
           if (f.hull) gl.uniform3f(a.u.uHull, 0.50, 0.55, 0.61); else gl.uniform3f(a.u.uHull, 0.66, 0.64, 0.58);
           const p = shapeOf(f); if (!p || !p.vao) continue;
           let m = placeOf(f);
+          const px = onScreen(p, m, rot, fit, wide); if (px < Q.part && blow === 0) continue;
           if (blow > 0) { const k = 1 + blow * 0.9; m = m.slice(); for (let r = 0; r < 3; r++) m[r * 4 + 3] = ship.mid[r] + (m[r * 4 + 3] - ship.mid[r]) * k; } // blown off
           gl.bindVertexArray(p.vao); gl.uniform3fv(a.u.uMid, p.mid); gl.uniform3fv(a.u.uHalf, p.half); gl.uniform1f(a.u.uNew, f.fresh ? Math.max(0, 1 - (now - f.fresh) / 2600) : f.door && f.door === hotDoor ? 0.45 : 0);
-          gl.uniform3f(a.u.uAt, m[3] - ship.mid[0], m[7] - ship.mid[1], m[11] - ship.mid[2]); gl.uniformMatrix3fv(a.u.uTurn, false, [m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]]); fn(p, f);
+          gl.uniform3f(a.u.uAt, m[3] - ship.mid[0], m[7] - ship.mid[1], m[11] - ship.mid[2]); gl.uniformMatrix3fv(a.u.uTurn, false, [m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]]); fn(p, f, px);
         }
       };
       common(a); gl.uniform3fv(a.u.uCol, c);
       gl.uniform1f(a.u.uBlow, blow); gl.uniform1f(a.u.uGrain, 26 / wide); gl.uniform1i(a.u.uMarks, marks.length);
       if (marks.length) { gl.uniform4fv(a.u.uMark, marks.flatMap((k) => [...k.p, k.r])); gl.uniform1fv(a.u.uHeat, marks.map((k) => k.heat)); }
-      gl.uniform1f(a.u.uPulse, hull != null && hull < 0.25 && !still ? 0.75 + 0.25 * Math.sin(t * 7) : 1); gl.uniform1f(a.u.uLine, 0); gl.uniform1f(a.u.uSolid, opts.solid ? 1 : 0);
+      gl.uniform1f(a.u.uPulse, hull != null && hull < 0.25 && !still ? 0.75 + 0.25 * Math.sin(t * 7) : 1); gl.uniform1f(a.u.uLine, 0); gl.uniform1f(a.u.uSolid, opts.solid || opts.clear ? 1 : 0);
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1); gl.disable(gl.BLEND); each((x) => { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, x.tb); gl.drawElements(gl.TRIANGLES, x.idx.length, gl.UNSIGNED_INT, 0); }); gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
-      const lines = opts.solid ? Math.max(0.03, Math.min(0.14, 0.1 * zoom * (canvas.height / 700) * Math.sqrt(40000 / Math.max(ship.nl, 1)))) : Math.max(0.19, Math.min(0.3, 0.3 * canvas.height * zoom / 420)); // fainter lines on a small view: they'd run together
-      if (blow < 0.02) each((x, f) => { gl.uniform1f(a.u.uLine, f && !f.hull ? lines * Math.min(1, 0.25 + zoom * 0.08) : lines); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, x.lb); gl.drawElements(gl.LINES, x.nl, gl.UNSIGNED_INT, 0); });
+      const lines = opts.solid ? Math.max(0.03, Math.min(0.14, 0.1 * zoom * (canvas.height / 700) * Math.sqrt(40000 / Math.max(ship.nl, 1)))) : opts.clear ? 0.09 : Math.max(0.19, Math.min(0.3, 0.3 * canvas.height * zoom / 420)); // fainter lines on a small view: they'd run together
+      if (blow < 0.02) each((x, f, px) => { if (f && px < Q.lines) return; gl.uniform1f(a.u.uLine, f && !f.hull ? lines * Math.min(1, 0.25 + zoom * 0.08) : lines); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, x.lb); gl.drawElements(gl.LINES, x.nl, gl.UNSIGNED_INT, 0); });
       // a part just swapped in shines through the hull for a moment: many guns sit under a wing
       if (partsOn && !lost && fitted.some((f) => f.fresh && now - f.fresh < 2600)) {
         gl.disable(gl.DEPTH_TEST);
@@ -248,7 +332,7 @@ void main() {
       const fade = Math.max(0, Math.min(1, 1.9 - zoom * 0.55)) * (opts.solid ? 0.42 : 1); // out of the way when you're close
       if (S.faces.length && shield && fade > 0 && !blow) {
         const b = prog.shield, n = S.faces.length;
-        common(b); gl.uniform1f(b.u.uFade, fade); gl.uniform3fv(b.u.uSize, ship.size); gl.uniform1i(b.u.uFaces, n);
+        common(b); gl.uniform1f(b.u.uFade, opts.clear ? Math.max(0.45, fade) : fade); gl.uniform1f(b.u.uClear, opts.clear ? 1 : 0); gl.uniform3fv(b.u.uSize, ship.size); gl.uniform1i(b.u.uFaces, n);
         gl.uniform1fv(b.u.uLevel, [0, 1, 2, 3].map((i) => S.faces[i] || 0)); gl.uniform1fv(b.u.uHit, S.hit);
         gl.uniform3fv(b.u.uGood, S.col[0]); gl.uniform3fv(b.u.uWarn, S.col[1]); gl.uniform3fv(b.u.uBad, S.col[2]);
         gl.bindVertexArray(sh.vao); gl.drawArrays(gl.TRIANGLES, 0, sh.n);
@@ -258,7 +342,7 @@ void main() {
 
     const bare = (m) => ({ pos: m.pos, idx: m.idx, mid: m.mid, half: m.half, mov: m.mov });
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; ready = false; ship = null; for (const [k, m] of models) models.set(k, m && m.pos ? bare(m) : m && m.pieces ? { ...m, pieces: m.pieces.map(bare) } : m); });
-    canvas.addEventListener('webglcontextrestored', () => { lost = false; try { setup(); for (const [k, m] of models) if (m) models.set(k, solid(m)); if (raw) upload(raw); } catch {} });
+    canvas.addEventListener('webglcontextrestored', () => { lost = false; try { setup(); for (const [k, m] of models) if (m) models.set(k, solid(m)); if (raw) upload(raw); poke(); } catch {} });
     // ---- turning, zooming and moving. One finger or the left button turns; right button, Shift or two
     // fingers move; wheel or pinch zooms toward the pointer; double click starts over.
     const MAXZ = 14, at = (e) => { const r = canvas.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2]; };
@@ -267,11 +351,11 @@ void main() {
       const z = Math.max(0.6, Math.min(MAXZ, zoomTo * f)), k = z / zoomTo;
       move = move.map((m, i) => p[i] + (m - p[i]) * k); zoomTo = z;
       if (z <= 1) move = [0, 0];
-      keepNear(); freeUntil = performance.now() + 4000;
+      keepNear(); freeUntil = performance.now() + 4000; poke();
     }
-    const reset = () => { yaw = -0.7; pitch = 0.38; zoomTo = 1; move = [0, 0]; freeUntil = 0; };
+    const reset = () => { yaw = YAW; pitch = PITCH; zoomTo = 1; move = [0, 0]; freeUntil = 0; poke(); };
     const two = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; };
-    canvas.addEventListener('pointerdown', (e) => { fingers.set(e.pointerId, [e.clientX, e.clientY]); pinch = opts.controls && fingers.size === 2 ? two() : null; try { canvas.setPointerCapture(e.pointerId); } catch {} });
+    canvas.addEventListener('pointerdown', (e) => { fingers.set(e.pointerId, [e.clientX, e.clientY]); pinch = opts.controls && fingers.size === 2 ? two() : null; poke(); try { canvas.setPointerCapture(e.pointerId); } catch {} });
     canvas.addEventListener('pointermove', (e) => {
       const was = fingers.get(e.pointerId); if (!was) return;
       fingers.set(e.pointerId, [e.clientX, e.clientY]);
@@ -283,7 +367,7 @@ void main() {
       const k = 0.01 / Math.max(1, Math.sqrt(zoom)); // finer when close
       yaw += dx * k; pitch = Math.max(-1.55, Math.min(1.55, pitch + dy * k));
     });
-    const up = (e) => { fingers.delete(e.pointerId); pinch = null; freeUntil = performance.now() + 4000; };
+    const up = (e) => { fingers.delete(e.pointerId); pinch = null; freeUntil = performance.now() + 4000; poke(); };
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
     if (opts.controls) {
       canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -296,8 +380,13 @@ void main() {
       }, { passive: false });
     }
 
-    setup(); raf = requestAnimationFrame(draw);
-    return {
+    setup(); poke();
+    if (opts.solid) {
+      if (window.ResizeObserver) new ResizeObserver(() => poke()).observe(canvas);
+      if (window.IntersectionObserver) new IntersectionObserver((l) => { seenOn = l[l.length - 1].isIntersecting; if (seenOn) poke(); }).observe(canvas);
+      document.addEventListener('visibilitychange', () => poke());
+    }
+    const api = {
       load(buf) { raw = buf ? unpack(buf) : null; S.faces = []; fitted = []; doors.clear(); marks = []; blow = 0; hotDoor = null; if (raw && ready) upload(raw); else if (!raw) ship = null; },
       // faces: 1 (a bubble), 2 (front, back) or 4 (front, back, left, right) levels 0..1; any other count: one bubble
       set({ faces = [], level = null, hull = null, colors = null }) {
@@ -366,8 +455,12 @@ void main() {
       turn(dx, dy) { yaw += dx; pitch = Math.max(-1.55, Math.min(1.55, pitch + dy)); freeUntil = performance.now() + 4000; },
       middle() { const r = canvas.getBoundingClientRect(); return [r.left + ((move[0] + 1) / 2) * r.width, r.top + ((1 - move[1]) / 2) * r.height]; },
       view: () => ({ yaw, pitch, zoom: zoomTo, move: [...move], spin, shield }),
-      stop() { cancelAnimationFrame(raf); },
+      stats: () => ({ sharp, level: opts.level || 'high', drawing: !!(raf || nap), size: [canvas.width, canvas.height] }),
+      stop() { cancelAnimationFrame(raf); clearTimeout(nap); lost = true; raf = 0; },
     };
+    // anything asked of it may change the picture
+    for (const k of ['load', 'set', 'shape', 'put', 'show', 'door', 'hot', 'aim', 'struck', 'mark', 'clean', 'blow', 'turn']) { const f = api[k]; api[k] = (...a) => { const o = f(...a); poke(k === 'turn' ? 250 : 0); return o; }; }
+    return api;
   }
   window.Holo3D = { create, unpack, unpackAny, edges, meets, times, undo };
 })();

@@ -46,7 +46,7 @@ window.ShipCursor = (() => {
   }
 
   function resize() {
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = Math.min(window.Perf && Perf.level !== 'high' ? 1 : 2, window.devicePixelRatio || 1); // Settings › Performance
     W = innerWidth; H = innerHeight;
     cv.width = W * dpr; cv.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1177,6 +1177,7 @@ window.ShipCursor = (() => {
 
   function frame(now) {
     raf = 0;
+    if (window.Perf && Perf.level !== 'high' && now - last < (Perf.level === 'low' ? 20 : 12)) { raf = requestAnimationFrame(frame); return; }
     const dt = Math.min(1 / 30, Math.max(0, (now - last) / 1000));
     last = now;
     step(dt, now);
@@ -1188,6 +1189,7 @@ window.ShipCursor = (() => {
   }
 
   addEventListener('resize', resize);
+  addEventListener('perf-level', resize);
   resize();
 
   return {

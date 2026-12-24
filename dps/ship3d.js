@@ -13,10 +13,13 @@
   let popped = false; // and the main window: that one is open
   const KIND = { 1: 'Bubble shield · one round the whole ship', 4: 'Quadrant shields · one for each side' };
 
+  let colKey = '', colWas = null;
   function colours() {
+    const h = document.documentElement, k = [h.className, h.dataset.theme, h.getAttribute('style'), document.body.className, document.body.getAttribute('style')].join('|');
+    if (colWas && colKey === k) return colWas;
     const s = document.createElement('i'); document.body.append(s);
     const c = ['--accent', '--warn', '--bad'].map((n, i) => { s.style.color = ''; s.style.color = `var(${n})`; const m = (getComputedStyle(s).color.match(/[\d.]+/g) || []).map(Number); return m.length >= 3 ? m.slice(0, 3).map((x) => x / 255) : [[0, 0.9, 1], [1, 0.71, 0.25], [1, 0.3, 0.37]][i]; });
-    s.remove(); return c;
+    s.remove(); colKey = k; return colWas = c;
   }
   function build() {
     el = document.createElement('div');
@@ -34,7 +37,7 @@
       <div class="d3-hud" hidden></div><div class="d3-tip" hidden></div>
       <div class="d3-foot"><span class="d3-how"></span><span>Shape from your game files · © Cloud Imperium</span></div>`;
     const c = el.querySelector('canvas');
-    try { view = window.Holo3D && Holo3D.create(c, { controls: true, solid: true }); } catch (e) { console.warn('3D ship: ' + e.message); }
+    try { view = window.Holo3D && Holo3D.create(c, { controls: true, solid: true, level: window.Perf ? Perf.level : 'high' }); } catch (e) { console.warn('3D ship: ' + e.message); }
     if (!view) { off = true; el = null; return false; }
     el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-d3]'); if (!b) return;
@@ -189,7 +192,15 @@
       const f = await App.call('game.shipFit', { cls: ship.cn || '', name: ship.n, list: parts });
       if (late()) return;
       if (!f) { view.put([]); return; }
-      await Promise.all([...new Set(f.at.map((a) => a[0]))].filter((k) => !view.has(k)).map(async (k) => { const r = await App.call('game.partShape', k); if (!view.has(k)) view.shape(k, r ? bytes(r) : null); }));
+      // read all at once, handed to the graphics card a few at a time, so the app never stands still for them
+      const mineView = view, asked = [...new Set(f.at.map((a) => a[0]))].filter((k) => !view.has(k)).map((k) => [k, App.call('game.partShape', k)]);
+      for (const [, p] of asked) p.catch(() => {});
+      let from = performance.now();
+      for (const [k, p] of asked) {
+        const r = await p; if (view !== mineView) return;
+        if (!view.has(k)) view.shape(k, r ? bytes(r) : null);
+        if (performance.now() - from > 7) { await new Promise((go) => setTimeout(go, 0)); from = performance.now(); if (late() || view !== mineView) return; }
+      }
       if (late()) return;
       const now = performance.now(), at = new Map(parts.map(([q, c]) => [q, c]));
       was = { n: ship.n, at };
@@ -246,5 +257,14 @@
     for (const [k, v] of shapes) if (!v) shapes.delete(k);
     if (slot && slot.isConnected && repaint) repaint();
   }
+  if (POP && window.Perf) Perf.follow();
+  // another level (Settings › Performance): the view is made again, the way that level draws
+  addEventListener('perf-level', () => {
+    if (!el) return;
+    if (gun.on) aim(false);
+    grow(false); const gl = el.querySelector('canvas').getContext('webgl2'); view.stop(); el.remove(); el = null; view = null; shown = ''; listKey = ''; was = null;
+    const x = gl && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
+    if (slot && slot.isConnected) repaint();
+  });
   window.Ship3D = { mount, retry, view: () => view };
 })();

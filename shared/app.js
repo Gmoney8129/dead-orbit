@@ -181,6 +181,7 @@ window.App = (() => {
     AlertVoice.set({ on: false, muted: false, who: 'emma', vol: 0.9, off: [], ...(p.voice || {}) });
     paintVoice();
     paintPicture(p);
+    if (window.Perf) Perf.set(p.perf || 'auto');
     FX.setMotion(p.motion !== false);
     FX.setSound(p.sound !== false);
     FX.setStars(p.stars == null ? 1 : p.stars);

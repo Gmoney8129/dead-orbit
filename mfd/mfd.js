@@ -4,12 +4,14 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const key = new URLSearchParams(location.search).get('k') || '';
   const NG = window.NavGuide, NT = window.NavTime;
-  const PAGES = [['flight', 'Flight'], ['power', 'Power'], ['ship', 'Ship'], ['combat', 'Combat'], ['vitals', 'On foot'], ['route', 'GPS'], ['contract', 'Contract'], ['crew', 'Crew']];
+  const PAGES = [['deck', 'Deck'], ['flight', 'Flight'], ['power', 'Power'], ['ship', 'Ship'], ['combat', 'Combat'], ['vitals', 'On foot'], ['route', 'GPS'], ['contract', 'Contract'], ['crew', 'Crew']];
   // a window opened for one page (right-click a tab, or Dead Orbit's cockpit window) starts on it
   const askedPage = new URLSearchParams(location.search).get('page');
-  let page = (askedPage && PAGES.some((x) => x[0] === askedPage) && askedPage) || localStorage.getItem('mfd.page') || 'flight';
+  let page = (askedPage && PAGES.some((x) => x[0] === askedPage) && askedPage) || localStorage.getItem('mfd.page') || 'deck';
+  if (!PAGES.some((x) => x[0] === page)) page = 'deck'; // 'controls', before the Deck took its place
   let frame = null, status = {}, target = null, conn = false;
-  let buttons = null; // the Controls page's buttons when they're on in Dead Orbit
+  let buttons = null; // the buttons, when they're on in Dead Orbit
+  let favorites = null; // the Deck's own group, the same on every screen (null: never picked)
   const track = NG.tracker();
 
   const n0 = (v) => (v == null || !isFinite(v) ? '—' : Math.round(v).toLocaleString());
@@ -117,7 +119,7 @@
     let w = views[where];
     if (!w) {
       const c = document.createElement('canvas');
-      let h = null; try { h = Holo3D.create(c, { controls: where === 'page' }); } catch (e) { console.warn('3D hologram: ' + e.message); }
+      let h = null; try { h = Holo3D.create(c, { controls: where !== 'rail', clear: true, above: where === 'deck' }); } catch (e) { console.warn('3D hologram: ' + e.message); }
       if (!h) { views.off = true; return draw(); } // no WebGL here: the picture
       w = views[where] = { c, h, id: '' };
     }
@@ -252,8 +254,8 @@
       tile('Time left', val(left != null && left > 0 ? time(left) : '—'));
   }
 
-  // ---- Controls: buttons that press a key in the game (through Dead Orbit, only while the
-  // game is the window in front). Drawn once per set of buttons; only their state changes.
+  // ---- buttons that press a key in the game (through Dead Orbit, only while the game is the window
+  // in front): on the Deck (deck.js) and the Power page. Drawn once; only their state changes.
   const WHY = { notfront: 'Star Citizen isn\'t the window in front.', nokey: 'This button has no keyboard key. Set one in Dead Orbit.', off: 'Buttons are off in Dead Orbit (Locations › Game link).', busy: 'One at a time.', watcher: 'Dead Orbit\'s key helper isn\'t running.', timeout: 'No answer from Dead Orbit.', windows: 'Buttons need Dead Orbit on Windows or Linux.', xdotool: 'On Linux the buttons need xdotool (sudo apt install xdotool, or your distro\'s package).', linux: 'Dead Orbit couldn\'t start its Linux key helper.', key: 'This link is old. Open the new one from Dead Orbit.', id: 'Unknown button.' };
   const btn = (id) => (buttons || []).find((b) => b.id === id);
   // one key button; greyed out when buttons are off in Dead Orbit or the button has no key
@@ -261,12 +263,6 @@
     const b = btn(id);
     return `<button class="key ${cls}" data-key="${esc(id)}" ${!b || b.problem ? 'disabled' : ''}><b>${esc(text || (b ? b.label : id))}</b><small>${esc(!b ? '' : b.problem ? 'no key' : b.keyLabel)}</small></button>`;
   };
-  function controlsHtml() {
-    const groups = {};
-    for (const b of buttons) if (b.page !== 'Power') (groups[b.page] = groups[b.page] || []).push(b); // power keys live on the Power page
-    return Object.entries(groups).map(([g, list]) => tile(g, `<div class="keys">${list.map((b) => `<button class="key" data-key="${esc(b.id)}" ${b.problem ? 'disabled' : ''}><b>${esc(b.label)}</b><small>${esc(b.problem ? 'no key' : b.keyLabel)}</small></button>`).join('')}</div>`, 'wide')).join('') +
-      '<div class="keynote" id="keynote">Presses the key in Star Citizen while it\'s the window in front. Keys come from your game bindings; change them in Dead Orbit › Locations › Game link.</div>';
-  }
   // ---- Power: the weapons / engines / shields pips, the power plant and every system's switch.
   // The game says which systems are on, not how many pips each has: watch those in the cockpit.
   const PIPS = [['Weapons', 'wpn', 'pw_weapons', 'weapons'], ['Engines', 'eng', 'pw_thrusters', 'engines'], ['Shields', 'shd', 'pw_shields', 'shield_generators']];
@@ -296,10 +292,7 @@
     }
   }
   function controlsState(v) {
-    const fl = (v && v.flight) || {}, st = fl.state || {}, se = fl.settings || {}, p = (v && v.power) || null;
-    const av = (a) => !!(a && a.enabled && a.active);
-    const on = { gear: st.gear === 'DEPLOYED' || st.gear === 'DEPLOYING', lights: !!(v && v.lights_on), decoupled: se.coupled ? !av(se.coupled) : false, cruise: av(se.cruise_mode) };
-    if (p) Object.assign(on, { power: !!p.powerplants, pw_thrusters: !!p.engines, pw_shields: !!p.shield_generators, pw_weapons: !!p.weapons });
+    const on = MfdDeck.lit(v, frame);
     for (const el of document.querySelectorAll('[data-key]')) el.classList.toggle('lit', !!on[el.dataset.key]);
   }
   async function pressButton(el) {
@@ -310,6 +303,7 @@
     el.classList.remove('busy');
     el.classList.add(r.ok ? 'done' : 'fail');
     setTimeout(() => el.classList.remove('done', 'fail'), 700);
+    if (page === 'deck') deck.say(r.ok ? '' : WHY[r.why] || 'That didn\'t work.', !r.ok);
     const note = $('keynote');
     if (note) { note.textContent = r.ok ? '' : WHY[r.why] || 'That didn\'t work.'; note.classList.toggle('bad', !r.ok); }
     if (navigator.vibrate) navigator.vibrate(r.ok ? 15 : [30, 40, 30]);
@@ -434,24 +428,30 @@
   }
   setInterval(() => soon(), 15000); // the clock
 
+  const saveFavorites = (list) => {
+    favorites = list;
+    fetch('/favorites?k=' + encodeURIComponent(key), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Dead-Orbit': '1' }, body: JSON.stringify({ list }) }).then((r) => { if (!r.ok) throw 0; }).catch(() => deck.say('Dead Orbit didn\'t save that. Try again.', true));
+  };
+  const deck = MfdDeck.create({ esc, pct, n0, words, holo, shieldLevel, show3d, patchHtml, NG, save: saveFavorites, redraw: () => draw() });
+
   let staticSig = '';
   function draw() {
     // the tabs are drawn once per set (a button replaced mid-tap would lose the tap); only their state changes
-    const pages = buttons ? [...PAGES.slice(0, 2), ['controls', 'Controls'], ...PAGES.slice(2)] : PAGES;
-    // the page you picked stays picked; Controls shows Flight only while there are no buttons
-    const cur = page === 'controls' && !buttons ? 'flight' : page;
+    const pages = PAGES, cur = page;
+    if (document.body.dataset.page !== cur) document.body.dataset.page = cur;
     const sig = pages.map((x) => x[0]).join();
     if ($('tabs').dataset.sig !== sig) { $('tabs').dataset.sig = sig; $('tabs').innerHTML = pages.map(([k, l]) => `<button data-p="${k}">${l}</button>`).join(''); }
     for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.p === cur);
     const v = frame && frame.vehicle && frame.vehicle.state;
     wantModel(v);
     head();
-    rail(v);
+    if (cur !== 'deck') rail(v); // the deck has the whole width
     foot(v);
+    if (cur === 'deck' && conn) { staticSig = ''; return deck.draw($('page'), { v, frame, status, buttons, favorites }); }
     // pages with buttons are drawn once (per set of buttons); then only their lights change
-    if ((cur === 'controls' || cur === 'power') && conn) {
+    if (cur === 'power' && conn) {
       const ssig = cur + JSON.stringify(buttons);
-      if (staticSig !== ssig) { staticSig = ssig; $('page').innerHTML = cur === 'power' ? powerHtml() : controlsHtml(); }
+      if (staticSig !== ssig) { staticSig = ssig; $('page').innerHTML = powerHtml(); }
       powerState(v);
       return controlsState(v);
     }
@@ -464,7 +464,17 @@
     if (cur === 'ship' && v) show3d($('page'), 'page', v);
   }
 
-  $('page').addEventListener('click', (e) => { const b = e.target.closest('[data-key]'); if (b && !b.disabled) pressButton(b); });
+  // hold a button on the Deck: on or off your favorites (letting go then presses nothing)
+  let holdT = null, held = false;
+  $('page').addEventListener('pointerdown', (e) => { held = false; clearTimeout(holdT); const b = page === 'deck' && e.target.closest('.dkey[data-key]'); if (b) holdT = setTimeout(() => { held = true; if (navigator.vibrate) navigator.vibrate(25); deck.star(b.dataset.key); }, 650); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('page').addEventListener(ev, () => clearTimeout(holdT));
+  $('page').addEventListener('contextmenu', (e) => { if (e.target.closest('[data-key]')) e.preventDefault(); });
+  $('page').addEventListener('click', (e) => {
+    if (held) { held = false; return; }
+    if (page === 'deck' && deck.tap(e.target)) return;
+    const b = e.target.closest('[data-key]'); if (b && !b.disabled) pressButton(b);
+  });
+  addEventListener('resize', () => soon());
   const popOut = (p) => window.open(`${location.pathname}?k=${encodeURIComponent(key)}&page=${encodeURIComponent(p)}`, '_blank', 'popup,width=1000,height=560');
   $('head').addEventListener('click', (e) => {
     if (e.target.closest('[data-voice]')) { voiceOn = !voiceOn; localStorage.setItem('mfd.voice', voiceOn ? '1' : '0'); useVoice(); if (voiceOn) AlertVoice.say('on', { force: true }); $('head').dataset.h = ''; head(); return; }
@@ -482,8 +492,9 @@
   const es = new EventSource('/events?k=' + encodeURIComponent(key));
   es.addEventListener('open', () => { conn = true; soon(); });
   es.addEventListener('error', () => { conn = false; soon(); });
-  es.addEventListener('state', (e) => { const s = JSON.parse(e.data); frame = s.frame && s.frame.frames ? s.frame : null; status = s.status || {}; target = s.target; buttons = s.buttons || null; fix(s.location); conn = true; soon(); });
+  es.addEventListener('state', (e) => { const s = JSON.parse(e.data); frame = s.frame && s.frame.frames ? s.frame : null; status = s.status || {}; target = s.target; buttons = s.buttons || null; favorites = s.favorites || null; fix(s.location); conn = true; soon(); });
   es.addEventListener('buttons', (e) => { buttons = JSON.parse(e.data) || null; soon(); });
+  es.addEventListener('favorites', (e) => { favorites = JSON.parse(e.data) || null; soon(); });
   es.addEventListener('telemetry', (e) => { frame = JSON.parse(e.data); track.frame(frame); watch(frame); soon(); });
   es.addEventListener('crew', (e) => { const c = JSON.parse(e.data) || {}; crewSeen(c.crew || []); crew = c.crew || []; timers = c.timers || []; soon(); });
   es.addEventListener('voice', (e) => { appVoice = JSON.parse(e.data) || null; useVoice(); $('head').dataset.h = ''; soon(); });
