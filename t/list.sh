@@ -1,8 +1,5 @@
+export DO_DELAY=14000
+scene native-test-top 0 test wayland 0
+scene xway-test-top 1 test wayland 0
 PROBE=1
 scene xway 1 want wayland 1
-xdg=1; echo "== eavesdrop all"; cat >> $HOME/.config/kwinrc <<E
-[Xwayland]
-XwaylandEavesdrops=All
-E
-dbus-send --session --dest=org.kde.KWin --type=method_call /KWin org.kde.KWin.reconfigure; sleep 1
-scene xway-eaves 1 want wayland 1

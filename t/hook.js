@@ -5,7 +5,7 @@ if (process.env.DO_HOOK) app.whenReady().then(async () => {
   while (!overlay) await wait(200);
   say('mode onX11=' + linuxOnX11 + ' args=' + process.argv.slice(1).join(' '));
   say('displays ' + JSON.stringify(screen.getAllDisplays().map((d) => [d.id === screen.getPrimaryDisplay().id ? 'PRIMARY' : '', d.bounds.x, d.bounds.y, d.bounds.width, d.bounds.height, 'x' + d.scaleFactor])));
-  if (process.env.DO_HOOK === 'test') setTimeout(() => say('Test button -> ' + JSON.stringify(game.overlayTest())), 6000);
+  if (process.env.DO_HOOK === 'test') setTimeout(() => say('Test button -> ' + JSON.stringify(game.overlayTest())), +(process.env.DO_DELAY || 6000));
   let old = '', painted = null;
   for (;;) {
     if (process.env.DO_HOOK !== 'test') overlay.setWant(true);

@@ -1,4 +1,4 @@
-p() { echo "== \$ $*"; timeout 5 "$@" 2>&1 | head -12 | sed 's/^/==    /'; }
+p() { echo "== \$ $*"; KDE_SESSION_VERSION=6 timeout 5 "$@" 2>&1 | head -12 | sed 's/^/==    /'; }
 p kdotool --version
 p kdotool search --name 'Star Citizen'
 p kdotool search --name 'Star Citizen' getwindowgeometry
