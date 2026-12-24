@@ -1,7 +1,8 @@
-scene native-test 0 test wayland 1
+PROBE=1
 scene xway 1 want wayland 1
-scene xway-test 1 test none 1
-echo "Xft.dpi: 139" | xrdb -merge
-scene xway-dpi 1 want wayland 1
-scene xway-dpi-x11game 1 want xcb 1
-scene xway-dpi-top 1 want wayland 0
+xdg=1; echo "== eavesdrop all"; cat >> $HOME/.config/kwinrc <<E
+[Xwayland]
+XwaylandEavesdrops=All
+E
+dbus-send --session --dest=org.kde.KWin --type=method_call /KWin org.kde.KWin.reconfigure; sleep 1
+scene xway-eaves 1 want wayland 1
