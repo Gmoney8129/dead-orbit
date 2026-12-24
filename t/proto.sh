@@ -1,0 +1,1 @@
+X=$(find /usr/share/plasma-wayland-protocols -name fake-input.xml | head -1); wayland-scanner client-header $X /tmp/fake-input.h; wayland-scanner private-code $X /tmp/fake-input.c; echo "-I/tmp /tmp/fake-input.c"
