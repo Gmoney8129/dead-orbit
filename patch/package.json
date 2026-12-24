@@ -1,0 +1,173 @@
+{
+  "name": "dead-orbit",
+  "productName": "Dead Orbit",
+  "version": "1.0.62",
+  "displayVersion": "1.62",
+  "edition": "Experimental 2",
+  "description": "Dead Orbit",
+  "main": "main.js",
+  "author": "Dead Orbit",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable",
+    "dist:dir": "electron-builder --win dir"
+  },
+  "build": {
+    "appId": "com.deadorbit.app",
+    "productName": "Dead Orbit",
+    "electronFuses": {
+      "runAsNode": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "scripts/update-*.js",
+      "scripts/game-version.js",
+      "scripts/game-places.js",
+      "scripts/game-places.json",
+      "scripts/game-wikelo.js",
+      "scripts/game-wikelo.json",
+      "scripts/p4k/*.js",
+      "!src/database/*.db",
+      "!node_modules/@node-llama-cpp/win-x64-cuda/**",
+      "!node_modules/@node-llama-cpp/win-x64-cuda-ext/**",
+      "!node_modules/@node-llama-cpp/win-x64-vulkan/**",
+      "!node_modules/@node-llama-cpp/win-arm64/**"
+    ],
+    "win": {
+      "files": [
+        "main.js",
+        "preload.js",
+        "src/**/*",
+        "scripts/update-*.js",
+        "scripts/game-version.js",
+        "scripts/game-places.js",
+        "scripts/game-places.json",
+        "scripts/game-wikelo.js",
+        "scripts/game-wikelo.json",
+        "scripts/p4k/*.js",
+        "!src/database/*.db",
+        "!node_modules/@node-llama-cpp/win-x64-cuda/**",
+        "!node_modules/@node-llama-cpp/win-x64-cuda-ext/**",
+        "!node_modules/@node-llama-cpp/win-x64-vulkan/**",
+        "!node_modules/@node-llama-cpp/win-arm64/**",
+        "!node_modules/@node-llama-cpp/linux-x64/**"
+      ],
+      "target": "portable",
+      "executableName": "DeadOrbit",
+      "icon": "src/assets/logo/icon.ico",
+      "extraResources": [
+        {
+          "from": "node_modules/onnxruntime-node",
+          "to": "voice/node_modules/onnxruntime-node",
+          "filter": [
+            "package.json",
+            "LICENSE*",
+            "dist/**/*.js",
+            "bin/napi-v6/win32/x64/onnxruntime*"
+          ]
+        }
+      ]
+    },
+    "linux": {
+      "files": [
+        "main.js",
+        "preload.js",
+        "src/**/*",
+        "scripts/update-*.js",
+        "scripts/game-version.js",
+        "scripts/game-places.js",
+        "scripts/game-places.json",
+        "scripts/game-wikelo.js",
+        "scripts/game-wikelo.json",
+        "scripts/p4k/*.js",
+        "!src/database/*.db",
+        "!node_modules/@node-llama-cpp/win-x64-cuda/**",
+        "!node_modules/@node-llama-cpp/win-x64-cuda-ext/**",
+        "!node_modules/@node-llama-cpp/win-x64-vulkan/**",
+        "!node_modules/@node-llama-cpp/win-arm64/**",
+        "!node_modules/@node-llama-cpp/win-x64/**"
+      ],
+      "extraResources": [
+        {
+          "from": "node_modules/onnxruntime-node",
+          "to": "voice/node_modules/onnxruntime-node",
+          "filter": [
+            "package.json",
+            "LICENSE*",
+            "dist/**/*.js",
+            "bin/napi-v6/linux/x64/*"
+          ]
+        }
+      ]
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "src/assets/logo/icon.png"
+    },
+    "portable": {
+      "artifactName": "DeadOrbit.exe"
+    },
+    "directories": {
+      "output": "dist"
+    },
+    "asarUnpack": [
+      "node_modules/node-llama-cpp/**",
+      "node_modules/@node-llama-cpp/**"
+    ],
+    "extraResources": [
+      {
+        "from": "models",
+        "to": "models",
+        "filter": [
+          "*.gguf"
+        ]
+      },
+      {
+        "from": "native/keywatch.exe",
+        "to": "keywatch.exe"
+      },
+      {
+        "from": "models/kokoro-82m",
+        "to": "voice/kokoro-82m",
+        "filter": [
+          "tokenizer.json",
+          "onnx/*.onnx",
+          "voices/*.bin"
+        ]
+      },
+      {
+        "from": "node_modules/onnxruntime-common",
+        "to": "voice/node_modules/onnxruntime-common",
+        "filter": [
+          "package.json",
+          "dist/cjs/**/*.js",
+          "dist/cjs/package.json"
+        ]
+      }
+    ]
+  },
+  "dependencies": {
+    "@fontsource/exo-2": "^5.3.0",
+    "@fontsource/orbitron": "^5.3.0",
+    "node-llama-cpp": "^3.22.4",
+    "sql.js": "^1.17.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@huggingface/transformers": "^4.3.2",
+    "electron": "^41.7.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.25.12",
+    "supabase": "^3.6.0"
+  },
+  "optionalDependencies": {
+    "@node-llama-cpp/win-x64": "^3.22.4",
+    "@node-llama-cpp/linux-x64": "3.22.4"
+  }
+}
