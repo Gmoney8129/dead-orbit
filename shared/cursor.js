@@ -101,6 +101,7 @@ window.ShipCursor = (() => {
     if (!on || e.pointerType === 'touch') return;
     // Right-click: a missile that locks onto the enemy ship nearest the reticle.
     if (e.button === 2) {
+      if (e.target.closest && e.target.closest('nav.tabs [data-go], #rail [data-go]')) return; // a tab's own menu (app.js wireTabMenu)
       inside = true; m.x = e.clientX; m.y = e.clientY; classify(e.target);
       if (textMode) return;
       e.preventDefault(); e.stopImmediatePropagation();

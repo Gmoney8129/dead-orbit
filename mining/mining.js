@@ -126,7 +126,7 @@ Views.mining = (() => {
   let timerList = [], timerClock = null, timerCan = true;
   const hms = (ms) => { const s = Math.max(0, Math.round(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return d ? `${d}d ${h}h ${String(m).padStart(2, '0')}m` : h ? `${h}h ${String(m).padStart(2, '0')}m ${String(x).padStart(2, '0')}s` : `${m}m ${String(x).padStart(2, '0')}s`; };
   async function loadTimers() {
-    try { timerList = ((await App.call('timers.list')) || {}).list || []; timerCan = true; } catch { timerList = []; timerCan = false; }
+    try { timerList = (((await App.call('timers.list')) || {}).list || []).filter((t) => t.kind !== 'timer'); timerCan = true; } catch { timerList = []; timerCan = false; }
     if (root && root.isConnected && st.tab === 'timers') paintTimerList();
   }
   window.addEventListener('timers', () => loadTimers());

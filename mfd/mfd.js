@@ -259,7 +259,7 @@
 
   // ---- buttons that press a key in the game (through Dead Orbit, only while the game is the window
   // in front): on the Deck (deck.js) and the Power page. Drawn once; only their state changes.
-  const WHY = { notfront: 'Star Citizen isn\'t the window in front.', nokey: 'This button has no keyboard key. Set one in Dead Orbit.', off: 'Buttons are off in Dead Orbit (Locations › Game link).', busy: 'One at a time.', watcher: 'Dead Orbit\'s key helper isn\'t running.', timeout: 'No answer from Dead Orbit.', windows: 'Buttons need Dead Orbit on Windows or Linux.', xdotool: 'On Linux the buttons need xdotool (sudo apt install xdotool, or your distro\'s package).', linux: 'Dead Orbit couldn\'t start its Linux key helper.', key: 'This link is old. Open the new one from Dead Orbit.', id: 'Unknown button.' };
+  const WHY = { notfront: 'Star Citizen isn\'t the window in front.', nokey: 'This button has no keyboard key. Set one in Dead Orbit.', off: 'Buttons are off in Dead Orbit (Settings › Game link).', busy: 'One at a time.', watcher: 'Dead Orbit\'s key helper isn\'t running.', timeout: 'No answer from Dead Orbit.', windows: 'Buttons need Dead Orbit on Windows or Linux.', xdotool: 'On Linux the buttons need xdotool (sudo apt install xdotool, or your distro\'s package).', linux: 'Dead Orbit couldn\'t start its Linux key helper.', key: 'This link is old. Open the new one from Dead Orbit.', id: 'Unknown button.' };
   const btn = (id) => (buttons || []).find((b) => b.id === id);
   // one key button; greyed out when buttons are off in Dead Orbit or the button has no key
   const kb = (id, text, cls = '') => {
@@ -278,7 +278,7 @@
       tile('Power plant', `<div class="pips" style="grid-template-columns:auto 1fr;align-items:center;margin-bottom:10px"><div class="pipname">Main power</div><div class="pipstate" data-pstate="powerplants">—</div></div>
         <div class="row-keys">${kb('power', 'Power on / off')}${kb('flightready')}${kb('pw_reset')}${kb('thr_down', 'Throttle −')}${kb('thr_up', 'Throttle +')}${kb('thr_min')}${kb('thr_max')}</div>`, 'wide') +
       tile('Systems', `<div class="list">${SYSTEMS.map(([k, n]) => `<div><span>${n}</span><b data-psys="${k}" class="dim">—</b></div>`).join('')}</div>`, 'wide') +
-      `<div class="keynote" id="keynote">${buttons ? 'Tap + or − to move a pip; Max and Min send them all. The game shares which systems are on, not the pip count: check the pips in your cockpit.' : 'Buttons are off: switch them on in Dead Orbit › Locations › Game link to move pips from here.'}</div>`;
+      `<div class="keynote" id="keynote">${buttons ? 'Tap + or − to move a pip; Max and Min send them all. The game shares which systems are on, not the pip count: check the pips in your cockpit.' : 'Buttons are off: switch them on in Dead Orbit › Settings › Game link to move pips from here.'}</div>`;
   }
   function powerState(v) {
     const p = (v && v.power) || null;

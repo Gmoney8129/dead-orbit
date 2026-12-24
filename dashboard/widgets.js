@@ -14,11 +14,12 @@ window.DashWidgets = (() => {
   const cfg = () => { const d = App.S.prefs.dash || {}; return { widgets: Array.isArray(d.widgets) ? d.widgets : ['next', 'timers', 'online', 'sos'], hidden: d.hidden || [] }; };
   const hm = (ms) => { const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}:${String(x).padStart(2, '0')}`; };
 
-  async function load(force) {
+  // want: the widgets Home shows (src/ui/home/home.js), else this tab's own
+  async function load(force, want) {
     if (!force && Date.now() - loadedAt < 20e3) return;
     loadedAt = Date.now();
-    const ws = cfg().widgets;
-    if (ws.includes('timers')) { try { timers = ((await App.call('timers.list')) || {}).list || []; } catch { timers = []; } }
+    const ws = [...cfg().widgets, ...(want || [])];
+    if (ws.includes('timers')) { try { timers = (((await App.call('timers.list')) || {}).list || []).filter((t) => t.kind !== 'timer'); } catch { timers = []; } }
     if (ws.includes('sos') || ws.includes('crew')) { try { shares = ((await App.call('shares.list')) || {}).list || []; } catch { shares = []; } }
   }
 
@@ -124,5 +125,5 @@ window.DashWidgets = (() => {
     });
   }
 
-  return { html, paint, tick, wire, cfg, load, keepOpen: () => open };
+  return { html, body, paint, tick, wire, cfg, load, keepOpen: () => open };
 })();

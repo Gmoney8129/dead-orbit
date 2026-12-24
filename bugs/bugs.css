@@ -79,3 +79,5 @@
   .bg-right { flex-direction: row; flex-wrap: wrap; align-items: center; }
   .bg-acts { max-width: none; justify-content: flex-start; }
 }
+.bg-kind { display: flex; gap: 6px; margin-bottom: 14px; }
+.bg-card.feature { box-shadow: inset 3px 0 0 var(--accent); }

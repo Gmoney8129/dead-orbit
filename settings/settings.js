@@ -95,6 +95,7 @@ Views.settings = (() => {
 
           ${window.LookPanels ? LookPanels.fontSoundPanel(p) : ''}
 
+          ${web ? '' : GameLink.html()}
           ${!web && ['win32', 'linux'].includes(App.S.boot.platform) && window.OverlayLook ? OverlayLook.html() : ''}
 
           ${web ? '' : GameFolder.html()}
@@ -337,6 +338,10 @@ Views.settings = (() => {
     if (!web) { wireHelper(savePrefs); wireDiscord(); }
     if (window.OverlayLook) OverlayLook.wire(root);
     GameFolder.wire(root);
+    if (!web) GameLink.wire(root);
+    // App.go('settings', { panel: 'gamelink' }): straight to that panel, once
+    const want = App.S.params && App.S.params.panel && root.querySelector('#' + CSS.escape(App.S.params.panel));
+    if (want) { App.S.params = {}; for (const ms of [60, 400]) setTimeout(() => want.isConnected && want.scrollIntoView({ block: 'start' }), ms); } // again once the panels above have loaded
     if (window.LookPanels) LookPanels.wire(root, savePrefs);
     if (window.StyleStudio) StyleStudio.wire(root, savePrefs);
     UI.$$('[data-thgroup]', root).forEach((b) => b.addEventListener('click', () => { group = b.dataset.thgroup; root.querySelector('.theme-grid').dataset.group = group; UI.$$('[data-thgroup]', root).forEach((x) => x.classList.toggle('on', x === b)); }));

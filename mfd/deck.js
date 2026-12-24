@@ -100,7 +100,7 @@ window.MfdDeck = (() => {
         return `<button class="dkey ${b.problem ? 'nokey' : ''}" data-key="${id}">${svg(ICON[id])}${name}<small>${esc(b.problem ? 'no key yet' : b.keyLabel)}</small></button>`;
       };
       g.style.gridTemplateColumns = `repeat(${cols}, 1fr)`; g.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
-      g.innerHTML = !buttons ? `<div class="dempty"><b>Buttons are off</b>Switch them on in Dead Orbit: Locations › Game link › Second screen › Buttons.</div>` : ids.length ? ids.slice(at * per, (at + 1) * per).map(cell).join('') : '<div class="dempty"><b>No favorites yet</b>Hold any button to add it here, or press Edit.</div>';
+      g.innerHTML = !buttons ? `<div class="dempty"><b>Buttons are off</b>Switch them on in Dead Orbit: Settings › Game link › Buttons.</div>` : ids.length ? ids.slice(at * per, (at + 1) * per).map(cell).join('') : '<div class="dempty"><b>No favorites yet</b>Hold any button to add it here, or press Edit.</div>';
       el.querySelector('.dnav').innerHTML = `<button data-pg="-1" ${at ? '' : 'disabled'}>‹ Back</button><span>${at + 1} / ${pages}</span><button data-pg="1" ${at < pages - 1 ? '' : 'disabled'}>Next ›</button>${buttons && (group === 'fav' || edit) ? `<button data-edit class="${edit ? 'on' : ''}">${edit ? 'Done' : 'Edit'}</button>` : ''}`;
     }
     function say(text, bad) { note = [text, !!bad]; clearTimeout(noteT); noteT = setTimeout(() => { note = ['', false]; api.redraw(); }, 5000); const n = document.querySelector('.dnote'); if (n) { n.textContent = text; n.classList.toggle('bad', !!bad); } }

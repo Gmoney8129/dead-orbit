@@ -140,5 +140,5 @@ window.OverlayLook = (() => {
     });
   }
 
-  return { html, wire };
+  return { html, wire, reload: () => load().then(paint) };
 })();

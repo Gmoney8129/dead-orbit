@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.64.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.65.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.65](#whats-new-in-165): a Home tab with a timer, calculator and notepad, tabs in their own window, a cockpit window key, feature requests
 - [What's new in 1.64](#whats-new-in-164): the Mauler's beam and Stingers, the Firebird's missile storm
 - [What's new in 1.63](#whats-new-in-163): every starship cursor is now a real Star Citizen ship
 - [What's new in 1.62](#whats-new-in-162): the Discord link on the sign-in screen, the overlay on Wayland fixed
@@ -83,6 +84,17 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.65
+
+This version was built from a crew member's list of requests.
+
+- **Home.** A new first tab made of cards: buttons for the cockpit window, the AI and the in-game helper, the game's live readings, the newest lines of your game log, the next mission, who's online, and a button for every tab. **Edit layout** lets you drag cards around, change how wide they are, take them off and add others. To open Dead Orbit on it, pick Home under Settings › Tab Bar › Open on start.
+- **Tools on Home.** A **timer** (type `10m` or `1h 30m`, or press 5, 10, 15, 30 minutes or 1 hour; it tells you over the game too), a **calculator** (`96 * 1,450 - 12%`, `1.5m + 250k`, `15% of 200`) and a **notepad** that saves as you type, only on your PC. "Set a timer for 20 minutes" in the AI starts one here.
+- **Any tab in its own window.** Right-click a tab and pick **Open in its own window**, Ctrl+click it, or press ⧉ next to it on Home. Each window remembers where you put it.
+- **A key for the cockpit window.** **Ctrl+Shift+J**, also in the game, opens a cockpit window; press it again for another one. Change it in Settings › Game link › Hotkeys for each card.
+- **Game link settings are in Settings now.** The overlay, its cards and hotkeys, the Linux choices, the phone link and its buttons moved from Locations › Game link to **Settings › Game link**. Your live readings, your spot and directions stay in Locations.
+- **Ask for a feature.** Bug Reports has a **Request a feature** button, and a list of what the crew asked for.
 
 ## What's new in 1.64
 
@@ -647,12 +659,12 @@ Unpack `DeadOrbit-linux-x64.tar.gz`, open a terminal in the `DeadOrbit` folder a
   - openSUSE: `sudo zypper install xprop xwininfo xdotool`
 - **The game in Borderless or Windowed mode.**
 - **Game not found?** Open **Settings › Star Citizen Folder** and choose your Wine prefix (the folder with `drive_c` in it) or the game's `LIVE` folder. (1.55 and later.)
-- If a tool is missing, **Locations › Game link** says which one. `README-LINUX.txt` in the download has the same instructions.
-- **If the overlay still doesn't show:** press **Test: show it for 10 s** in Locations › Game link. If you see the cards, drawing works and Dead Orbit isn't finding the game's window: the line under "On Linux" says which window it saw in front, and **Can't find the game? Show it over the whole main screen while the game runs** is the fallback. If you see nothing (or a black box), turn on your desktop's window effects (compositing).
+- If a tool is missing, **Settings › Game link** says which one. `README-LINUX.txt` in the download has the same instructions.
+- **If the overlay still doesn't show:** press **Test: show it for 10 s** in Settings › Game link. If you see the cards, drawing works and Dead Orbit isn't finding the game's window: the line under "On Linux" says which window it saw in front, and **Can't find the game? Show it over the whole main screen while the game runs** is the fallback. If you see nothing (or a black box), turn on your desktop's window effects (compositing).
 
 Also good to know:
 
-- X11 and Wayland desktops both work. On Wayland, Dead Orbit runs natively; for the overlay, turn on **Overlay on Wayland** in Locations › Game link and Dead Orbit restarts on XWayland, like the game. If its window can't start there, it turns that off by itself and starts natively again. Steam Deck Game Mode is best effort.
+- X11 and Wayland desktops both work. On Wayland, Dead Orbit runs natively; for the overlay, turn on **Overlay on Wayland** in Settings › Game link and Dead Orbit restarts on XWayland, like the game. If its window can't start there, it turns that off by itself and starts natively again. Steam Deck Game Mode is best effort.
 - The see-through overlay needs your desktop's window effects (compositing) on, or it shows as a black box. GNOME, KDE, Cinnamon and most others have them on already. GNOME may keep a full-screen game above the overlay: if so, use Windowed mode.
 - Ubuntu 24.04 and newer: if Dead Orbit closes straight away, run the one-time `chrome-sandbox` fix in `README-LINUX.txt`.
 - LAN sync (same network only) needs UDP port 47801 and TCP port 47810 open in your firewall. Internet sync with an invite code needs nothing.

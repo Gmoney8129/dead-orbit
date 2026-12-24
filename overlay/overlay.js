@@ -247,7 +247,7 @@
         : q.state === 'ALIGNING' ? `<div>Spooling ${Math.round((q.spool || 0) * 100)}% · calibrated ${Math.round((q.calibration || 0) * 100)}%</div><div class="bar"><b style="width:${Math.round((q.spool || 0) * 100)}%"></b></div>` : '<div>Cooling down</div>';
       out.push(card('qt', 'Quantum', dest, body));
     }
-    // telemetry cards: on only when turned on (Locations › Game link, a card key, Show all, a profile)
+    // telemetry cards: on only when turned on (Settings › Game link, a card key, Show all, a profile)
     if (status.state === 'connected' || frame) {
       if (c.flight === true) out.push(flightCard(v, r));
       if (c.ship === true) out.push(shipCard(v));

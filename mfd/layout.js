@@ -194,7 +194,7 @@
       const has = new Set(b.items.map((i) => i.w)), keys = (c.buttons || []).filter((k) => !k.problem);
       const chip = (id, name) => `<button type="button" data-my="add" data-id="${esc(id)}" class="${has.has(id) ? 'on' : ''}">${has.has(id) ? '✓' : '+'} ${esc(name)}</button>`;
       const top = addEl.scrollTop;
-      addEl.innerHTML = GROUPS.map(([g, name]) => `<h4>${name}</h4><div>${g === 'key' ? (keys.length ? keys.map((k) => chip('key:' + k.id, k.label)).join('') : '<p>Switch on Buttons in Dead Orbit › Locations › Game link to put them here.</p>') : LIST.filter((x) => x[1] === g).map((x) => chip(x[0], x[2])).join('')}</div>`).join('');
+      addEl.innerHTML = GROUPS.map(([g, name]) => `<h4>${name}</h4><div>${g === 'key' ? (keys.length ? keys.map((k) => chip('key:' + k.id, k.label)).join('') : '<p>Switch on Buttons in Dead Orbit › Settings › Game link to put them here.</p>') : LIST.filter((x) => x[1] === g).map((x) => chip(x[0], x[2])).join('')}</div>`).join('');
       addEl.scrollTop = top;
     }
     let sayT = 0; const say = (t) => { sayEl.textContent = t; sayEl.hidden = !t; clearTimeout(sayT); sayT = setTimeout(() => { sayEl.hidden = true; }, 3000); };

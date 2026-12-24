@@ -3,6 +3,9 @@ window.Views = {};
 
 window.App = (() => {
   const { $, $$, esc, icons, initials, toast } = UI;
+  // ?solo=<tab>: this page is one tab in a window of its own (App.tabWindow, main.js openTabWin). It shows
+  // that tab only; pop-ups, sounds and every other screen stay with the main window.
+  const SOLO = (/^[a-z]{2,20}$/.exec(new URLSearchParams(location.search).get('solo') || '') || [''])[0];
   const S = {
     boot: null,
     me: null,
@@ -76,6 +79,7 @@ window.App = (() => {
     paintUnread();
     setRequestBadge(S.requestsNew);
     refreshBugBadge();
+    if (SOLO) return;
     checkAnnouncements();
     rainbowNews();
   }
@@ -232,20 +236,21 @@ window.App = (() => {
       ShipCursor.set(p.shipCursor !== false);
     }
     if (window.QuickBar) QuickBar.paint();
-    if (window.Music) Music.init();
+    if (window.Music && !SOLO) Music.init();
     UI.fmt.setClock24(!!p.clock24);
   }
 
   // ---------- The tab bar: order and hidden tabs from Settings, drag to reorder ----------
-  const TABS = [['dashboard', 'Events'], ['countdown', 'Countdown'], ['supplies', 'Supplies'], ['comms', 'Comms'], ['requests', 'Requests'], ['challenges', 'Challenges'], ['bugs', 'Bug Reports'], ['mining', 'Mining'],
+  const TABS = [['home', 'Home'], ['dashboard', 'Events'], ['countdown', 'Countdown'], ['supplies', 'Supplies'], ['comms', 'Comms'], ['requests', 'Requests'], ['challenges', 'Challenges'], ['bugs', 'Bug Reports'], ['mining', 'Mining'],
     ['shipyard', 'Ships'], ['parts', 'Parts'], ['finder', 'Find It'], ['dps', 'DPS'], ['fleet', 'My Fleet'], ['trade', 'Trade'], ['locations', 'Locations'], ['hangar', 'Exec Hangar'], ['wikelo', 'Wikelo'], ['crafting', 'Crafting'], ['blueprints', 'Blueprints'], ['gamelog', 'Game Log'], ['settings', 'Settings']];
   // Game Log reads Star Citizen's log file: the desktop app only.
   const DESKTOP_ONLY = new Set(['gamelog']);
   const shown = (id) => !(DESKTOP_ONLY.has(id) && S.boot && S.boot.platform === 'web');
-  // Saved order first, then any tab added since (so new tabs always show up).
+  // Saved order first, then any tab added since (so new tabs always show up); Home goes in front.
   function tabOrder() {
     const saved = (S.prefs.tabOrder || []).filter((id) => TABS.some(([t]) => t === id));
-    return [...saved, ...TABS.map(([t]) => t).filter((t) => !saved.includes(t))].filter(shown);
+    const rest = TABS.map(([t]) => t).filter((t) => !saved.includes(t));
+    return [...rest.filter((t) => t === 'home'), ...saved, ...rest.filter((t) => t !== 'home')].filter(shown);
   }
   function paintTabs() {
     const hidden = new Set(S.prefs.hiddenTabs || []);
@@ -324,6 +329,40 @@ window.App = (() => {
     };
     nav.addEventListener('pointerup', end);
     nav.addEventListener('pointercancel', end);
+  }
+
+  // ---------- A tab in a window of its own (desktop): right-click a tab, Ctrl+click it, or ⧉ on Home ----------
+  const canWindow = (id) => !!(id && id !== 'launch' && Views[id] && !SOLO && S.boot && S.boot.platform !== 'web');
+  function tabWindow(id) { if (canWindow(id)) call('app.tabWindow', id).catch(() => {}); }
+  function wireTabMenu() {
+    let menu = null;
+    const close = () => { if (menu) { menu.remove(); menu = null; } };
+    const tabOf = (e) => { const b = e.target.closest && e.target.closest('nav.tabs [data-go], #rail [data-go]'); return b && canWindow(b.dataset.go) ? b : null; };
+    document.addEventListener('contextmenu', (e) => {
+      close();
+      const b = tabOf(e);
+      if (!b) return;
+      e.preventDefault();
+      const id = b.dataset.go;
+      menu = document.createElement('div');
+      menu.className = 'tab-menu';
+      menu.setAttribute('role', 'menu');
+      menu.innerHTML = '<button role="menuitem" data-mopen>Open</button><button role="menuitem" data-mwin>Open in its own window</button>';
+      document.body.appendChild(menu);
+      const r = menu.getBoundingClientRect(), at = e.clientX || e.clientY ? [e.clientX, e.clientY] : [b.getBoundingClientRect().left, b.getBoundingClientRect().bottom]; // the menu key has no pointer
+      menu.style.left = Math.max(6, Math.min(at[0], innerWidth - r.width - 6)) + 'px';
+      menu.style.top = Math.max(6, Math.min(at[1], innerHeight - r.height - 6)) + 'px';
+      menu.addEventListener('click', (x) => { const own = x.target.closest('[data-mwin]'), here = x.target.closest('[data-mopen]'); close(); if (own) tabWindow(id); else if (here) go(id); });
+      menu.addEventListener('keydown', (x) => {
+        const l = [...menu.querySelectorAll('button')], i = l.indexOf(document.activeElement);
+        if (x.key === 'Escape') { x.stopPropagation(); close(); b.focus(); }
+        if (x.key === 'ArrowDown' || x.key === 'ArrowUp') { x.preventDefault(); l[(i + 1) % l.length].focus(); }
+      });
+      menu.querySelector('button').focus({ preventScroll: true });
+    });
+    document.addEventListener('pointerdown', (e) => { if (menu && !menu.contains(e.target)) close(); }, true);
+    addEventListener('blur', close);
+    document.addEventListener('click', (e) => { const b = (e.ctrlKey || e.metaKey) && tabOf(e); if (b) { e.preventDefault(); e.stopPropagation(); tabWindow(b.dataset.go); } }, true);
   }
 
   // ---------- Online / Offline ----------
@@ -408,6 +447,7 @@ window.App = (() => {
   const RAIL = [
     ['@search', 'Search everything (Ctrl+K)', icons.search],
     ['@ai', 'Ask the AI (Ctrl+J)', icons.ai],
+    ['home', 'Home', icons.home],
     ['dashboard', 'Mission Control', icons.dashboard],
     ['countdown', 'Navigation Display', icons.countdown],
     ['supplies', 'Cargo Manifest', icons.supplies],
@@ -501,6 +541,7 @@ window.App = (() => {
 
   let leaving = false;
   async function go(view, params = {}) {
+    if (SOLO && view !== SOLO) { window.orbit.call('helper.openMain', view, params).catch(() => {}); return; } // the main window's job
     if (view === 'launch') return Launch.open(params.id || (focusEvent() || {}).id);
     if (!Views[view] || leaving) return;
     const root = $('#view');
@@ -572,6 +613,10 @@ window.App = (() => {
   }
 
   function wire() {
+    // a tab's own window stays quiet: the main window shows and says these
+    const toast = SOLO ? () => {} : UI.toast;
+    const FX = SOLO ? { ...window.FX, cue: () => {} } : window.FX;
+    const AlertVoice = SOLO ? { ...window.AlertVoice, say: () => {} } : window.AlertVoice;
     window.orbit.on('changed', scheduleReload);
     { const b = document.getElementById('va-btn'); if (b) b.onclick = muteVoice; }
     // muted or changed with the in-game key
@@ -588,6 +633,7 @@ window.App = (() => {
     // refinery timers (src/logic/timers): Mining refreshes its list; a finished one pops up
     window.orbit.on('timers', (x) => {
       window.dispatchEvent(new CustomEvent('timers', { detail: x }));
+      if (x && x.done && x.done.kind === 'timer') { FX.cue('timers'); toast(x.title, x.body, 'alert', () => go('home'), 10000, true); return; }
       if (x && x.done) { FX.cue('timers'); AlertVoice.say('refinery'); toast(x.title, x.body, 'alert', () => go('mining', { tab: 'timers' }), 10000, true); }
     });
     // "Open in …" pressed in the in-game helper.
@@ -620,7 +666,7 @@ window.App = (() => {
     });
     // the game's readings (Locations › Game link): hull, shields, ground, oxygen, said out loud
     const flying = FlightWatch.create((text, level, line) => { if (line) AlertVoice.say(line); });
-    window.orbit.on('telemetry', flying);
+    if (!SOLO) window.orbit.on('telemetry', flying);
     window.orbit.on('gamelog', (g) => { if (S.view === 'gamelog' && Views.gamelog.onLog) Views.gamelog.onLog(g); });
     window.orbit.on('request', (r) => {
       if (S.view === 'requests') { const v = Views.requests; if (v && v.refresh) v.refresh(); if (r.kind === 'new') call('requests.seen').catch(() => {}); }
@@ -677,8 +723,7 @@ window.App = (() => {
     $('#presence-btn').addEventListener('click', togglePresence);
     $('#discord-btn').innerHTML = UI.icons.discord;
     $('#discord-btn').addEventListener('click', openDiscord);
-    wireTabDrag();
-    wireTabScroll();
+    if (!SOLO) { wireTabDrag(); wireTabScroll(); wireTabMenu(); }
     // Someone's heartbeat arrived (or ours changed): refresh the dots, not the whole screen.
     window.orbit.on('presence', refreshPresence);
     setInterval(refreshPresence, 30e3); // others drop to offline when their heartbeat goes stale
@@ -693,6 +738,7 @@ window.App = (() => {
   async function boot() {
     // Room for the desktop window buttons (not in the phone/web app).
     if (!document.body.classList.contains('web')) document.body.classList.add(navigator.userAgent.includes('Mac') ? 'mac' : 'win');
+    if (SOLO) { document.body.classList.add('solo'); document.title = `${(TABS.find(([t]) => t === SOLO) || RAIL.find((r) => r && r[0] === SOLO) || [0, 'Dead Orbit'])[1]} · Dead Orbit`; }
     $('#brand-logo').innerHTML = UI.logo(0.72, 'brand');
     paintRail();
     $('#view').innerHTML = '<div class="loader"><div class="planet"></div><div class="ring"></div></div><p class="boot-step" id="boot-step" hidden></p>';
@@ -711,7 +757,7 @@ window.App = (() => {
       wire();
       stepped('your crew data');
       await load();
-      const start = S.prefs.startTab;
+      const start = SOLO && Views[SOLO] ? SOLO : S.prefs.startTab;
       stepped('the first tab (' + (start && Views[start] ? start : 'dashboard') + ')');
       await go(start && Views[start] ? start : 'dashboard');
       clearTimeout(slow);
@@ -720,7 +766,7 @@ window.App = (() => {
       if (S.boot && S.boot.platform === 'linux') window.orbit.call('game.linuxXwayland').then((x) => {
         if (!x || !x.failed || x.chosen) return;
         try { if (localStorage.getItem('xw-told') === '1') return; localStorage.setItem('xw-told', '1'); } catch {}
-        toast('Overlay on Wayland turned off', 'Dead Orbit’s window couldn’t start on XWayland on this PC, so it runs natively on Wayland again. The overlay is off; the rest works.', 'info', () => go('locations'), 12000);
+        toast('Overlay on Wayland turned off', 'Dead Orbit’s window couldn’t start on XWayland on this PC, so it runs natively on Wayland again. The overlay is off; the rest works.', 'info', () => go('settings', { panel: 'gamelink' }), 12000);
       }).catch(() => {});
     } catch (e) {
       clearTimeout(slow);
@@ -731,7 +777,7 @@ window.App = (() => {
       const t = $('#boot-tab'); if (t) t.onclick = () => go('dashboard').catch((x) => UI.toast('Dashboard', x.message, 'error'));
       return;
     }
-    setTimeout(linkReminder, LINK_REMIND_AFTER);
+    if (!SOLO) setTimeout(linkReminder, LINK_REMIND_AFTER);
   }
 
   // Joined the crew with just the invite code: after 5 minutes in the app, remind them to
@@ -768,5 +814,5 @@ window.App = (() => {
   addEventListener('DOMContentLoaded', boot);
 
   return { S, call, can, go, load, reload: scheduleReload, focusEvent, linkLeft, linkReminder, userName, applyPrefs, applyStyle, themeNow, setPicture: (d) => { bgPic = d || null; paintPicture(S.prefs); }, paintBadge, paintUnread, setRequestBadge, refreshBugBadge, recentErrors: () => errors.slice(),
-    TABS, tabOrder, paintTabs, isOnline, lastSeen, paintPresence, DISCORD_URL, openDiscord, DONATE_URL, openDonate };
+    TABS, tabOrder, paintTabs, tabWindow, SOLO, isOnline, lastSeen, paintPresence, DISCORD_URL, openDiscord, DONATE_URL, openDonate };
 })();
