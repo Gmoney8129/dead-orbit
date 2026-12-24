@@ -368,11 +368,12 @@ window.App = (() => {
   const DISCORD_URL = 'https://discord.gg/G2WUBvhUda';
   const DONATE_URL = 'https://www.paypal.com/pool/9vioxWbB61';
   // In the person's own browser (main.js lists which addresses may open).
-  function openLink(url) {
-    if (S.boot && S.boot.platform === 'web') window.open(url, '_blank', 'noopener');
+  // platform: from the locked screen, where nothing else has loaded yet
+  function openLink(url, platform = S.boot && S.boot.platform) {
+    if (platform === 'web') window.open(url, '_blank', 'noopener');
     else call('app.openUrl', url).catch(() => {});
   }
-  const openDiscord = () => openLink(DISCORD_URL);
+  const openDiscord = (platform) => openLink(DISCORD_URL, typeof platform === 'string' ? platform : undefined);
   const openDonate = () => openLink(DONATE_URL);
 
   function paintBadge() {

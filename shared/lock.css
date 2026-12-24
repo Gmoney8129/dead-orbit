@@ -15,3 +15,9 @@ body.locked #toasts { z-index: 95; }
 .lock-box .btn-secondary, .lock-box form .btn-ghost { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .lock-box .btn-secondary svg, .lock-box .btn-ghost svg { flex: none; width: 15px; height: 15px; }
 .lock-box .j-saved { text-align: left; margin: 12px 0 0; }
+.lock-discord { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; align-items: center; margin: 16px 0 4px; padding: 14px 16px; text-align: left; border-radius: 12px; border: 1px solid rgba(88, 101, 242, 0.55); background: rgba(88, 101, 242, 0.12); }
+.lock-discord .ld-ic { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: #aab4ff; background: rgba(88, 101, 242, 0.22); }
+.lock-discord .ld-ic svg { width: 20px; height: 20px; }
+.lock-discord p { margin: 3px 0 0; font-size: 13px; color: var(--muted); }
+.lock-discord .btn-secondary { grid-column: 1 / -1; justify-content: center; margin: 10px 0 0; color: #dfe3ff; border-color: rgba(120, 132, 255, 0.8); background: rgba(88, 101, 242, 0.32); }
+.lock-discord .btn-secondary:hover { background: rgba(88, 101, 242, 0.5); }

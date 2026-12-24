@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.61.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.62.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.62](#whats-new-in-162): the Discord link on the sign-in screen, the overlay on Wayland fixed
 - [What's new in 1.61](#whats-new-in-161): real capital ships as your cursor, Super Donors, 63 themes, Style Studio, Looks
 - [What's new in 1.59](#whats-new-in-159): a control deck for your tablet or phone, smoother 3D ships, Low / Medium / High performance
 - [What's new in 1.58](#whats-new-in-158): voice alerts with real voices, doors that open, pop out and shoot the 3D ship
@@ -80,6 +81,12 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.62
+
+- **No invite code yet?** The sign-in screen, on the computer and the phone, now has a **Join the Discord** button. Type `/code` in the Dead Orbit Discord and the bot sends you a code only you can see.
+- **Linux on Wayland: "Overlay on Wayland" no longer crashes the app.** The choice reached only the graphics part of the app, which then crashed over and over with no window. Dead Orbit now starts itself again on XWayland, so `--ozone-platform=x11` by hand is no longer needed.
+- **Linux: clicks go through the overlay to the game again** after it is shown, moved or resized. (The Linux fixes are not tried on a real Linux PC yet.)
 
 ## What's new in 1.61
 

@@ -9,6 +9,13 @@ window.LockScreen = (() => {
     + field('Password', p + '-pw', `type="password" autocomplete="${fresh ? 'new-password' : 'current-password'}" placeholder="At least 6 characters" data-need`);
   const code = (p) => `<div class="field"><label for="${p}-code">Invite code</label><textarea class="holo invite-code" id="${p}-code" rows="3" placeholder="DORB-…" data-need></textarea></div>`;
 
+  // No code yet: the crew's Discord gives one (/code there answers only the person who asks).
+  const discordBox = () => `<div class="lock-discord">
+      <span class="ld-ic">${UI.icons.discord}</span>
+      <div><b>Don't have a code yet?</b><p>Join the Dead Orbit Discord and type <b>/code</b> there. The bot sends you an invite code that only you can see.</p></div>
+      <button class="btn-secondary" type="button" data-discord>${UI.icons.discord}<span>Join the Discord</span></button>
+    </div>`;
+
   function joinForm() {
     return `<form data-do="join">
       ${code('lk')}
@@ -51,8 +58,8 @@ window.LockScreen = (() => {
         ${l.known ? `<p>Dead Orbit opens for signed-in crew only. Sign in to <b>${esc(l.crewName || 'your crew')}</b>.</p>
         <form data-do="signin">${login('ls')}<div class="lock-go">${primary(`${icons.link} Sign in`, 'type="submit"')}</div></form>
         ${resetForm(false)}
-        <details class="j-saved" ${l.removed ? 'open' : ''}><summary>Join with an invite code</summary>${joinForm()}</details>`
-        : `<p>Dead Orbit opens for signed-in crew only. Ask your crew for an invite code.</p>${joinForm()}${resetForm(true)}`}
+        <details class="j-saved" ${l.removed ? 'open' : ''}><summary>Join with an invite code</summary>${discordBox()}${joinForm()}</details>`
+        : `<p>Dead Orbit opens for signed-in crew only. You need an invite code to join.</p>${discordBox()}${joinForm()}${resetForm(true)}`}
         <details class="j-saved"><summary>Start a new crew</summary>
           <p class="side-note">Needs your own free Supabase project: the Internet Setup guide explains each step. Copy the setup SQL into its SQL Editor and run it, then fill this in.</p>
           <form data-do="setup">
@@ -108,6 +115,7 @@ window.LockScreen = (() => {
     on('#lk-check', check);
     on('#lk-out', out);
     on('#lk-sql', copySql);
+    el.querySelectorAll('[data-discord]').forEach((b) => b.addEventListener('click', () => App.openDiscord(lock.platform)));
     el.querySelectorAll('form').forEach((f) => { f.noValidate = true; f.addEventListener('submit', (e) => { e.preventDefault(); submit(f); }); });
     if (kind === 'update') update(lock);
     const first = el.querySelector('form input, form textarea');
