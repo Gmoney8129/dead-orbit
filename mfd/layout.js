@@ -89,16 +89,16 @@
         const p = NT.fromLatLon(s.body, s.lat, s.lon, 0), lt = NT.at(s.body, Date.now(), p), near = NT.nearest(s.body, p, 1)[0], age = Math.round((Date.now() - s.fixAt) / 60000);
         return `<div class="v">${esc(s.body)}</div>` + row(`${Math.abs(s.lat).toFixed(3)}° ${s.lat >= 0 ? 'N' : 'S'}`, `${Math.abs(s.lon).toFixed(3)}° ${s.lon >= 0 ? 'E' : 'W'}`) +
           (lt && lt.local != null ? row('Local time', NT.clock(lt.local) + ' · ' + esc(lt.phase)) : '') + (r.ground != null ? row('Above ground', n0(r.ground) + ' m') : '') + (near ? row('Nearest', `${esc(near.p.n)} · ${km(near.km)}`) : '') +
-          `<div class="sub">${c.track.moved > 0.05 ? `Estimated, ${km(c.track.moved)} since /showlocation` : age ? age + ' min ago' : 'Just now'}</div>`;
+          `<div class="sub">${s.stale ? 'Before your quantum travel' : c.track.moved > 0.05 ? `Estimated, ${km(c.track.moved)} since /showlocation` : age ? age + ' min ago' : 'Just now'}</div>`;
       },
       nav() {
         const d = c.d, t = c.target;
         if (!t) return none('No directions set. Say “take me to …” to Dead Orbit, or press “Directions over the game” on a place.');
         const name = `<div class="v">${esc(t.name)}</div>`;
-        if (!d || d.state === 'nofix') return name + `<div class="sub">On ${esc(t.body)}. Type /showlocation to start.</div>`;
-        if (d.state === 'otherbody') return name + `<div class="sub">On ${esc(d.body)}, you’re at ${esc(d.from)}. Quantum there first.</div>`;
+        if (!d) return name + `<div class="sub">On ${esc(t.body)}. Type /showlocation to start.</div>`;
+        if (d.state !== 'route') return name + window.NavGuide.steps(d).map(([a, b, z, q], i) => `<div class="sub step ${q ? 'qtm' : ''}">${i + 1}. ${esc(a)} <b>${q ? '⌖ ' : ''}${esc(b)}</b> ${esc(z)}</div>`).join('') + `<div class="sub">${window.NavGuide.hint(d)}</div>`;
         if (d.arrived) return name + '<div class="sub">You’re there.</div>';
-        return name + row('Distance', km(d.km)) + row('Head', `${Math.round(d.bearing)}° ${d.compass}`) + (d.turn == null ? '' : row('Turn', turnText(d))) + row('ETA', time(d.eta));
+        return name + row('Distance', km(d.km)) + row('Head', `${Math.round(d.bearing)}° ${d.compass}`) + (d.turn == null ? '' : row('Turn', turnText(d))) + row('ETA', time(d.eta)) + (d.refix ? '<div class="sub step">Estimated: type <b>/showlocation</b> again for the exact way.</div>' : '') + (d.faster ? `<div class="sub step qtm">Faster: quantum to <b>⌖ ${esc(d.faster.name)}</b></div>` : '');
       },
       marker() {
         const d = c.d; if (!c.target) return none('No directions set');

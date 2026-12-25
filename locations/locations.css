@@ -63,6 +63,10 @@
 .nv-near { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .nv-near > small { width: 100%; color: var(--muted); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; }
 .nv-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* the closest quantum marker: purple, like quantum travel on the overlay */
+.mn-chip.nv-qt { color: #d9c6ff; border-color: #b48cff; background: rgba(180, 140, 255, 0.18); font-weight: 700; }
+.mn-chip.nv-qt:hover { background: rgba(180, 140, 255, 0.32); }
+.nv-qtk { color: #cdb4ff; font-style: normal; }
 .nv-acts input { flex: 1; min-width: 160px; }
 .nv-more { margin: 10px auto; display: block; }
 

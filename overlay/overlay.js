@@ -183,7 +183,7 @@
     const c = prefs.cards || {};
     const out = [];
     const r = NG.readings(frame);
-    const spot = track.spot;
+    const spot = track.spot, sure = spot && !spot.stale ? spot : null;
     // where you are
     if (c.location !== false && spot) {
       if (spot.inSpace) {
@@ -192,7 +192,7 @@
         const lt = NT.at(spot.body, Date.now(), NT.fromLatLon(spot.body, spot.lat, spot.lon, Math.max(0, spot.alt || 0)));
         const near = NT.nearest(spot.body, NT.fromLatLon(spot.body, spot.lat, spot.lon, 0), 1)[0];
         const age = Math.round((Date.now() - spot.fixAt) / 60000);
-        const est = track.moved > 0.05 ? `estimated, ${km(track.moved)} flown since` : age ? `${age} min ago` : 'just now';
+        const est = spot.stale ? 'before your quantum travel' : track.moved > 0.05 ? `estimated, ${km(track.moved)} flown since` : age ? `${age} min ago` : 'just now';
         out.push(card('', spot.body, est,
           `<div class="row"><span>${deg(spot.lat, 'N', 'S')}</span><span>${deg(spot.lon, 'E', 'W')}</span></div>` +
           `<div class="row dim"><span>${lt && lt.local != null ? 'Local ' + NT.clock(lt.local) + ' · ' + esc(lt.phase) : ''}</span><span>${r.ground != null ? Math.round(r.ground).toLocaleString() + ' m AGL' : ''}</span></div>` +
@@ -204,8 +204,12 @@
     const d = NG.directions(spot, target, frame);
     if (c.nav !== false && target) {
       let body;
-      if (!d || d.state === 'nofix') body = `<div class="big">${esc(target.name)}</div><div class="dim">On ${esc(target.body)}. Type /showlocation in chat to start the directions.</div>`;
-      else if (d.state === 'otherbody') body = `<div class="big">${esc(target.name)}</div><div class="dim">It's on ${esc(d.body)}; you're at ${esc(d.from)}. Quantum to ${esc(d.body)} first, then /showlocation.</div>`;
+      if (!d) body = `<div class="big">${esc(target.name)}</div><div class="dim">On ${esc(target.body)}. Type /showlocation in chat to start the directions.</div>`;
+      else if (d.state !== 'route') {
+        // not on that planet or moon yet: which marker to quantum to, and the way from there
+        body = `<div class="big">${esc(target.name)}</div>` + NG.steps(d).map(([a, b, z, q], i) => `<div class="step ${q ? 'qtm' : ''}">${i + 1}. ${esc(a)} <b>${q ? '⌖ ' : ''}${esc(b)}</b> ${esc(z)}</div>`).join('') +
+          `<div class="${d.state === 'stale' ? 'step fix' : 'dim'}">${NG.hint(d)}</div>`;
+      }
       else if (d.arrived) {
         // you made it: the directions clear by themselves after a minute there (or now with the clear key)
         if (!arrivedAt || arrivedFor !== target.at) { arrivedAt = Date.now(); arrivedFor = target.at; }
@@ -218,6 +222,8 @@
         body = `<div class="row"><span class="big">${km(d.km)}</span>${d.turn == null ? '' : `<span class="arrow" style="transform:rotate(${Math.round(d.turn)}deg)"><svg viewBox="0 0 20 20"><path d="M10 1 L18 18 L10 13.5 L2 18 Z"/></svg></span>`}</div>` +
           `<div class="row"><span>Head ${Math.round(d.bearing)}° ${d.compass}</span><span>${esc(turn)}</span></div>` +
           `<div class="row dim"><span>${esc(target.name)}</span><span>${d.eta != null ? 'ETA ' + time(d.eta) : ''}</span></div>` +
+          (d.faster ? `<div class="step qtm">Faster: quantum to <b>⌖ ${esc(d.faster.name)}</b>${d.faster.self ? '' : `, ${km(d.faster.km)} from it`}</div>` : '') +
+          (d.refix ? `<div class="step fix">Close, but this is an estimate after ${km(spot.moved)} of flying. Type <b>/showlocation</b> again for the exact way.</div>` : '') +
           // on foot the game sends no heading: say how to follow it with the visor's compass
           (!r.inVehicle ? `<div class="dim">On foot: face <b>${Math.round(d.bearing)}° ${d.compass}</b> on your visor's compass. Type /showlocation again to update the distance.</div>` : '');
       }
@@ -228,8 +234,8 @@
     // refinery timers
     if (c.timers !== false) { const tc = timersCard(); if (tc) out.push(tc); }
     // SOS calls (always), then crew members sharing where they are
-    if (crewSos.length) out.unshift(sosCard(spot, r));
-    if (c.crew !== false && crewLive.length) out.push(crewCard(spot, r));
+    if (crewSos.length) out.unshift(sosCard(sure, r));
+    if (c.crew !== false && crewLive.length) out.push(crewCard(sure, r));
     // no destination yet: say how to get directions, so the overlay never looks dead
     if (c.nav !== false && !target && (status.state === 'connected' || spot)) {
       const hk = String(prefs.helperKey || '').replace(/Control/g, 'Ctrl').replace(/CapsLock|Capslock/g, 'Caps Lock');

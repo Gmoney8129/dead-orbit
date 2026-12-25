@@ -45,30 +45,42 @@
     };
   }
 
-  // A tracker: fix(fromGame result) sets the spot, frame(telemetry) moves it on.
+  // A tracker: fix(fromGame result) sets the spot, frame(telemetry) moves it on: spot.moved is how far (km), so
+  // how much of it is an estimate. Quantum travel can't be followed: the spot is stale after it (spot.went: where to).
   function tracker() {
-    let spot = null, last = 0, moved = 0;
+    let spot = null, last = 0, moved = 0, prev = null;
     return {
       fix(loc) {
+        prev = null;
         if (!loc || loc.inSpace || !loc.body) { spot = loc && loc.inSpace ? { ...loc } : null; last = 0; moved = 0; return spot; }
         spot = { body: loc.body, sys: loc.sys, lat: loc.lat, lon: loc.lon, alt: loc.alt, fixAt: loc.t || Date.now(), at: loc.t || Date.now() };
         last = 0; moved = 0;
         return spot;
       },
       frame(f, now = Date.now()) {
-        if (!spot || spot.inSpace) return spot;
+        const q = spot && f && f.vehicle && f.vehicle.state && f.vehicle.state.quantum;
+        if (q && q.state === 'TRAVELING') { spot = { ...spot, stale: true, went: (q.destination && q.destination.name) || spot.went || '' }; prev = null; last = 0; return spot; }
+        if (!spot || spot.inSpace || spot.stale) return spot;
         const r = readings(f);
-        const dt = last ? Math.min(2, (now - last) / 1000) : 0;
-        last = now;
-        if (r.heading == null || !r.inVehicle || r.landed || dt <= 0) return spot;
+        // the time between two readings by the game's own clock (when it says), not by when they got here
+        const t = +(f && f.header && f.header.game_time_unix_ms) || now;
+        const dt = last ? (t - last) / 1000 : 0;
+        if (last && dt === 0) return spot; // the same frame again
+        last = t;
+        if (r.heading == null || !r.inVehicle || r.landed) { prev = null; return spot; }
         const gs = Math.sqrt(Math.max(0, r.speed * r.speed - r.vs * r.vs)); // m/s along the ground
+        const here = { n: gs * Math.cos(r.heading * RAD), e: gs * Math.sin(r.heading * RAD) }, was = prev || here;
+        prev = here;
         const b = window.NavTime && window.NavTime.body(spot.body);
-        if (!b || !b.r || gs < 0.5) return spot;
-        const km = (gs * dt) / 1000;
+        if (!b || !b.r || dt <= 0) return spot;
+        // halfway between the two readings, so turns, braking and a missed second don't add up
+        const n = (here.n + was.n) / 2, e = (here.e + was.e) / 2, v = Math.hypot(n, e);
+        if (v < 0.5) return spot;
+        const km = (v * Math.min(15, dt)) / 1000;
         const alt = r.altitude != null ? r.altitude / 1000 : spot.alt;
-        const to = travel(b.r + Math.max(0, alt || 0), spot.lat, spot.lon, r.heading, km);
+        const to = travel(b.r + Math.max(0, alt || 0), spot.lat, spot.lon, mod(Math.atan2(e, n) * DEG, 360), km);
         moved += km;
-        spot = { ...spot, lat: to.lat, lon: to.lon, alt: alt != null ? alt : spot.alt, at: now };
+        spot = { ...spot, lat: to.lat, lon: to.lon, alt: alt != null ? alt : spot.alt, at: now, moved };
         return spot;
       },
       get spot() { return spot; },
@@ -76,21 +88,70 @@
     };
   }
 
-  // Directions from a spot to a target { name, body, p } with the current readings.
+  // The quantum part of the way to a target: { self: true } when it has a marker itself, else the closest
+  // marker { name, km, bearing, compass } with how far and which way to fly from there. null: none on that body.
+  function hop(target) {
+    const NT = window.NavTime, tb = target && target.p && NT.body(target.body);
+    if (!tb || !tb.r) return null;
+    const p = NT.place(target.name);
+    if (p && p.b === tb.n && NT.isQt(p)) return { name: p.n, self: true };
+    const n = NT.qtNear(tb, target.p, target.name);
+    if (!n) return null;
+    const a = NT.latLon(tb, n.p.p), z = NT.latLon(tb, target.p), rt = route(tb.r, a.lat, a.lon, z.lat, z.lon);
+    return { name: n.p.n, km: rt.km, bearing: rt.bearing, compass: compass(rt.bearing) };
+  }
+  let lastHop = null; // the overlay asks many times a second: work it out once for each target
+  function hopFor(target) {
+    const k = [target.name, target.body, target.p].join('|');
+    if (!lastHop || lastHop.k !== k) lastHop = { k, h: hop(target) };
+    return lastHop.h;
+  }
+  const kmText = (k) => (k < 1 ? Math.round(k * 1000) + ' m' : k < 100 ? k.toFixed(1) + ' km' : Math.round(k).toLocaleString() + ' km');
+  // What to do before the arrow can take over (no spot yet, in space, on another planet), one line each:
+  // [before, bold part, after, is it a quantum target]
+  function steps(d) {
+    if (!d || d.state === 'route') return [];
+    const out = [], q = d.qt;
+    if (d.jump) out.push(['Jump to', d.jump, d.gate ? `through the ${d.gate}` : '', false]);
+    const there = q && d.went && window.NavTime.norm(d.went) === window.NavTime.norm(q.name); // you just quantum travelled to it
+    if (q && q.self) { if (!there) out.push(['Quantum to', q.name, '', true]); }
+    else if (q) out.push(...(there ? [] : [['Quantum to', q.name, '', true]]), [there ? 'From here fly' : 'Then fly', kmText(q.km), `heading ${Math.round(q.bearing) % 360}° ${q.compass} to ${d.name}`, false]);
+    else out.push(['Quantum to', d.body, '', true], ['Then fly down to', d.name, '', false]);
+    return out;
+  }
+
+  // ...and what makes the arrow start.
+  const hint = (d) => (d.state === 'nofix' ? 'Already there? Type /showlocation in chat and the arrow takes over.' : d.state === 'stale' ? 'You used quantum travel: type /showlocation again and the arrow takes over.' : 'When you arrive, type /showlocation in chat and the arrow takes over.');
+
+  // Directions from a spot to a target { name, body, p } with the current readings. state: 'nofix' (no
+  // spot yet), 'stale' (quantum travel since), 'space', 'otherbody' (these have steps() and hint()) or
+  // 'route' (the arrow; `faster` when quantum travel to a marker near the place beats flying all the way;
+  // `refix` when you're close but the spot is an estimate: a fresh /showlocation for the last bit).
   function directions(spot, target, f) {
     if (!target) return null;
     const NT = window.NavTime;
     const tb = NT && NT.body(target.body);
     if (!tb) return null;
     const tll = NT.latLon(tb, target.p);
-    const out = { name: target.name, body: tb.n, targetAlt: tll.alt };
-    if (!spot || spot.inSpace) return { ...out, state: 'nofix' };
+    const qt = hopFor(target);
+    const out = { name: target.name, body: tb.n, targetAlt: tll.alt, qt, went: (spot && spot.went) || '' };
+    if (spot && spot.stale && !spot.inSpace) return { ...out, state: 'stale' };
+    if (spot && !spot.stale && spot.sys && tb.sys && spot.sys !== tb.sys) {
+      out.jump = tb.sys;
+      const g = NT.place(`${tb.sys} Gateway (${spot.sys})`);
+      if (g) out.gate = `${tb.sys} Gateway`;
+    }
+    if (!spot) return { ...out, state: 'nofix' };
+    if (spot.inSpace) return { ...out, state: 'space', from: spot.near ? spot.near.name : '' };
     if (NT.norm(spot.body) !== NT.norm(tb.n)) return { ...out, state: 'otherbody', from: spot.body };
     const rt = route(tb.r || 1, spot.lat, spot.lon, tll.lat, tll.lon);
     const r = readings(f);
     const gs = Math.sqrt(Math.max(0, r.speed * r.speed - r.vs * r.vs));
     const turn = r.heading == null ? null : mod(rt.bearing - r.heading + 180, 360) - 180; // + = turn right
-    return { ...out, state: 'route', km: rt.km, bearing: rt.bearing, compass: compass(rt.bearing), turn, eta: gs > 5 ? (rt.km * 1000) / gs : null, arrived: rt.km < 0.25 };
+    // far off, or up in orbit: a marker much closer to it than you are is the quick way
+    const faster = qt && rt.km > 100 && (qt.self || qt.km < rt.km / 2) ? qt : null;
+    const refix = (spot.moved || 0) > 5 && rt.km < 15;
+    return { ...out, state: 'route', faster, refix, km: rt.km, bearing: rt.bearing, compass: compass(rt.bearing), turn, eta: gs > 5 ? (rt.km * 1000) / gs : null, arrived: rt.km < 0.25 && !refix };
   }
 
   // Ground warnings from the readings: the most urgent one, or ''.
@@ -147,5 +208,5 @@
     target(spot) { const NT = window.NavTime, b = spot && NT.body(spot.body); return b ? { name: spot.name, body: b.n, sys: b.sys, p: spot.p } : null; },
   };
 
-  window.NavGuide = { route, travel, compass, readings, tracker, directions, warning, bookmarks };
+  window.NavGuide = { route, travel, compass, readings, tracker, hop, steps, hint, directions, warning, bookmarks };
 })();

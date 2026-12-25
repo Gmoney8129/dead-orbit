@@ -234,16 +234,18 @@
     }
     const d = NG.directions(track.spot, target, frame);
     if (!target) h += '<div class="empty">No directions set. In Dead Orbit, pick a place in Locations and press "Directions over the game" (or ➤ on a saved spot).</div>';
-    else if (!d || d.state === 'nofix') h += tile('Directions to ' + target.name, '<div class="sub">Type /showlocation in the game\'s chat to start.</div>', 'wide');
-    else if (d.state === 'otherbody') h += tile('Directions to ' + target.name, `<div class="sub">It's on ${esc(d.body)}; your last spot was on ${esc(d.from)}. Quantum there first.</div>`, 'wide');
+    else if (!d) h += tile('Directions to ' + target.name, '<div class="sub">Type /showlocation in the game\'s chat to start.</div>', 'wide');
+    else if (d.state !== 'route') h += tile('Directions to ' + target.name, NG.steps(d).map(([a, b, z, q], i) => `<div class="sub step ${q ? 'qtm' : ''}">${i + 1}. ${esc(a)} <b>${q ? '⌖ ' : ''}${esc(b)}</b> ${esc(z)}</div>`).join('') + `<div class="sub">${NG.hint(d)}</div>`, 'wide');
     else {
       h += tile('Distance', val(km(d.km)) + `<div class="sub">${esc(target.name)}</div>`, 'half') +
         tile('Head', val(Math.round(d.bearing) + '°', d.compass)) +
         tile('Turn', `<span class="big-arrow" style="transform:rotate(${d.turn || 0}deg)">▲</span><div class="sub">${d.turn == null ? '' : Math.abs(d.turn) < 3 ? 'Straight on' : (d.turn > 0 ? 'Right ' : 'Left ') + Math.round(Math.abs(d.turn)) + '°'}</div>`) +
-        tile('ETA', val(time(d.eta)));
+        tile('ETA', val(time(d.eta))) +
+        (d.refix ? tile('Estimate', '<div class="sub step">You\'re close, but this is an estimate since your last fix. Type <b>/showlocation</b> again for the exact way.</div>', 'wide') : '') +
+        (d.faster ? tile('Faster', `<div class="sub step qtm">Quantum to <b>⌖ ${esc(d.faster.name)}</b>${d.faster.self ? '' : `, ${km(d.faster.km)} from it`}</div>`, 'wide') : '');
     }
     const sp = track.spot;
-    if (sp && !sp.inSpace) h += tile('Your spot', `<div class="v" style="font-size:22px">${esc(sp.body)}</div><div class="sub">${sp.lat.toFixed(3)}°, ${sp.lon.toFixed(3)}°${track.moved > 0.05 ? ' · estimated, ' + km(track.moved) + ' flown since /showlocation' : ''}</div>`, 'wide');
+    if (sp && !sp.inSpace) h += tile('Your spot', `<div class="v" style="font-size:22px">${esc(sp.body)}</div><div class="sub">${sp.lat.toFixed(3)}°, ${sp.lon.toFixed(3)}°${sp.stale ? ' · before your quantum travel' : track.moved > 0.05 ? ' · estimated, ' + km(track.moved) + ' flown since /showlocation' : ''}</div>`, 'wide');
     return h;
   }
 
@@ -344,7 +346,7 @@
     if (!x.text) return { where: 'no /showlocation yet', way: '' };
     const k = x.text + x.at;
     if (!crewWhereCache.has(k)) { let w = null; try { w = NT.fromGame(x.text, x.at, x.system || undefined); } catch {} crewWhereCache.set(k, w); }
-    const w = crewWhereCache.get(k), spot = track.spot, r = NG.readings(frame);
+    const w = crewWhereCache.get(k), spot = track.spot && !track.spot.stale ? track.spot : null, r = NG.readings(frame);
     if (!w) return { where: 'not on the maps', way: '' };
     if (w.inSpace) return { where: w.near ? `in space · ${km(w.near.km)} from ${esc(w.near.name)}` : 'in space', way: '' };
     const same = spot && !spot.inSpace && String(spot.body).toLowerCase() === String(w.body).toLowerCase();

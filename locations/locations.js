@@ -232,7 +232,6 @@ Views.locations = (() => {
     const pos = p ? p.p : N.fromLatLon(b, pick.lat, pick.lon, 0);
     const a = p ? N.at(p, T()) : N.at(b.n, T(), pos);
     const ll = N.latLon(b, pos);
-    const near = N.nearest(b, pos, 5, (x) => !p || x.n !== p.n);
     const rows = [];
     if (a && a.riseAt) rows.push(['Next starrise', `${UI.fmt.time(a.riseAt)} your time · in ${span(a.riseAt - T())} · local ${N.clock(a.rise)}`], ['Next starset', `${UI.fmt.time(a.setAt)} your time · in ${span(a.setAt - T())} · local ${N.clock(a.set)}`], ['Daylight', `${Math.round(a.light * 60)} of every ${Math.round(b.day * 60)} min`]);
     rows.push(['Latitude, longitude', `${ll.lat.toFixed(3)}°, ${ll.lon.toFixed(3)}°`], ['x, y, z', pos.map((v) => v.toFixed(2)).join(', ') + ' km']);
@@ -240,7 +239,7 @@ Views.locations = (() => {
       <div class="nv-spot-h"><div><b>${p ? esc(p.n) : 'Spot on ' + esc(b.n)}</b><small>${p ? esc(p.t) + ' · ' : ''}${esc(b.n)}${when ? ` · at ${esc(new Date(when).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))}` : ''}</small></div><button class="nv-x" data-spotclose title="Close">✕</button></div>
       <div class="nv-spot-b"><div class="nv-time big" data-spottime>${a && !a.inSpace ? `<b class="nv-clock">${N.clock(a.local)}</b><span class="nv-ph ${PHASE_CLASS(a.phase)}">${esc(a.phase)}</span>` : '<span class="nv-ph space">In space</span>'}</div>
       <div class="nv-kv">${rows.map(([k, v]) => `<small>${esc(k)}</small><span>${esc(v)}</span>`).join('')}</div></div>
-      ${near.length ? `<div class="nv-near"><small>Nearest places</small>${near.map((x) => `<button class="mn-chip nv-sm" data-open="${esc(x.p.n)}">${esc(x.p.n)} · ${x.km < 10 ? x.km.toFixed(1) : Math.round(x.km)} km</button>`).join('')}</div>` : ''}
+      ${nearHtml(b, pos, p, 5)}
       <div class="nv-acts">${p ? '' : `<input data-spotname placeholder="Name this spot"/><button class="btn-secondary" data-savespot>Save spot</button>`}<button class="btn-secondary" data-spotcoords>Use as coordinates</button><button class="btn-secondary" data-navpick>Directions over the game</button>${p ? `<button class="btn-secondary" data-from="${esc(p.n)}">Distance from here</button>` : ''}</div>
     </div>`;
   }
@@ -301,6 +300,16 @@ Views.locations = (() => {
     </div>`;
   }
 
+  // The nearest places as chips. For a spot without a quantum marker the closest one you can quantum to
+  // comes first in its own colour, also when it isn't among the nearest.
+  function nearHtml(b, pos, p, count = 6) {
+    const ll = N.latLon(b, pos), q = p && (N.isQt(p) || N.offGround(p, b, ll)) ? null : N.qtNear(b, pos, p && p.n);
+    const near = N.nearest(b, pos, count, (x) => (!p || x.n !== p.n) && !(q && x.n === q.p.n));
+    const km = (x) => `${x.km < 10 ? x.km.toFixed(1) : Math.round(x.km)} km`;
+    if (!q && !near.length) return '';
+    return `<div class="nv-near"><small>Nearest places${q ? ' · <i class="nv-qtk">⌖ closest you can quantum to</i>' : ''}</small>${q ? `<button class="mn-chip nv-sm nv-qt" data-open="${esc(q.p.n)}" title="The closest quantum marker: quantum here first, then fly the rest">⌖ ${esc(q.p.n)} · ${km(q)}</button>` : ''}${near.map((x) => `<button class="mn-chip nv-sm" data-open="${esc(x.p.n)}">${esc(x.p.n)} · ${km(x)}</button>`).join('')}</div>`;
+  }
+
   function detailHtml(p) {
     const b = N.body(p.b);
     const a = N.at(p, T());
@@ -309,11 +318,11 @@ Views.locations = (() => {
     if (p.p) rows.push(['Position on ' + (b ? b.n : p.b), `x ${p.p[0]}, y ${p.p[1]}, z ${p.p[2]} km`]);
     if (a && a.riseAt) rows.push(['Next starrise', `${UI.fmt.time(a.riseAt)} your time (in ${span(a.riseAt - T())}) · local ${N.clock(a.rise)}`], ['Next starset', `${UI.fmt.time(a.setAt)} your time (in ${span(a.setAt - T())}) · local ${N.clock(a.set)}`], ['Daylight', `${(a.light * 60).toFixed(0)} min of each ${Math.round(b.day * 60)} min day`]);
     if (p.in) rows.push(['Inside', p.in]);
-    rows.push(['Quantum marker', p.qt || /Q/.test(p.s || '') ? 'Yes' : 'Not listed']);
-    const near = p.p && b && b.r ? N.nearest(b, p.p, 6, (x) => x.n !== p.n) : [];
+    const hop = navable(p) && window.NavGuide ? NavGuide.hop({ name: p.n, body: p.b, p: p.p }) : null;
+    rows.push(['Quantum marker', N.isQt(p) ? 'Yes: quantum straight to it' : hop ? `None here. Quantum to ${hop.name}, then fly ${fmtKm(hop.km)} heading ${Math.round(hop.bearing) % 360}° ${hop.compass}` : 'Not listed']);
     return `<div class="nv-detail">
       <div class="nv-kv">${rows.map(([k, v]) => `<small>${esc(k)}</small><span>${esc(String(v))}</span>`).join('')}</div>
-      ${near.length ? `<div class="nv-near"><small>Nearest places</small>${near.map((x) => `<button class="mn-chip nv-sm" data-open="${esc(x.p.n)}">${esc(x.p.n)} · ${x.km < 10 ? x.km.toFixed(1) : Math.round(x.km)} km</button>`).join('')}</div>` : ''}
+      ${p.p && b && b.r ? nearHtml(b, p.p, p) : ''}
       <div class="nv-acts">
         <button class="btn-secondary" data-from="${esc(p.n)}">Distance from here</button>
         <button class="btn-secondary" data-to="${esc(p.n)}">Distance to here</button>
@@ -354,10 +363,9 @@ Views.locations = (() => {
     const pos = coordPos(), b = N.body(coords.body);
     if (!pos || !b) { el.innerHTML = '<p class="hint">Enter the numbers above.</p>'; return; }
     const ll = N.latLon(b, pos);
-    const near = N.nearest(b, pos, 6);
     el.innerHTML = `<div class="nv-cbox"><div class="nv-time big" data-ctime>${timeCell(b.n, pos)}</div>
       <div class="nv-kv"><small>Latitude / longitude</small><span>${ll.lat.toFixed(3)}°, ${ll.lon.toFixed(3)}°</span><small>x, y, z</small><span>${pos.map((v) => v.toFixed(3)).join(', ')} km</span><small>Height</small><span>${ll.alt.toFixed(2)} km</span></div>
-      ${near.length ? `<div class="nv-near"><small>Nearest places</small>${near.map((x) => `<button class="mn-chip nv-sm" data-open="${esc(x.p.n)}">${esc(x.p.n)} · ${x.km < 10 ? x.km.toFixed(1) : Math.round(x.km)} km</button>`).join('')}</div>` : ''}
+      ${nearHtml(b, pos)}
       <div class="nv-acts"><input data-c="name" placeholder="Name this spot" value="${esc(coords.name)}"/><button class="btn-secondary" data-savecoords>Save spot</button></div></div>`;
   }
 
@@ -580,9 +588,10 @@ Views.locations = (() => {
     App.call('game.setTarget', t).then((x) => { game.target = x; paintHere(); UI.toast(x ? 'Directions set' : 'Directions cleared', x ? `${x.name} on ${x.body}. They show over the game while you fly (Borderless or Windowed mode).` : ''); if (st.tool === 'game') paintTool(); }).catch((e) => UI.toast('Directions', e.message, 'error'));
   }
   // where you are on a planet or moon (the /showlocation fix, moved on as you fly), for the map's "You" pin
-  const meSpot = () => { const s = track && track.spot; return s && !s.inSpace && s.body && Number.isFinite(s.lat) ? { body: s.body, lat: s.lat, lon: s.lon } : null; };
+  const meSpot = () => { const s = track && track.spot; return s && !s.inSpace && !s.stale && s.body && Number.isFinite(s.lat) ? { body: s.body, lat: s.lat, lon: s.lon } : null; };
   function fixFrom(l) {
     game.loc = l ? N.fromGame(l.text, l.at, l.system || undefined) : null;
+    game.at = (l && l.system) || '';
     if (track) track.fix(game.loc);
     paintHere();
   }
@@ -648,6 +657,15 @@ Views.locations = (() => {
       </div>
       <p class="hint">Speed, heading, altitude and the rest come from the game's own <b>Game Telemetry</b>, which only programs on this PC can read. Dead Orbit only reads it; it never touches the game. Thanks to VerseGuide (verseguide.com) for documenting /showlocation and Game Telemetry.</p>`;
   }
+  // A fix taken at a place the game names: how far it is from where our map has that place (how exact both are)
+  function placeCheck(l) {
+    if (l.stale || (track && track.moved > 0.05)) return '';
+    const names = String(game.at || '').split(' / ').reverse(), p = names.map((x) => N.place(x)).find((x) => x && x.p && N.norm(x.b) === N.norm(l.body));
+    const b = p && N.body(p.b);
+    if (!b || !window.NavGuide) return '';
+    const ll = N.latLon(b, p.p), r = NavGuide.route(b.r, l.lat, l.lon, ll.lat, ll.lon);
+    return `<small>The game says you're at</small><span>${esc(p.n)}: ${fmtKm(r.km)} from its spot on the map</span>`;
+  }
   function paintGameLive() {
     game.paintAt = Date.now();
     const el = root && root.querySelector('#nv-game-live');
@@ -669,12 +687,14 @@ Views.locations = (() => {
       if (where && where.length) rows.push(['Where', where.map((x) => x.name || x.id).join(' › ')]);
       h += `<div class="nv-kv">${rows.map(([k, x]) => `<small>${esc(k)}</small><span>${esc(x)}</span>`).join('')}</div>`;
     }
+    if (Math.abs(s.clockOff || 0) > 1000) h += `<p class="hint">This PC's clock is ${(Math.abs(s.clockOff) / 1000).toFixed(1)} s ${s.clockOff < 0 ? 'fast' : 'slow'}. Your spot is timed by the game's clock instead, so it stays right.</p>`;
     h += '</div>';
     // directions
     if (game.target) {
       const d = window.NavGuide ? NavGuide.directions(track && track.spot, game.target, f) : null;
-      const line = !d || d.state === 'nofix' ? 'Type /showlocation in the game to start the directions.' : d.state === 'otherbody' ? `It's on ${d.body}; your last spot was on ${d.from}.` : d.arrived ? "You're there." : `${fmtKm(d.km)} · head ${Math.round(d.bearing)}° ${d.compass}${d.eta != null ? ' · ETA ' + fmtS(d.eta) : ''}`;
-      h += `<div class="nv-cbox"><div class="nv-row-h"><b>Directions to ${esc(game.target.name)}</b> <small class="hint">${esc(game.target.body)}</small></div><div>${esc(line)}</div><div class="nv-acts"><button class="btn-secondary" data-navclear>Clear directions</button></div></div>`;
+      const steps = d && d.state !== 'route' ? NavGuide.steps(d).map(([a, x, z, q], i) => `<div class="${q ? 'nv-qtk' : ''}">${i + 1}. ${esc(a)} <b>${q ? '⌖ ' : ''}${esc(x)}</b> ${esc(z)}</div>`).join('') : d && d.faster ? `<div class="nv-qtk">Faster: quantum to <b>⌖ ${esc(d.faster.name)}</b>${d.faster.self ? '' : `, ${fmtKm(d.faster.km)} from it`}</div>` : '';
+      const line = !d ? 'Type /showlocation in the game to start the directions.' : d.state !== 'route' ? NavGuide.hint(d) : d.arrived ? "You're there." : `${fmtKm(d.km)} · head ${Math.round(d.bearing)}° ${d.compass}${d.eta != null ? ' · ETA ' + fmtS(d.eta) : ''}${d.refix ? ' · an estimate: type /showlocation again for the exact way' : ''}`;
+      h += `<div class="nv-cbox"><div class="nv-row-h"><b>Directions to ${esc(game.target.name)}</b> <small class="hint">${esc(game.target.body)}</small></div>${steps}<div>${esc(line)}</div><div class="nv-acts"><button class="btn-secondary" data-navclear>Clear directions</button></div></div>`;
     }
     el.innerHTML = h;
     const sp = root.querySelector('#nv-game-spot');
@@ -685,11 +705,11 @@ Views.locations = (() => {
       else {
         const pos = N.fromLatLon(l.body, l.lat, l.lon, Math.max(0, l.alt || 0));
         const near = N.nearest(l.body, N.fromLatLon(l.body, l.lat, l.lon, 0), 4);
-        const moved = track && track.moved > 0.05 ? ` <small class="hint">(estimated: ${fmtKm(track.moved)} flown since)</small>` : '';
+        const moved = l.stale ? ' <small class="hint">(before your quantum travel)</small>' : track && track.moved > 0.05 ? ` <small class="hint">(estimated: ${fmtKm(track.moved)} flown since)</small>` : '';
         sp.innerHTML = `<div class="nv-time big">${timeCell(l.body, pos)}</div>
-          <div class="nv-kv"><small>Planet or moon</small><span>${esc(l.body)}${moved}</span><small>Latitude, longitude</small><span>${l.lat.toFixed(4)}°, ${l.lon.toFixed(4)}°</span><small>Height</small><span>${(l.alt || 0).toFixed(2)} km</span></div>
+          <div class="nv-kv"><small>Planet or moon</small><span>${esc(l.body)}${moved}</span><small>Latitude, longitude</small><span>${l.lat.toFixed(4)}°, ${l.lon.toFixed(4)}°</span><small>Height</small><span>${(l.alt || 0).toFixed(2)} km</span>${placeCheck(l)}</div>
           ${near.length ? `<div class="nv-near"><small>Nearest places</small>${near.map((x) => `<button class="mn-chip nv-sm" data-open="${esc(x.p.n)}">${esc(x.p.n)} · ${fmtKm(x.km)}</button>`).join('')}</div>` : ''}
-          <div class="nv-acts"><button class="btn-secondary" data-gshow>Show on the map</button><button class="btn-secondary" data-gsave>Save spot</button></div>`;
+          ${l.stale ? '' : '<div class="nv-acts"><button class="btn-secondary" data-gshow>Show on the map</button><button class="btn-secondary" data-gsave>Save spot</button></div>'}`;
       }
     }
   }
@@ -749,7 +769,7 @@ Views.locations = (() => {
       return;
     }
     if (d.gshow != null || d.gme != null || d.gsave != null) {
-      const l = track && track.spot && !track.spot.inSpace ? track.spot : null;
+      const l = track && track.spot && !track.spot.inSpace && !track.spot.stale ? track.spot : null;
       const b = l && N.body(l.body);
       if (!b) return;
       if (d.gsave != null) {
@@ -931,6 +951,7 @@ Views.locations = (() => {
   const BM = window.NavGuide && NavGuide.bookmarks;
   const refreshSpots = () => { spots = load('nav.spots', []); if (!root || !root.isConnected) return; paintFlat(); if (st.tool === 'saved') paintTool(); };
   async function myFix() {
+    if (track && track.spot && track.spot.stale) return { stale: true }; // quantum travel since: that spot is history
     const s = meSpot();
     if (s) return s;
     try { const x = await App.call('game.status'); const l = x && x.location; if (l && l.text) { fixFrom(l); return meSpot() || game.loc; } } catch {}
@@ -945,21 +966,22 @@ Views.locations = (() => {
     const f = await myFix();
     if (id === 'mark') {
       if (!f) return note('No spot yet: type /showlocation in chat, then press it again.');
+      if (f.stale) return note('You used quantum travel since your last /showlocation: type it again, then press this again.');
       if (f.inSpace) return note('You’re in space: bookmarks are spots on planets and moons. /showlocation on the ground, then press it again.');
       const s = BM.add(f);
       if (!s) return note('That spot could not be saved.');
       refreshSpots();
       UI.toast('Bookmark saved', `${s.name} is in Locations › Saved spots.`);
-      return note(`★ Bookmarked: ${s.name}${keys.goto ? `. ${kn(keys.goto)} gives directions to it.` : ''}`);
+      return note(`★ Bookmarked: ${s.name}${track && track.moved > 1 ? ' (estimated: type /showlocation first for the exact spot)' : ''}${keys.goto ? `. ${kn(keys.goto)} gives directions to it.` : ''}`);
     }
     let cur = null;
     try { cur = ((await App.call('game.status')) || {}).target; } catch {}
-    const s = BM.next(cur && cur.name, f && !f.inSpace ? f.body : '');
+    const s = BM.next(cur && cur.name, f && !f.inSpace ? f.body || '' : '');
     if (!s) return note(`No bookmarks yet${keys.mark ? `: ${kn(keys.mark)} saves where you are` : ''}.`);
     try { game.target = await App.call('game.setTarget', BM.target(s)); } catch (e) { return note(e.message); }
     let how = '';
     const b = N.body(s.body);
-    if (f && !f.inSpace && b && N.norm(f.body) === N.norm(b.n) && window.NavGuide) { const ll = N.latLon(b, s.p); const r = NavGuide.route(b.r, f.lat, f.lon, ll.lat, ll.lon); how = ` · ${fmtKm(r.km)}, heading ${Math.round(r.bearing)}°`; }
+    if (f && !f.inSpace && f.body && b && N.norm(f.body) === N.norm(b.n) && window.NavGuide) { const ll = N.latLon(b, s.p); const r = NavGuide.route(b.r, f.lat, f.lon, ll.lat, ll.lon); how = ` · ${fmtKm(r.km)}, heading ${Math.round(r.bearing)}°`; }
     else if (b) how = ` · on ${b.n}`;
     if (root && root.isConnected && st.tool === 'game') paintTool();
     note(`➤ Directions to ${s.name}${how}`);

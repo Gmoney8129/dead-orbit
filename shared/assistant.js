@@ -2144,7 +2144,7 @@ window.Assistant = (function AssistantModule() {
       let html = `<b>${esc(p.n)}</b> is ${/^[aeiou]/i.test(p.t) ? 'an' : 'a'} ${esc(p.t.toLowerCase())} ${b && b.r && a && !a.inSpace ? 'on' : 'at'} <b>${esc(p.b)}</b> in ${esc(p.sys)}${b && b.parent && b.parent !== b.sys && b.t === 'Moon' ? ` (a moon of ${esc(b.parent)})` : ''}${p.in ? `, inside ${esc(p.in)}` : ''}.`;
       if (a && a.lat != null && !a.inSpace) html += ` Latitude ${a.lat.toFixed(2)}°, longitude ${a.lon.toFixed(2)}°.`;
       if (svc.length) html += ` It has: ${esc(svc.join(', '))}.`;
-      if (b && b.r && p.p && !(p.qt || /Q/.test(p.s || ''))) { const qm = N.nearest(b, p.p, 1, (x) => x.n !== p.n && (x.qt || /Q/.test(x.s || ''))); if (qm[0]) html += ` Nearest quantum marker: ${esc(qm[0].p.n)} (${Math.round(qm[0].km)} km).`; }
+      if (b && b.r && p.p && !(p.qt || /Q/.test(p.s || ''))) { const qm = N.qtNear(b, p.p, p.n); if (qm) html += ` Nearest quantum marker: ${esc(qm.p.n)} (${Math.round(qm.km)} km).`; }
       else if (p.qt || /Q/.test(p.s || '')) html += ' You can quantum straight to it.';
       return done(html, ['From the Locations tab.'], page, 'about');
     }
@@ -2373,7 +2373,7 @@ window.Assistant = (function AssistantModule() {
       else if (r) steps.push(`You’re on ${esc(b.n)}, <b>${kmT(r.km)}</b> away: quantum straight to ${esc(p.n)} (it’s a quantum marker), or fly heading <b>${deg(r.bearing)} (${R.compass(r.bearing)})</b>.`);
       else if (qtOk(p)) steps.push(`Quantum straight to <b>${esc(p.n)}</b> on ${esc(b.n)}: it’s a quantum marker.`);
       else {
-        const qm = N.nearest(b, p.p, 1, (x) => x.n !== p.n && qtOk(x))[0];
+        const qm = N.qtNear(b, p.p, p.n);
         const ql = qm && N.latLon(b, qm.p.p), r2 = ql && leg(b.r, ql.lat, ql.lon, ll.lat, ll.lon);
         steps.push(qm && r2 ? `Quantum to <b>${esc(qm.p.n)}</b> on ${esc(b.n)}, then fly <b>${kmT(r2.km)}</b> heading <b>${deg(r2.bearing)} (${R.compass(r2.bearing)})</b> to ${esc(p.n)}.`
           : `Quantum to <b>${esc(b.n)}</b>, then fly down to ${esc(p.n)}.`);

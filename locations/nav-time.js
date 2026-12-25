@@ -168,6 +168,14 @@
     }).sort((x, y) => x.km - y.km).slice(0, n);
   }
 
+  // Places the quantum drive can go to, and the closest one on the ground to a point on a body: where to
+  // quantum to first for a place without a marker (never a station in orbit above it). null: none there.
+  const isQt = (p) => { p = place(p); return !!p && !!(p.qt || /Q/.test(p.s || '')); };
+  function qtNear(b, pos, not) {
+    b = body(b);
+    return (b && b.r && b.q && nearest(b, pos, 1, (x) => isQt(x) && norm(x.n) !== norm(not) && !offGround(x, b, latLon(b, x.p)))[0]) || null;
+  }
+
   const SERVICES = { F: 'Refuel', R: 'Repair', S: 'Shops', T: 'Trade terminal', C: 'Clinic', H: 'Habitation', E: 'Food', N: 'Refinery', G: 'Cargo center', A: 'Armistice zone', L: 'Landing pad', Q: 'Quantum marker' };
   const services = (p) => String((place(p) || {}).s || '').split('').filter((c) => SERVICES[c]).map((c) => SERVICES[c]);
 
@@ -215,17 +223,18 @@
       let near = null;
       for (const pl of D().places) {
         const lb = body(pl.b);
-        if (!pl.p || !lb || !lb.p || (lb.r && lb.day)) continue;
+        if (!pl.p || !lb || !lb.p || (lb.r && lb.day) || (sys && lb.sys !== sys)) continue;
         const g = [lb.p[0] + pl.p[0], lb.p[1] + pl.p[1], lb.p[2] + pl.p[2]];
         const d = Math.hypot(km[0] - g[0], km[1] - g[1], km[2] - g[2]);
         if (!near || d < near.km) near = { name: pl.n, km: d, sys: pl.sys };
       }
       for (const lb of D().bodies) {
-        if (!lb.p || lb.r || lb.t === 'Star') continue;
+        if (!lb.p || lb.r || lb.t === 'Star' || (sys && lb.sys !== sys)) continue;
         const d = Math.hypot(km[0] - lb.p[0], km[1] - lb.p[1], km[2] - lb.p[2]);
         if (!near || d < near.km) near = { name: lb.n, km: d, sys: lb.sys };
       }
-      return { inSpace: true, global: km, t, near: near && near.km < 2e6 ? near : null, sys: near && near.km < 2e6 ? near.sys : sys || '' };
+      // every system counts from its own star, so a spot far from everything says nothing about which one it is in
+      return { inSpace: true, global: km, t, near: near && near.km < (sys ? 2e6 : 2e4) ? near : null, sys: sys || (near && near.km < 2e4 ? near.sys : '') };
     }
     // into the body's frame: its tilt, then its spin at time t (the reverse of subStar's turn)
     const v = rotate(b.q, [km[0] - b.p[0], km[1] - b.p[1], km[2] - b.p[2]]);
@@ -246,5 +255,5 @@
     return [b.p[0] + g[0], b.p[1] + g[1], b.p[2] + g[2]];
   }
 
-  window.NavTime = { parseShowLocation, fromGame, toGame, bodyAt, systemFrom, body, place, starOf, starOver, latLon, fromLatLon, at, offGround, subStar, starAlt, isDay, clock, between, nearest, services, SERVICES, PHASES, norm };
+  window.NavTime = { parseShowLocation, fromGame, toGame, bodyAt, systemFrom, body, place, starOf, starOver, latLon, fromLatLon, at, offGround, subStar, starAlt, isDay, clock, between, nearest, isQt, qtNear, services, SERVICES, PHASES, norm };
 })();
