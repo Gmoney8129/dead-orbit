@@ -174,9 +174,26 @@
   function placeAt(el, id) {
     const p = (prefs.layout || {})[id];
     if (!p) return false;
-    el.style.position = 'absolute'; el.style.left = (p.x * 100).toFixed(2) + '%'; el.style.top = (p.y * 100).toFixed(2) + '%';
+    el.style.position = 'absolute'; el.style.left = (p.x * 100).toFixed(3) + '%'; el.style.top = (p.y * 100).toFixed(3) + '%';
     el.style.right = 'auto'; el.style.bottom = 'auto'; el.style.transform = 'none';
     return true;
+  }
+
+  // a card being moved from Settings (small moves): outlined, and shown as an empty one when it has nothing to say now
+  let moving = null, movingT = null;
+  const cardEl = (id) => (id === 'pins' || id === 'guide' ? (() => { const e = $(id === 'pins' ? 'pins' : 'tape'); return e.hidden ? null : e; })() : document.querySelector(`.card[data-id="${id}"]:not(.stand-in)`));
+  window.cardSpot = (id) => { const e = cardEl(id); if (!e) return null; const r = e.getBoundingClientRect(); return r.width ? { x: r.left / window.innerWidth, y: r.top / window.innerHeight } : null; };
+  function paintMoving() {
+    document.querySelectorAll('.moving').forEach((e) => e.classList.remove('moving'));
+    if (!moving) return;
+    const el = cardEl(moving.id);
+    if (el) { el.classList.add('moving'); return; }
+    const w = document.createElement('div');
+    w.className = 'free-card';
+    w.innerHTML = `<div class="card stand-in moving"><h4>${esc(moving.name)}</h4><div class="dim">Shows here when there is something to show</div></div>`;
+    if (!placeAt(w, moving.id)) return;
+    dress(w.firstChild, moving.id);
+    $('free').appendChild(w);
   }
 
   function draw() {
@@ -327,6 +344,7 @@
     } else tape.hidden = true;
 
     // the diamond: where the place is on screen, from the heading and the game's field of view
+    paintMoving();
     paintDiamond(c.diamond !== false && d && d.state === 'route' && !d.arrived && d.turn != null && r.inVehicle ? d : null, r);
 
     const warn = c.alerts !== false ? NG.warning(frame) : '';
@@ -391,6 +409,12 @@
     el.hidden = !el.textContent;
     clearTimeout(noteT);
     noteT = setTimeout(() => { el.hidden = true; }, 2200);
+  });
+  o.on('overlay-adjust', (m) => {
+    moving = m && m.id ? m : null;
+    clearTimeout(movingT);
+    if (moving) movingT = setTimeout(() => { moving = null; soon(); }, m.ms || 6000);
+    soon();
   });
   o.on('overlay', (p) => { prefs = p || prefs; document.body.style.setProperty('--s', prefs.scale || 1); soon(); });
   o.call('game.status').then((s) => {

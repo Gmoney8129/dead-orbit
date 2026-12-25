@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.68.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.69.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.69](#whats-new-in-169): move HUD cards a pixel at a time with the arrows
 - [What's new in 1.68](#whats-new-in-168): the Executive Hangar timer is right again, live from Arkanis
 - [What's new in 1.67](#whats-new-in-167): the closest quantum marker on every place, directions from open space, directions that end closer to the place
 - [What's new in 1.66](#whats-new-in-166): the Polaris and the Odin as cursor ships, overlay card switches and your own profiles, Deck buttons without the phone link
@@ -87,6 +88,12 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.69
+
+- **Move your HUD cards a pixel at a time.** In **Settings › Game Overlay Look**, click a card (or drag it roughly into place), then use the new **arrow buttons** or your keyboard's **arrow keys**: 1, 5 or 20 pixels a press, 10 times as far with Shift held. Hold an arrow to keep moving. The card's exact position is shown, so you can line cards up.
+- **See it move over the game.** The overlay stays up over Star Citizen while you do it, with a dashed outline around the card you're moving, even when that card has nothing to show right now.
+- The moves are in Settings and not in the game because Star Citizen steers your ship with the arrow keys.
 
 ## What's new in 1.68
 

@@ -172,9 +172,24 @@ button.theme-card { font: inherit; color: inherit; text-align: left; }
 .ol-card { position: absolute; width: 17%; min-width: 64px; padding: 4px 6px; font-size: 11px; line-height: 1.2; color: #e8f6ff; background: rgba(4, 10, 18, 0.8);
   border: 1px solid rgba(90, 200, 255, 0.3); border-left: 3px solid var(--edge); border-radius: 4px; cursor: grab; user-select: none; opacity: 0.72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ol-card.moved { opacity: 1; }
-.ol-card.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ol-card.on { outline: 2px solid var(--accent); outline-offset: 1px; z-index: 1; }
 .ol-card.off { filter: grayscale(1); opacity: 0.35; }
 .ol-card.dragging { cursor: grabbing; z-index: 2; }
+/* small moves: arrows for the picked card */
+.ol-screen:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ol-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 0 0 12px; padding: 10px 12px; max-width: 760px; border: 1px solid rgba(var(--accent-rgb), 0.25); border-radius: 8px; background: rgba(var(--accent-rgb), 0.04); }
+.ol-pad { display: grid; grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(2, 34px); gap: 4px; }
+.ol-pad button { display: grid; place-items: center; padding: 0; color: var(--accent); background: rgba(var(--accent-rgb), 0.1); border: 1px solid rgba(var(--accent-rgb), 0.4); border-radius: 5px; cursor: pointer; touch-action: none; user-select: none; }
+.ol-pad button:hover:not(:disabled) { background: rgba(var(--accent-rgb), 0.22); }
+.ol-pad button:active:not(:disabled) { background: rgba(var(--accent-rgb), 0.38); }
+.ol-pad button:disabled { opacity: 0.35; cursor: default; }
+.ol-pad svg { width: 14px; height: 14px; fill: currentColor; }
+.ol-pad [data-olnudge="up"] { grid-column: 2; }
+.ol-pad [data-olnudge="left"] { grid-column: 1; grid-row: 2; }
+.ol-pad [data-olnudge="down"] { grid-column: 2; grid-row: 2; }
+.ol-pad [data-olnudge="right"] { grid-column: 3; grid-row: 2; }
+.ol-nudge-t { flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 6px; }
+.ol-nudge-t .hint { margin: 0; }
 .ol-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 6px 0 12px; }
 .ol-row .holo { min-width: 180px; }
 .ol-corner { margin: 0 0 0 auto; }

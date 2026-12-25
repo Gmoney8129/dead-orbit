@@ -110,3 +110,5 @@ body { font-family: 'Exo 2', system-ui, sans-serif; color: #e8f6ff; --s: 1; }
 .card .two { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; row-gap: 1px; }
 .card .ok { color: #5be89a; font-weight: 600; }
 .card .off { color: #6c8291; }
+/* the card being moved from Settings (small moves) */
+.moving { outline: 2px dashed #fff; outline-offset: 3px; }
