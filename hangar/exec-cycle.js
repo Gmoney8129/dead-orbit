@@ -1,29 +1,46 @@
-// PYAM Executive Hangar cycle, the same timing REDLINE's tracker uses
-// (exec.redline-arsenal.net, HangarStatus bot v2.7.3):
+// PYAM Executive Hangar cycle, with the timing Arkanis publishes (exec.arkanis.cc, rechecked
+// after server restarts and patches; REDLINE's was used until 1.67 and was left behind by 5.0):
 //   open 65 min: all five lights green, one goes out every 12 min (light 5 → 1); after the
 //                last one (60 min) a 5 min reset with every light off
 //   closed 120 min: all red, one turns green every 24 min (light 1 → 5)
-//   the whole cycle runs 266 ms long each time, so it drifts from a whole 185 minutes.
-// epoch = a moment the hangar opened (REDLINE publishes it after each resync).
+//   the whole cycle runs 279 ms long each time, so it drifts from a whole 185 minutes.
+// epoch = a moment the hangar opened. state() and schedule() take that alone, or a sync
+// { epoch, open, close } with the lengths (ms) published with it.
 (function (root) {
   const MIN = 60e3;
-  const DRIFT = 266;
-  const CYCLE = 185 * MIN + DRIFT;
-  const OPEN = Math.round((CYCLE * 65) / 185);
-  const CLOSE = CYCLE - OPEN;
-  const LIGHT_OUT = (OPEN * 12) / 65; // one green light goes out
-  const RESET_AT = (OPEN * 60) / 65; // the last one is out: reset until OPEN
-  const LIGHT_ON = CLOSE / 5; // one red light turns green
+  const OPEN = 65 * MIN + 98;
+  const CLOSE = 120 * MIN + 181;
+  const CYCLE = OPEN + CLOSE;
+  const DRIFT = CYCLE - 185 * MIN;
+  function timing(sync) {
+    const s = sync && typeof sync === 'object' ? sync : { epoch: sync };
+    const open = s.open || OPEN, close = s.close || CLOSE;
+    return {
+      epoch: s.epoch, OPEN: open, CYCLE: open + close,
+      LIGHT_OUT: (open * 12) / 65, // one green light goes out
+      RESET_AT: (open * 60) / 65, // the last one is out: reset until OPEN
+      LIGHT_ON: close / 5, // one red light turns green
+    };
+  }
+  // Arkanis's config.json -> { epoch, open, close, resync, src }, or null when it isn't that.
+  function parse(j) {
+    const t = (j && j.serverStartTimes) || {}, epoch = Date.parse(t.initialOpenTime);
+    if (!Number.isFinite(epoch)) return null;
+    const len = (v, d) => (Number.isFinite(v) && v > 5 * MIN && v < 24 * 60 * MIN ? v : d);
+    const v = String((j.versionInfo) || ''), day = v.match(/Updated\s+([A-Z][a-z]+ \d{1,2}, \d{4})/), patch = v.match(/Patch\s+([\w.-]+)/);
+    return { epoch, open: len(t.openDurationMs, OPEN), close: len(t.closeDurationMs, CLOSE), resync: [day && day[1], patch && patch[1]].filter(Boolean).join(', ').slice(0, 60), src: 'arkanis' };
+  }
 
   // Where the hangar is at `now`: phase, the five lights and the next changes.
-  function state(now, epoch) {
+  function state(now, sync) {
+    const { epoch, OPEN, CYCLE, LIGHT_OUT, RESET_AT, LIGHT_ON } = timing(sync);
     const t = (((now - epoch) % CYCLE) + CYCLE) % CYCLE;
     const start = now - t; // when this cycle opened
     if (t < OPEN) {
       const reset = t >= RESET_AT;
       const greens = reset ? 0 : 5 - Math.floor(t / LIGHT_OUT);
       return {
-        open: true, phase: reset ? 'reset' : 'open', t,
+        open: true, phase: reset ? 'reset' : 'open', t, cycle: CYCLE,
         lights: [1, 2, 3, 4, 5].map((i) => (i <= greens ? 'green' : 'off')),
         nextLight: reset ? start + OPEN : start + (Math.floor(t / LIGHT_OUT) + 1) * LIGHT_OUT,
         change: start + OPEN, // closes
@@ -33,7 +50,7 @@
     const c = t - OPEN;
     const greens = Math.min(4, Math.floor(c / LIGHT_ON));
     return {
-      open: false, phase: 'closed', t,
+      open: false, phase: 'closed', t, cycle: CYCLE,
       lights: [1, 2, 3, 4, 5].map((i) => (i <= greens ? 'green' : 'red')),
       nextLight: start + OPEN + (greens + 1) * LIGHT_ON,
       change: start + CYCLE, // opens
@@ -42,8 +59,8 @@
   }
 
   // The next openings from `now`: [{ open, close }] for `hours` ahead.
-  function schedule(now, epoch, hours = 48) {
-    const s = state(now, epoch);
+  function schedule(now, sync, hours = 48) {
+    const s = state(now, sync), { OPEN, CYCLE } = timing(sync);
     const out = [];
     let open = s.open ? s.opened : s.change;
     while (open < now + hours * 60 * MIN) {
@@ -53,15 +70,16 @@
     return out;
   }
 
-  // The sync time to use: your own (set on the tab), else REDLINE's last one (both kept in
-  // localStorage by the Executive Hangar tab), else REDLINE's 4.10.2 resync.
-  const FALLBACK = { epoch: Date.parse('2026-11-20T02:46:58.401Z'), resync: 'November 20', at: 0 };
+  // The sync to use: your own (set on the tab, until a newer restart is known), else Arkanis's
+  // last one (both kept in localStorage by the Executive Hangar tab; the Discord bot keeps its
+  // in EXEC_SYNC), else the one known when this version was made. One saved from REDLINE is out.
+  const FALLBACK = { epoch: Date.parse('2026-12-23T23:49:17.924Z'), open: OPEN, close: CLOSE, resync: 'December 24, 2026, 5.0.0-LIVE', src: 'arkanis', at: 0 };
+  const usable = (s) => (s && s.src === 'arkanis' && Number.isFinite(s.epoch) && s.epoch > FALLBACK.epoch - 24 * 60 * MIN ? s : null);
+  const pick = (own, sync) => { const s = usable(sync) || FALLBACK; return own && Number.isFinite(own.epoch) && own.at > s.epoch ? { ...own, own: true, open: s.open, close: s.close } : s; };
   function saved() {
     const get = (k) => { try { return JSON.parse((root.localStorage && root.localStorage.getItem(k)) || 'null'); } catch { return null; } };
-    const own = get('hangar.own'), sync = get('hangar.sync');
-    if (own && Number.isFinite(own.epoch)) return { epoch: own.epoch, from: 'your own timer' };
-    if (sync && Number.isFinite(sync.epoch)) return { epoch: sync.epoch, from: `REDLINE's resync${sync.resync ? ` (${sync.resync})` : ''}` };
-    return { epoch: FALLBACK.epoch, from: `REDLINE's resync (${FALLBACK.resync})` };
+    const s = pick(get('hangar.own'), get('hangar.sync') || root.EXEC_SYNC);
+    return { ...s, from: s.own ? 'your own timer' : `Arkanis${s.resync ? ` (${s.resync})` : ''}` };
   }
 
   // The eight reward ships and the reward terminal's 13 weighted entries (they add up to 100%).
@@ -127,7 +145,7 @@
     ],
   };
 
-  const api = { SHIPS, GUIDE, chance, state, schedule, saved, FALLBACK, CYCLE, OPEN, CLOSE, RESET_AT, LIGHT_OUT, LIGHT_ON, DRIFT };
+  const api = { SHIPS, GUIDE, chance, state, schedule, saved, parse, pick, usable, FALLBACK, CYCLE, OPEN, CLOSE, DRIFT };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ExecCycle = api;
 })(typeof window !== 'undefined' ? window : globalThis);

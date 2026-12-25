@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.67.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.68.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.68](#whats-new-in-168): the Executive Hangar timer is right again, live from Arkanis
 - [What's new in 1.67](#whats-new-in-167): the closest quantum marker on every place, directions from open space, directions that end closer to the place
 - [What's new in 1.66](#whats-new-in-166): the Polaris and the Odin as cursor ships, overlay card switches and your own profiles, Deck buttons without the phone link
 - [What's new in 1.65](#whats-new-in-165): a Home tab with a timer, calculator and notepad, tabs in their own window, a cockpit window key, feature requests
@@ -86,6 +87,12 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.68
+
+- **The Executive Hangar timer is right again.** It was about an hour off since Star Citizen 5.0, because the site it came from hadn't updated since November. It now comes live from **Arkanis** (exec.arkanis.cc), which keeps up with patches and server restarts: the lights, the countdowns, the next openings, the alerts and the AI all follow it.
+- **On the phone app and the Discord bot too.** Both now read the live time; before, they could only use the last known one.
+- The old saved time is dropped by itself. If you set the timer yourself, yours counts until a newer server restart is known, or until you press **Resync**.
 
 ## What's new in 1.67
 
@@ -736,7 +743,7 @@ The tab bar along the top holds the screens. Drag tabs to reorder them, and use 
 | **Ships** (Ship Shops) | Where to buy or rent every ship and ground vehicle, cheapest first, with a picture of each one. |
 | **My Fleet** | The ships you own, each with a name, insurance, where it is, notes and its loadout. "Fit it in the DPS Calculator" opens its parts there. Totals for hold, seats, DPS and value. |
 | **Locations** | Every planet, moon and place in Stanton, Pyro and Nyx (1,400+ places, everything on the game's star map): a map of the system, and a **planet view** for each planet or moon: a flat **Map** or a spinning **Globe** you drag to turn and scroll to zoom (sharp 2048 x 1024 surfaces with lit mountains, craters, canyons, ice caps, seas, cloud bands or city blocks, drawn by the app to match each world's description), with labelled place pins, the star overhead, a **Shadow** layer (off, soft or dark night side), layer toggles (cities, stations, outposts, bunkers, other, your spots), full screen and a **Day / night at** picker that shows day and night for any date and time. **Click anywhere on the planet** for that spot's local time, phase, next starrise and starset, coordinates and nearest places, then save it as a spot or use it as coordinates. Each body also shows its stats (type, habitable or not, orbit, radius, length of day, places, moons) and the lore. Each place shows its type, services (refuel, repair, shops, trade, clinic, habitation, food, refinery, cargo, armistice, landing pad, quantum marker), coordinates, its **local time right now** with the phase (night, dawn, starrise, morning, noon, afternoon, evening, starset, dusk, polar day or night) and the next starrise and starset in your own time, plus its nearest places. **Coordinates**: type a latitude and longitude (or x, y, z) on any planet or moon for its local time and the nearest places. **Saved spots** (★) keeps places and your own coordinates. **Distance** between two places, with the quantum travel time for a drive you pick and where to refuel. On the desktop the 📍 button jumps to where the Game Log last saw you. Starrise and starset times were checked against VerseGuide on 11 places across Stanton and Pyro and agree to the minute. Positions and day lengths: the Murphy Exploration Group data (as used by VerseTime) and, for every place it lacks (all of Nyx), Star Citizen's own game files; services: UEX; lore: the Star Citizen Wiki. |
-| **Exec Hangar** | The PYAM Executive Hangar timer: open, resetting or closed, the five lights, countdowns, every opening for the next two days in your local time and alerts before it opens. **Ships in the hangars**: all 8 reward ships with the terminal's 13 Military and Stealth builds and their drop chances. **How to get in**: the steps, the three contested zones, where each of the seven compboards is and which keycard it needs, where to print keycards, and tips. Timing comes from REDLINE; ships, chances and the guide from the Star Citizen Wiki, contestedzonetimers.com, the Citizen Starter Guide and The Orbital Ledger. |
+| **Exec Hangar** | The PYAM Executive Hangar timer: open, resetting or closed, the five lights, countdowns, every opening for the next two days in your local time and alerts before it opens. **Ships in the hangars**: all 8 reward ships with the terminal's 13 Military and Stealth builds and their drop chances. **How to get in**: the steps, the three contested zones, where each of the seven compboards is and which keycard it needs, where to print keycards, and tips. Timing comes from Arkanis (exec.arkanis.cc), read live; ships, chances and the guide from the Star Citizen Wiki, contestedzonetimers.com, the Citizen Starter Guide and The Orbital Ledger. |
 | **Game Log** (desktop only) | Star Citizen's own log, read live: `StarCitizen\LIVE\Game.log` (PTU and other channels too), the same lines as the in-game `~` console. **Events** lists what happened this session (sign-in, server, places and jurisdictions, quantum trips, contracts and objectives, being downed, party, boarding ships, ships destroyed, shop purchases, crimes) with filters, and **This session** sums it up. **Console** shows every line; the search box covers the whole file and highlights the matches (Ctrl+F). **Earlier sessions** opens old logs from `logbackups`, and **Set folder** points it at a game installed somewhere unusual. It only reads the text file the game writes, never the game itself, so Easy Anti-Cheat isn't involved. |
 | **Wikelo** | All Wikelo Emporium trades (ships, vehicles, armour, weapons, favors): the reward, what to bring and where to get it. Track trades, count what you have, and copy a shopping list of what is still needed. |
 
@@ -891,7 +898,7 @@ With the starship cursor on, the mouse is a small fighter. **Click** fires twin 
 
 The Star Citizen data (ships, parts, loadouts, mining, crafting, blueprints, Wikelo) is bundled with the app and works offline. After a game patch, the **Update data** button on the DPS, Mining, Ships, Parts, Find It, Crafting, Wikelo, Blueprints and Locations tabs downloads fresh data. The app checks that the new data loads and isn't much smaller than the current data, saves it in your profile and reloads. Trade prices and the Executive Hangar timer refresh by themselves. Ship pictures come with the app, not with **Update data**: a brand-new ship shows a plain icon until an app update adds its picture.
 
-Sources: UEX (uexcorp.space), erkul.games, scminer.rocks, sccrafter.com, starcitizen.tools, citadelsc.com, sc-toolbox.com, sc-craft.tools, REDLINE, and for Locations the Murphy Exploration Group's place and planet data as published by VerseTime (github.com/dydrmr/VerseTime). Dead Orbit uses only that data, with credit; its own day-and-night maths is written from scratch.
+Sources: UEX (uexcorp.space), erkul.games, scminer.rocks, sccrafter.com, starcitizen.tools, citadelsc.com, sc-toolbox.com, sc-craft.tools, Arkanis (exec.arkanis.cc), and for Locations the Murphy Exploration Group's place and planet data as published by VerseTime (github.com/dydrmr/VerseTime). Dead Orbit uses only that data, with credit; its own day-and-night maths is written from scratch.
 
 Ship pictures: the [Star Citizen Wiki](https://starcitizen.tools). Most are Cloud Imperium's own art; the rest were made by players and shared under Creative Commons licences. The app names the owner or maker under each picture, with a link to its wiki page.
 
@@ -1055,7 +1062,7 @@ The starfield redraws at most 30 times a second (60 in Launch Mode warp) and sto
 
 ### Phone web app
 
-Every screen also builds into an installable web app for iPhone and Android at <https://gmoney8129.github.io/dead-orbit/>. Its data is encrypted in the phone's browser storage, it opens offline, and it joins a crew with an invite code. It leaves out LAN sync, the in-game helper, the AI model (questions are read by their wording, as on Linux), the **Update data** buttons (new data comes with each published version) and the REDLINE sync for the Executive Hangar (REDLINE blocks browsers, so it uses the last known sync time).
+Every screen also builds into an installable web app for iPhone and Android at <https://gmoney8129.github.io/dead-orbit/>. Its data is encrypted in the phone's browser storage, it opens offline, and it joins a crew with an invite code. It leaves out LAN sync, the in-game helper, the AI model (questions are read by their wording, as on Linux) and the **Update data** buttons (new data comes with each published version).
 
 `node scripts/build-web.js` writes `web-dist\`, `node scripts/deploy-web.js` publishes it to GitHub Pages, and `node scripts/serve-web.js` serves it locally at <http://localhost:8090>. Phones switch to a new version the next time the app is opened. esbuild needs its `@esbuild/win32-x64` package, which `npm install --omit=optional` leaves out.
 

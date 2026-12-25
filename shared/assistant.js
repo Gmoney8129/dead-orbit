@@ -2448,13 +2448,13 @@ window.Assistant = (function AssistantModule() {
     if (!/\b(exec(utive)?|pyam)\b/.test(t) && /\bmy (hangar|fleet)\b/.test(t)) return null; // "my hangar" is My Fleet
     // "where can i sell compboard" is the trade commodity, not the hangar's boards
     if (!/\b(exec(utive)?|pyam|hangars?)\b/.test(t) && /\b(sell|sells|selling|buy|buys|buying|price|prices|worth|values?|cost|costs|cheapest|haul|trade|scu|aUEC)\b/i.test(t)) return null;
-    const C = ExecCycle, sv = C.saved(), s = C.state(now, sv.epoch);
+    const C = ExecCycle, sv = C.saved(), s = C.state(now, sv);
     const dur = (ms) => { const m = Math.max(0, Math.round(ms / 60e3)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
     const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     const greens = s.lights.filter((l) => l === 'green').length;
     const hit = { kind: 'Page', name: 'Executive Hangar', go: ['go', 'hangar', {}], alt: [] };
     const steps = [`Timer synced to ${sv.from}.`, `Cycle: open ${dur(C.OPEN)}, closed ${dur(C.CLOSE)}, ${dur(C.CYCLE)} in all (it drifts ${C.DRIFT} ms a cycle).`];
-    const next = C.schedule(now, sv.epoch, 24).filter((x) => !x.now).slice(0, 3);
+    const next = C.schedule(now, sv, 24).filter((x) => !x.now).slice(0, 3);
     const nextTxt = next.length ? `Next openings: ${next.map((x) => `<b>${clock(x.open)}</b>`).join(', ')}.` : '';
     // How to get in (Star Citizen Wiki guide): one compboard, the keycards, the steps, where it is
     const G = C.GUIDE, x4 = (n) => { const b = G && G.boards.find((x) => x[0] === n); return b && b[3] ? `; needs ${b[3]}` : ''; }, wiki = ['From the Star Citizen Wiki (Guide: Executive Hangars), on the Executive Hangar tab.'];

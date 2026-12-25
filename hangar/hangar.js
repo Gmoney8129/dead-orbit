@@ -1,12 +1,12 @@
 // Executive Hangar: the PYAM Executive Hangar's five lights, whether it's open,
 // countdowns to the next light and the next open / close, the cycle on a bar,
 // the openings for the next two days, alerts before it opens, and the ships it
-// holds. Timing: shared/../hangar/exec-cycle.js (REDLINE's), synced to the time
-// REDLINE publishes after each resync (fetched by the main process).
+// holds. Timing: hangar/exec-cycle.js, synced to what Arkanis publishes after
+// each server restart (exec.arkanis.cc, fetched by the main process).
 Views.hangar = (() => {
   const { esc } = UI;
   const C = window.ExecCycle;
-  const FALLBACK = C.FALLBACK; // REDLINE's 4.10.2 resync
+  const FALLBACK = C.FALLBACK; // the resync known when this version was made
   const SYNC_TTL = 10 * 60e3;
 
   // The reward ships and how to get in (exec-cycle.js, so the AI knows them too).
@@ -16,24 +16,24 @@ Views.hangar = (() => {
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch { return d; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const st = { alert: 10, atOpen: true, ...load('hangar.opt', {}) };
-  let sync = load('hangar.sync', null);
+  let sync = C.usable(load('hangar.sync', null)); // one saved from another site is out
   let own = load('hangar.own', null); // { epoch, at } when you set the timer yourself
   let syncing = false, syncErr = '', lastTry = 0;
-  const epoch = () => (own ? own.epoch : (sync || FALLBACK).epoch);
+  const timer = () => C.pick(own, sync); // your own timer gives way to a newer server restart
 
   async function resync(manual) {
     if (syncing) return;
-    // When REDLINE can't be reached, try again on its own every 10 minutes, not every check.
+    // When Arkanis can't be reached, try again on its own every 10 minutes, not every check.
     if (!manual && Date.now() - lastTry < 10 * 60e3) return;
     lastTry = Date.now();
     syncing = true; syncErr = ''; paintSync();
     try {
       sync = await (manual ? App.call('hangar.epoch') : window.orbit.call('hangar.epoch'));
       store('hangar.sync', sync);
-      if (manual) UI.toast('Timer synced', `REDLINE's last resync: ${sync.resync || 'unknown date'}`);
+      if (manual) UI.toast('Timer synced', `Arkanis, updated ${sync.resync || 'on an unknown date'}`);
     } catch (e) {
-      syncErr = 'Couldn\'t reach REDLINE: using the last sync time.';
-      if (manual) UI.toast('REDLINE unreachable', String(e && e.message || e).replace(/^Error:\s*/, ''), 'error');
+      syncErr = 'Couldn\'t reach Arkanis: using the last sync time.';
+      if (manual) UI.toast('Arkanis unreachable', String(e && e.message || e).replace(/^Error:\s*/, ''), 'error');
     }
     syncing = false;
     paint(true);
@@ -44,7 +44,7 @@ Views.hangar = (() => {
   function checkAlerts() {
     const now = Date.now();
     if (!sync || now - sync.at > 30 * 60e3) resync(false);
-    const s = C.state(now, epoch());
+    const s = C.state(now, timer());
     const opens = s.open ? null : s.change;
     const say = (key, title, body) => {
       if (told.has(key)) return;
@@ -101,18 +101,18 @@ Views.hangar = (() => {
               </div>
               <div class="mn-chips exh-chips"><button class="mn-chip ${st.atOpen ? 'on' : ''}" data-atopen>When it opens</button></div>
               <div class="panel-title exh-fix-t">Timer off?</div>
-              <p class="hint">After a patch the in-game cycle can drift until REDLINE resyncs. If the lights in game don't match, set it from what you see:</p>
+              <p class="hint">A server restart or a patch moves the cycle until Arkanis updates its timer. If the lights in game don't match, set it from what you see:</p>
               <div class="exh-fix">
                 <button class="btn-secondary" data-own="open">It just opened</button>
                 <button class="btn-secondary" data-own="close">It just closed</button>
-                <button class="btn-secondary" data-own="clear" id="exh-clear">Use REDLINE's timer</button>
+                <button class="btn-secondary" data-own="clear" id="exh-clear">Use Arkanis's timer</button>
               </div>
             </section>
             <section class="panel" style="--i:3">
               <div class="panel-title">Ships in the hangars</div>
               <p class="hint">One reward ship per hangar, claimed by one player. The terminal draws from <b>${SHIPS.reduce((n, s) => n + s[4].length, 0)} builds</b> of ${SHIPS.length} ships; Military and Stealth builds are the same ship with different parts.</p>
               <div class="exh-ships">${SHIPS.map((s) => `<div class="exh-ship"><div class="exh-ship-h"><b>${esc(s[0])}</b><em>${C.chance(s)}%</em></div><small>${esc(s[1])} · ${esc(s[2])}</small><div class="exh-builds">${s[4].map(([b, p]) => `<span>${esc(b)} <i>${p}%</i></span>`).join('')}</div></div>`).join('')}</div>
-              <p class="hint exh-credit">Ships: <b>Star Citizen Wiki</b> (starcitizen.tools) and <b>contestedzonetimers.com</b>. Builds and drop chances: <b>Citizen Starter Guide</b> (citizen-starter-guide.com, rechecked 8 Dec 2026). Timing: <b>REDLINE</b> (exec.redline-arsenal.net).</p>
+              <p class="hint exh-credit">Ships: <b>Star Citizen Wiki</b> (starcitizen.tools) and <b>contestedzonetimers.com</b>. Builds and drop chances: <b>Citizen Starter Guide</b> (citizen-starter-guide.com, rechecked 8 Dec 2026). Timing: <b>Arkanis</b> (exec.arkanis.cc).</p>
             </section>
           </div>
           <section class="panel exh-guide" style="--i:4">
@@ -151,17 +151,18 @@ Views.hangar = (() => {
   function paintSync() {
     const box = root && root.isConnected && root.querySelector('#exh-sync');
     if (!box) return;
-    const src = own ? `Set by you at ${UI.fmt.time(own.at)}` : syncing ? 'Syncing with REDLINE…' : syncErr || `Synced with REDLINE · last resync ${esc((sync || FALLBACK).resync || '—')}`;
-    box.innerHTML = `<span class="tr-dot ${own ? 'busy' : syncErr ? 'bad' : sync ? 'ok' : ''}"></span><span>${esc(src)}</span>
+    const mine = !!timer().own;
+    const src = mine ? `Set by you at ${UI.fmt.time(own.at)}` : syncing ? 'Syncing with Arkanis…' : syncErr || `${sync ? 'Synced with' : 'Last known from'} Arkanis · updated ${(sync || FALLBACK).resync || '—'}`;
+    box.innerHTML = `<span class="tr-dot ${mine ? 'busy' : syncErr ? 'bad' : sync ? 'ok' : ''}"></span><span>${esc(src)}</span>
       <button class="btn-secondary tr-refresh" data-resync ${syncing ? 'disabled' : ''}>Resync</button>`;
     const clear = root.querySelector('#exh-clear');
-    if (clear) clear.disabled = !own;
+    if (clear) clear.disabled = !mine;
   }
 
   let lastSched = '';
   function paint(full) {
     if (!root || !root.isConnected || !root.querySelector('.exh')) return;
-    const now = Date.now(), s = C.state(now, epoch());
+    const now = Date.now(), s = C.state(now, timer());
     const [label, sub] = PHASE[s.phase];
     const blink = s.phase === 'reset' && Math.floor(now / 600) % 2 === 0;
     root.querySelector('#exh-status').innerHTML = `<b class="exh-word ${s.phase}">${label}</b><small>${sub}</small>`;
@@ -170,8 +171,8 @@ Views.hangar = (() => {
       <div><small>${s.open ? 'Closes in' : 'Opens in'}</small><b>${hms(s.change - now)}</b><span>${s.open ? 'at' : 'at'} ${esc(UI.fmt.time(s.change))}</span></div>
       <div><small>Next light ${s.phase === 'closed' ? 'turns green' : s.phase === 'open' ? 'goes out' : '(reset ends)'}</small><b>${hms(s.nextLight - now)}</b><span>at ${esc(UI.fmt.time(s.nextLight))}</span></div>
       <div><small>Lights now</small><b>${s.phase === 'reset' ? '0 / 5' : `${s.lights.filter((x) => x === 'green').length} / 5`}</b><span>green</span></div>`;
-    root.querySelector('#exh-now').style.left = `${(s.t / C.CYCLE) * 100}%`;
-    const sched = C.schedule(now, epoch(), 48);
+    root.querySelector('#exh-now').style.left = `${(s.t / s.cycle) * 100}%`;
+    const sched = C.schedule(now, timer(), 48);
     const key = sched.map((x) => x.open).join() + UI.fmt.clock24;
     if (full || key !== lastSched) {
       lastSched = key;
@@ -199,9 +200,9 @@ Views.hangar = (() => {
       st.atOpen = !st.atOpen; store('hangar.opt', st); t.classList.toggle('on', st.atOpen);
     } else if (t.dataset.own) {
       const k = t.dataset.own, now = Date.now();
-      own = k === 'clear' ? null : { epoch: k === 'open' ? now : now - C.OPEN, at: now };
+      own = k === 'clear' ? null : { epoch: k === 'open' ? now : now - timer().open, at: now };
       store('hangar.own', own);
-      UI.toast('Timer set', k === 'clear' ? 'Back on REDLINE\'s timer.' : `Counting from the hangar ${k === 'open' ? 'opening' : 'closing'} at ${UI.fmt.time(now)}.`);
+      UI.toast('Timer set', k === 'clear' ? 'Back on Arkanis\'s timer.' : `Counting from the hangar ${k === 'open' ? 'opening' : 'closing'} at ${UI.fmt.time(now)}.`);
       paint(true);
     } else if (t.hasAttribute('data-resync')) {
       if (own) { own = null; store('hangar.own', own); }
