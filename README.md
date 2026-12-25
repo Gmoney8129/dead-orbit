@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.65.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.66.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.66](#whats-new-in-166): the Polaris and the Odin as cursor ships, overlay card switches and your own profiles, Deck buttons without the phone link
 - [What's new in 1.65](#whats-new-in-165): a Home tab with a timer, calculator and notepad, tabs in their own window, a cockpit window key, feature requests
 - [What's new in 1.64](#whats-new-in-164): the Mauler's beam and Stingers, the Firebird's missile storm
 - [What's new in 1.63](#whats-new-in-163): every starship cursor is now a real Star Citizen ship
@@ -84,6 +85,14 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.66
+
+- **Two new capital ships as your cursor,** in Settings › Display & Controls › Starship. The **Polaris** is free for everyone: the real ship from your own Star Citizen files, with four turrets and eight torpedoes on right-click. The **Odin** is for donors (♥): two triple turrets, ten torpedoes, nose beams on **middle-click** that you can sweep across the enemies, and two **F8A Lightnings** flying beside it. It isn't in the game yet, so it is Dead Orbit's own drawing after the concept pictures.
+- **Choose your overlay cards in Settings.** Settings › Game Overlay Look has a switch for every card now.
+- **Your own overlay profiles.** Switch on the cards you want, type a name and press Enter or **Save as a profile**. Saving with the same name again updates it.
+- **Deck buttons without the phone link.** The **Buttons** switch in Settings › Game link always shows, and works with only a cockpit window open. Clicking a button there hands the keyboard back to the game before the key is pressed.
+- **Tabs keep what you type.** When crew data arrived, some tabs drew themselves again, which could wipe what you were typing or jump to the top. They stay put now, Settings, Trade and the Crew Roster included.
 
 ## What's new in 1.65
 

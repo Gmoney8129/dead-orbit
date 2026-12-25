@@ -322,12 +322,12 @@ Views.crew = (() => {
         <div class="cc-code orb">${u.id.slice(0, 8).toUpperCase()}</div>
         ${ranks ? (openId === u.id ? editor(u) : `<div class="cc-actions"><button class="btn-ghost" data-act="manage">${icons.edit} Rank & permissions</button>${Object.keys(u.overrides || {}).length ? '<span class="custom-note">custom permissions</span>' : ''}</div>`) : ''}
       </div>`).join('');
+    paintPresence(); // first: its lines make the cards taller
     grid.scrollTop = keep;
     const openCard = follow && openId && grid.querySelector(`.crew-card[data-id="${openId}"]`);
     if (openCard) { follow = false; openCard.scrollIntoView({ block: 'nearest' }); }
     // Cards fly in once; later repaints (sync, rank changes) don't replay it.
     if (!grid.dataset.painted) { grid.dataset.painted = '1'; setTimeout(() => grid.classList.add('calm'), 2500); }
-    paintPresence();
   }
 
   // The person's profile card bits (src/ui/shared/profiles-ui.js): banner colour, what they do,

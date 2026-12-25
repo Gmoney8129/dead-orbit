@@ -178,7 +178,9 @@ button.theme-card { font: inherit; color: inherit; text-align: left; }
 .ol-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 6px 0 12px; }
 .ol-row .holo { min-width: 180px; }
 .ol-corner { margin: 0 0 0 auto; }
-.ol-h { margin-top: 10px; }
+.ol-h { margin-top: 14px; }
+.ol-cards { margin: 8px 0 6px; }
+.ol-pickf { max-width: 280px; margin: 8px 0; }
 .ol-look { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin: 8px 0; }
 .ol-look .sl { min-width: 220px; }
 .ol-col { display: flex; align-items: center; gap: 8px; font-size: 13px; }

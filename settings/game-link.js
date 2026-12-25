@@ -44,6 +44,7 @@ window.GameLink = (() => {
         <b>Cockpit screens and second screen</b>
         <p class="hint">Open the cockpit in a window on this PC${ck.cockpit ? ` (or press <b>${esc(keyName(ck.cockpit))}</b>, also in game; each press opens one more)` : ''}: right-click a tab in it for that page in another window.</p>
         <div class="nv-acts"><button class="btn-primary" data-cockpit>Open cockpit window</button><button class="btn-secondary" data-cockpit="my1">My layout</button><button class="btn-ghost" data-goloc>Live readings and your spot</button></div>
+        <div id="gk-buttons"></div>
         <p class="hint">On a phone, tablet or another PC on your home Wi-Fi: switch this on and open the link in its browser. Only someone with the link can see it. The first time, Windows may ask whether Dead Orbit may use the network: allow it on private networks.</p>
         <div id="nv-mfd"></div>
       </div>`;
@@ -60,13 +61,14 @@ window.GameLink = (() => {
     const el = root && root.querySelector('#nv-mfd');
     if (!el) return;
     if (!m) { App.call('game.mfd').then(paintMfd).catch(() => { el.innerHTML = ''; }); return; }
-    el.innerHTML = `<div class="nv-acts"><button class="mn-chip ${m.on ? 'on' : ''}" data-mfdon>${m.on ? 'On' : 'Off'}</button>${m.on ? ` <button class="btn-secondary" data-mfdkey>New link</button> <small class="hint">${m.screens} screen${m.screens === 1 ? '' : 's'} open</small>` : ''}</div>
+    el.innerHTML = `<div class="nv-acts"><b style="margin-right:6px">Phone or tablet link</b><button class="mn-chip ${m.on ? 'on' : ''}" data-mfdon>${m.on ? 'On' : 'Off'}</button>${m.on ? ` <button class="btn-secondary" data-mfdkey>New link</button> <small class="hint">${m.screens} screen${m.screens === 1 ? '' : 's'} open</small>` : ''}</div>
       ${m.error ? `<p class="hint" style="color:#ff8a8a">${esc(m.error)}</p>` : ''}
-      ${m.on && m.urls.length ? `${window.QR ? `<div class="nv-qr"><span class="nv-qr-c">${QR.svg(m.urls[0])}</span><small class="hint">Scan this with your phone or tablet's camera. It has to be on the same home network. Only show it to people who may see your readings${m.buttons ? ' and press your buttons' : ''}: <b>New link</b> shuts the old one out.</small></div>` : ''}<div class="nv-kv">${m.urls.map((u) => `<small>Open this</small><span><code class="nv-url" data-copy="${esc(u)}" title="Click to copy">${esc(u)}</code></span>`).join('')}</div>` : m.on ? '<p class="hint">Starting… (no home network found yet)</p>' : ''}
-      ${m.on ? `<div class="nv-acts" style="margin-top:10px"><b style="margin-right:6px">Buttons</b><button class="mn-chip ${m.buttons ? 'on' : ''}" data-mfdbtn>${m.buttons ? 'On' : 'Off'}</button></div>
-        <p class="hint">The <b>Deck</b> page's buttons press a key in Star Citizen: flight, combat, landing, power, mining, salvage and on foot, plus <b>Favorites</b> of your own (hold a button on the deck to add it). They only work while Star Citizen is the window in front. Self-destruct and eject are left out.</p>
-        ${m.buttons ? '<details class="nv-keys-box"><summary>Button keys</summary><div id="nv-keys"><p class="hint">Loading…</p></div></details>' : ''}` : ''}`;
-    if (m.on && m.buttons) paintKeys();
+      ${m.on && m.urls.length ? `${window.QR ? `<div class="nv-qr"><span class="nv-qr-c">${QR.svg(m.urls[0])}</span><small class="hint">Scan this with your phone or tablet's camera. It has to be on the same home network. Only show it to people who may see your readings${m.buttons ? ' and press your buttons' : ''}: <b>New link</b> shuts the old one out.</small></div>` : ''}<div class="nv-kv">${m.urls.map((u) => `<small>Open this</small><span><code class="nv-url" data-copy="${esc(u)}" title="Click to copy">${esc(u)}</code></span>`).join('')}</div>` : m.on ? '<p class="hint">Starting… (no home network found yet)</p>' : ''}`;
+    const bt = root.querySelector('#gk-buttons');
+    if (bt) bt.innerHTML = `<div class="nv-acts"><b style="margin-right:6px">Buttons</b><button class="mn-chip ${m.buttons ? 'on' : ''}" data-mfdbtn aria-pressed="${!!m.buttons}">${m.buttons ? 'On' : 'Off'}</button></div>
+      <p class="hint">The <b>Deck</b> page's buttons press a key in Star Citizen: flight, combat, landing, power, mining, salvage and on foot, plus <b>Favorites</b> of your own (hold a button on the deck to add it). They work in a cockpit window here and on your phone or tablet. From a phone they need Star Citizen to be the window in front; a click in a cockpit window on this PC goes back to the game first. Self-destruct and eject are left out.</p>
+      ${m.buttons ? '<details class="nv-keys-box"><summary>Button keys</summary><div id="nv-keys"><p class="hint">Loading…</p></div></details>' : ''}`;
+    if (m.buttons) paintKeys();
   }
   // The key each button presses: yours from the game, the game's default, or one set here.
   function paintKeys(list) {
@@ -193,5 +195,7 @@ window.GameLink = (() => {
     listening = true;
     window.orbit.on('overlay-prefs', (p) => { prefs(p); paint(); }); // a card's key pressed in game
   }
-  return { html, wire };
+  // switched in Settings › Game Overlay Look: show it here too
+  const take = (p) => { game.status = { ...(game.status || {}), overlay: { ...((game.status || {}).overlay || {}), prefs: p } }; paint(); };
+  return { html, wire, take };
 })();

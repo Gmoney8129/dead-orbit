@@ -1,7 +1,7 @@
 // Command Console — theme, notifications, sync, crew and data settings.
 Views.settings = (() => {
   const { esc, fmt, icons, primary } = UI;
-  let root = null;
+  let root = null, drawnFor = ''; // who the page was drawn for: refresh()
   const MS = [[604800, 'T-7d'], [259200, 'T-3d'], [86400, 'T-24h'], [43200, 'T-12h'], [3600, 'T-1h'], [900, 'T-15m']];
 
   const perfNote = (v) => {
@@ -18,6 +18,7 @@ Views.settings = (() => {
   let paintShips = null;
   function render(el) {
     root = el;
+    drawnFor = about();
     const p = App.S.prefs;
     const admin = App.can('sync');
     const web = App.S.boot.platform === 'web';
@@ -191,7 +192,7 @@ Views.settings = (() => {
           <section class="panel" style="--i:4">
             <div class="panel-title">Rank & Permissions</div>
             <div class="me-row"><span class="avatar">${esc(UI.initials(App.S.me.name))}</span><div><b>${esc(App.S.me.name)}</b>${UI.rankBadge(App.S.me.role)}</div></div>
-            <p class="hint">${App.S.users.length} crew on the roster. Generals and Administrators assign ranks and grant or remove permissions from the Crew Roster.</p>
+            <p class="hint"><span id="crew-n">${App.S.users.length}</span> crew on the roster. Generals and Administrators assign ranks and grant or remove permissions from the Crew Roster.</p>
             <button class="btn-secondary" data-go="crew">Open Crew Roster</button>
           </section>
 
@@ -208,14 +209,14 @@ Views.settings = (() => {
             <ul class="donor-list">
               <li><b>${Themes.DONORS.length - LookOptions.SUPER_THEMES.length} themes</b>, many that move or shine: Phoenix, Holo Prism, Galaxy Core, Platinum, Donor Gold, Rainbow RGB… and <b>My Flow</b>, your own moving colours</li>
               <li><b>${LookOptions.SCENES.filter((s) => s[2] === 1).length} backgrounds:</b> Black hole, Aurora, Neon horizon, Wormhole, Supernova, Phoenix nebula, Golden world…</li>
-              <li><b>Starships:</b> Sabre Firebird, Mauler, Inferno, Idris-P, each with a special weapon on middle-click. Vanduul <b>Stingers</b> fly with the Mauler, and <b>orbs</b> can circle any ship</li>
+              <li><b>Starships:</b> Sabre Firebird, Mauler, Inferno, Idris-P and the Odin battlecruiser, each with a special weapon on middle-click. <b>F8A Lightnings</b> fly with the Odin, Vanduul <b>Stingers</b> with the Mauler, and <b>orbs</b> can circle any ship</li>
               <li><b>Effects:</b> gold and rainbow trails, lightning and comet lasers, black hole explosions, gold coins or confetti on every click, flowing panel borders</li>
               <li><b>Profile card:</b> moving name colours, foil banners, gold and fire frames, and a title of your own</li>
             </ul>
             <div class="label super-h">★ Super Donors get all of that, and</div>
             <ul class="donor-list">
               <li><b>The Javelin and the Bengal</b> to fly: a siege torpedo on one, a main gun on the other</li>
-              <li><b>F8A Lightnings</b> that fly and shoot with those two: a pair, four or six</li>
+              <li><b>F8A Lightnings</b> that fly and shoot with those two as well, and a <b>squad of six</b> for any ship with an escort</li>
               <li><b>Fleet battle</b> background, the <b>Fleet Admiral</b> and <b>Singularity</b> themes, two ready-made looks</li>
               <li><b>White gold</b> lasers, <b>Torpedo hit</b> explosions, Fleet Admiral ship paint</li>
               <li><b>Fleet Admiral</b> banner, frame and name colour, and the Super Donor badge ♛</li>
@@ -818,5 +819,21 @@ Views.settings = (() => {
     el.innerHTML = `<span class="sync-dot on"></span>${c.anonymous ? `Linked as <b>${esc(App.S.me ? App.S.me.name : '')}</b> · login kept on this device` : `Signed in as <b>${esc(c.email || '')}</b>`}${c.lastSync ? ` · synced ${fmt.time(c.lastSync)}` : ''}${ranks}${c.linkProblem ? `<div class="err">${esc(c.linkProblem)}</div>` : ''}${c.error ? `<div class="err">${esc(c.error)}</div>` : ''}`;
   }
 
-  return { render, onSync, onPrefs, paintUpdate };
+  // Crew data arrived. The page stays as it is (what you're typing, where you scrolled); only what
+  // is about you (name, rank, donor looks) draws it again, and not while you're typing.
+  const about = () => { const m = App.S.me || {}; return JSON.stringify([m.id, m.name, m.callsign, m.role, m.rainbow, m.superDonor, m.nextRenameAt]); };
+  function refresh() {
+    if (!root || !root.isConnected) return;
+    onSync();
+    const n = root.querySelector('#crew-n');
+    if (n) n.textContent = App.S.users.length;
+    const a = document.activeElement, typing = a && root.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+    if (about() === drawnFor || typing) return;
+    const at = [root, ...root.querySelectorAll('*')].filter((x) => x.scrollTop > 0).map((x) => [x === root ? '' : x.id ? '#' + CSS.escape(x.id) : '.' + CSS.escape(x.classList[0] || 'x'), x.scrollTop]);
+    render(root);
+    const back = () => at.forEach(([sel, y]) => { const x = sel ? root.querySelector(sel) : root; if (x) x.scrollTop = y; });
+    back(); setTimeout(back, 300); // again once the panels above have loaded
+  }
+
+  return { render, refresh, onSync, onPrefs, paintUpdate };
 })();

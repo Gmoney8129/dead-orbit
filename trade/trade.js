@@ -146,6 +146,10 @@ Views.trade = (() => {
   }
 
   // ---- live prices ----
+  // new prices while you type in a box: they show once you're done, so the box isn't drawn again under you
+  let later = false;
+  const typing = () => { const a = document.activeElement; return !!(a && root && root.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)); };
+  const showLater = () => setTimeout(() => { if (later && root && root.isConnected && root.querySelector('#tr-main') && !typing()) paint(); }, 250);
   async function refresh(manual) {
     if (busy) return;
     busy = true; err = ''; paintStatus();
@@ -160,7 +164,7 @@ Views.trade = (() => {
       if (manual) UI.toast('UEX unreachable', String(e && e.message || e).replace(/^Error:\s*/, ''), 'error');
     }
     busy = false;
-    if (root && root.isConnected) paint();
+    if (root && root.isConnected) { if (typing()) { later = true; paintStatus(); } else paint(); }
   }
 
   // ---- shell ----
@@ -188,6 +192,7 @@ Views.trade = (() => {
     box.addEventListener('click', onClick);
     box.addEventListener('input', onInput);
     box.addEventListener('change', onChange);
+    box.addEventListener('focusout', showLater);
     // Ship search box: open on focus, keys move through the list, closes on blur.
     box.addEventListener('focusin', (e) => { if (e.target.matches('[data-shipq]')) { e.target.select(); e.target.value = ''; shipMenu(e.target, true); } });
     box.addEventListener('focusout', (e) => { if (e.target.matches('[data-shipq]')) { e.target.value = st.ship || ''; shipMenu(e.target, false); } });
@@ -224,6 +229,7 @@ Views.trade = (() => {
   }
 
   function paint() {
+    later = false;
     root.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === st.mode));
     paintStatus();
     const main = root.querySelector('#tr-main');

@@ -562,6 +562,7 @@ window.App = (() => {
     setScene(Views[view].scene || null);
     root.innerHTML = '';
     root.scrollTop = 0;
+    drawnMay = mayDo();
     Views[view].render(root, params);
   }
 
@@ -600,14 +601,19 @@ window.App = (() => {
   };
 
   // ---------- events from the main process ----------
-  let reloadTimer = null;
+  let reloadTimer = null, drawnMay = '';
+  const mayDo = () => { const m = S.me || {}; return JSON.stringify([m.id, m.role, m.can]); };
+  const typingInView = () => { const a = document.activeElement; return !!(a && a.closest && a.closest('#view') && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)); };
   function scheduleReload() {
     clearTimeout(reloadTimer);
     reloadTimer = setTimeout(async () => {
       await load();
       const v = Views[S.view];
       if (v && v.refresh) v.refresh();
-      else if (v) go(S.view, S.params);
+      // a tab without a refresh shows nothing of the crew's that it doesn't follow itself ('share',
+      // 'timers'…): drawing it again would wipe what you're typing and jump to the top. Only your
+      // own rank or permissions change it (its buttons), and that waits until you're done typing.
+      else if (v && mayDo() !== drawnMay && !typingInView()) go(S.view, S.params);
       if (Launch.isOpen()) Launch.refresh();
     }, 60);
   }

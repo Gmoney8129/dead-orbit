@@ -152,7 +152,7 @@
     { id: 'foes', sec: 'ship', name: 'Enemy ships', opts: [['normal', 'Normal'], ['few', 'Few'], ['many', 'Many'], ['swarm', 'Swarm']] },
     { id: 'foeHp', sec: 'ship', name: 'Enemy armour', opts: [['normal', 'Normal (3 hits)'], ['weak', 'One hit'], ['tough', 'Tough (6 hits)']] },
     { id: 'killText', sec: 'ship', name: 'Kill messages', opts: [['on', 'On'], ['off', 'Off']] },
-    { id: 'wing', sec: 'ship', name: 'Escort (F8As with the Javelin and the Bengal, Stingers with the Mauler; they shoot too)', opts: [['none', 'Two fighters'], ['four', 'Four fighters', 1], ['squad', 'Six fighters', 2], ['orbs', 'Orbiting orbs, any ship', 1]] },
+    { id: 'wing', sec: 'ship', name: 'Escort (F8As with the Odin, the Javelin and the Bengal, Stingers with the Mauler; they shoot too)', opts: [['none', 'Two fighters'], ['four', 'Four fighters', 1], ['squad', 'Six fighters', 2], ['orbs', 'Orbiting orbs, any ship', 1]] },
 
     { id: 'clickSnd', sec: 'more', name: 'Click sound', opts: [['click', 'Click'], ['soft', 'Soft'], ['deep', 'Deep'], ['retro', 'Retro'], ['glass', 'Glass'], ['typer', 'Key press'], ['off', 'Silent']] },
     { id: 'shuffle', sec: 'more', name: 'Change the theme by itself', opts: [['off', 'No'], ['open', 'Every start'], ['hour', 'Every hour'], ['day', 'Every day']] },
@@ -196,7 +196,7 @@
   const DONOR_PAINTS = donorIds(PAINTS, 4), DONOR_LASERS = donorIds(LASERS, 2), DONOR_BOOMS = donorIds(BOOMS, 2), DONOR_SCENES = donorIds(SCENES, 2);
 
   // Starship ids (src/ui/shared/cursor.js draws them)
-  const SHIPS = ['fighter', 'interceptor', 'heavy', 'racer', 'saucer', 'bomber', 'gunship', 'capital', 'firebird', 'crystal', 'javelin', 'bengal'], SUPER_SHIPS = ['javelin', 'bengal'], DONOR_SHIPS = ['gunship', 'capital', 'firebird', 'crystal', ...SUPER_SHIPS];
+  const SHIPS = ['fighter', 'interceptor', 'heavy', 'racer', 'saucer', 'bomber', 'polaris', 'gunship', 'capital', 'firebird', 'crystal', 'odin', 'javelin', 'bengal'], SUPER_SHIPS = ['javelin', 'bengal'], DONOR_SHIPS = ['gunship', 'capital', 'firebird', 'crystal', 'odin', ...SUPER_SHIPS];
 
   // Profile cards. [id, name, donor]
   const BANNERS = [['nebula', 'Nebula'], ['sunset', 'Sunset'], ['aurora', 'Aurora'], ['crimson', 'Crimson'], ['ocean', 'Ocean'], ['gold', 'Gold'], ['void', 'Void'], ['hazard', 'Hazard'], ['synth', 'Synthwave'], ['forest', 'Forest'], ['ice', 'Ice'], ['desert', 'Desert'], ['toxic', 'Toxic'], ['candy', 'Candy'], ['steel', 'Steel'], ['stars', 'Starfield'], ['grid', 'Neon grid'], ['camo', 'Camouflage'], ['stripes', 'Racing stripes'], ['carbon', 'Carbon'],

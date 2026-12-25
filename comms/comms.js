@@ -232,6 +232,7 @@ Views.comms = (() => {
     if (want === 'announce' && top()) { try { acks = Object.fromEntries(((await window.orbit.call('announce.list')) || []).map((a) => [a.id, a.acked || []])); } catch { acks = {}; } }
     if (want !== channel || !root.isConnected) return;
     const stream = root.querySelector('#chat-stream');
+    if (!stream) return; // another tab by now
     const ids = msgs.map((m) => m.id);
     const nearBottom = stream.scrollHeight - stream.scrollTop - stream.clientHeight < 80;
     // A rename or rank change redraws everything so old messages show it too.
