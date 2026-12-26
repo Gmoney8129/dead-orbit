@@ -219,7 +219,7 @@ window.App = (() => {
     AlertVoice.set({ on: false, muted: false, who: 'emma', vol: 0.9, off: [], ...(p.voice || {}) });
     paintVoice();
     paintPicture(p);
-    if (window.Perf) Perf.set(p.perf || 'auto');
+    if (window.Perf) { Perf.set(p.perf || 'auto'); Perf.play(null, p.easy !== false); }
     FX.setMotion(p.motion !== false);
     FX.setSound(p.sound !== false);
     FX.setStars(p.stars == null ? 1 : p.stars);
@@ -673,6 +673,9 @@ window.App = (() => {
     // the game's readings (Locations › Game link): hull, shields, ground, oxygen, said out loud
     const flying = FlightWatch.create((text, level, line) => { if (line) AlertVoice.say(line); });
     if (!SOLO) window.orbit.on('telemetry', flying);
+    // Star Citizen started or closed: the app draws less while it runs (Settings › Performance)
+    window.orbit.on('game-running', (on) => { if (window.Perf) Perf.play(on); });
+    if (window.Perf && window.orbit.ai) call('game.status').then((s) => Perf.play(!!(s && s.running))).catch(() => {});
     window.orbit.on('gamelog', (g) => { if (S.view === 'gamelog' && Views.gamelog.onLog) Views.gamelog.onLog(g); });
     window.orbit.on('request', (r) => {
       if (S.view === 'requests') { const v = Views.requests; if (v && v.refresh) v.refresh(); if (r.kind === 'new') call('requests.seen').catch(() => {}); }

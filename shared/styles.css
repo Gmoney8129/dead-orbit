@@ -72,6 +72,7 @@ input, textarea, select, button { font-family: inherit; font-size: inherit; colo
    except in text boxes, which keep the text cursor. */
 #ship-cursor { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 2147483000; display: none; }
 body.ship-cursor #ship-cursor { display: block; }
+#ship-near { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 2147483000; }
 body.ship-cursor, body.ship-cursor * { cursor: none !important; }
 body.ship-cursor :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]):not([type=color]):not([type=file]), textarea, [contenteditable]:not([contenteditable=false])) { cursor: text !important; }
 
@@ -332,7 +333,7 @@ textarea.holo { height: 84px; padding: 10px 12px; resize: none; line-height: 1.4
 /* Toggle: energy flows in / drains away */
 .tog { display: inline-flex; align-items: center; gap: 12px; cursor: pointer; }
 .tog input { display: none; }
-.tog .track {
+.tog .track { flex: none;
   position: relative; width: 50px; height: 26px; border-radius: 20px; border: 1px solid rgba(var(--accent-rgb), 0.35);
   background: rgba(5, 6, 10, 0.7); overflow: hidden;
 }

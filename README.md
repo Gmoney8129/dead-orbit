@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.72.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.73.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.73](#whats-new-in-173): much lighter, most of all while you play
 - [What's new in 1.72](#whats-new-in-172): 24 more voices for the alerts and the AI
 - [What's new in 1.71](#whats-new-in-171): resize HUD cards, cards that fit the grid exactly
 - [What's new in 1.70](#whats-new-in-170): a grid to line HUD cards up, food, water and the rest of the Health page on the Character card
@@ -91,6 +92,14 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.73
+
+- **Much lighter while you play.** While Star Citizen runs, Dead Orbit draws as little as it can: the background, moving parts and Rainbow RGB stand still, glows are off and enemy ships stay away. In our test the open app went from about 40% of one processor core to about 2%. It goes back to normal when you close the game. To switch it off: Settings › Display & Controls › Go easy while Star Citizen runs.
+- **Fixed: the starship cursor kept drawing after the mouse stopped,** for up to 24 seconds on a 240 Hz screen. It now parks in about 2 seconds, and only redraws the part of the window it flies over.
+- **Lighter overlay.** Cards are redrawn only when something on them changes, and a flashing light no longer keeps the overlay busy at the full speed of your screen.
+- **Less memory.** The AI loads when a question needs it and leaves after 10 quiet minutes. That first answer can take a few seconds longer.
+- **Lighter without the game too:** the open app uses roughly a third less of the processor.
 
 ## What's new in 1.72
 
@@ -1089,7 +1098,9 @@ Fact-check (2026-12-06): crafting, commodities, components and ships were compar
 
 ### Performance
 
-The starfield redraws at most 30 times a second (60 in Launch Mode warp) and stops when the window is hidden or Animations is off. Endless CSS loops pause while another window is active. Panels use no backdrop blur. Dev bench: `DEADORBIT_CAPTURE=<dir> DEADORBIT_BENCH=6 DEADORBIT_REAL=1 [DEADORBIT_FOCUS=1] DEADORBIT_SIZE=3440x1400` runs a real GPU window off screen and writes per-screen CPU use to `bench.txt`.
+While Star Citizen runs the app goes to its lightest level by itself (Settings › Display & Controls › **Go easy while Star Citizen runs**, on by default): the background, the small moving parts and Rainbow RGB stand still, no glows, simpler 3D ships, no enemy ships. It goes back when the game closes.
+
+The starfield redraws at most 30 times a second (60 in Launch Mode warp) and stops when the window is hidden or Animations is off; endless CSS loops move in the same redraw, and pause while another window is active. The starship cursor draws on a small canvas that follows it, and on the whole window only while there is shooting; at most 120 redraws a second, none once it has parked. Overlay cards are written at most four times a second and only when they change. The AI model loads with the first question that needs it and leaves the memory after 10 quiet minutes. Panels use no backdrop blur. Dev bench: `DEADORBIT_CAPTURE=<dir> DEADORBIT_BENCH=6 DEADORBIT_REAL=1 [DEADORBIT_FOCUS=1] DEADORBIT_SIZE=3440x1400` runs a real GPU window off screen and writes per-screen CPU use to `bench.txt`. `DEADORBIT_COST=<steps.js>` does the same for a row of situations with every process apart, graphics card use and memory (`scripts/cost.js`).
 
 ### Phone web app
 

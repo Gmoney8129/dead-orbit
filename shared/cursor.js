@@ -9,7 +9,13 @@ window.ShipCursor = (() => {
   const cv = document.createElement('canvas');
   cv.id = 'ship-cursor';
   document.body.appendChild(cv);
-  const ctx = cv.getContext('2d');
+  const wide = cv.getContext('2d');
+  // Flying about, the ship, its trail and its wingmen fit on a small canvas that travels with them. The one over the
+  // whole window (a big screen's worth of pixels to put together every frame) shows only while there is shooting.
+  const small = document.createElement('canvas'), near = small.getContext('2d');
+  small.id = 'ship-near'; small.style.display = 'none';
+  document.body.appendChild(small);
+  let ctx = wide, box = 0, wideTill = 0;
   let W = 0, H = 0, dpr = 1;
   let on = false, inside = false, textMode = false, hot = false, lastTarget = null;
   let accent = '0, 229, 255';
@@ -51,7 +57,7 @@ window.ShipCursor = (() => {
     dpr = Math.min(window.Perf && Perf.level !== 'high' ? 1 : 2, window.devicePixelRatio || 1); // Settings › Performance
     W = innerWidth; H = innerHeight;
     cv.width = W * dpr; cv.height = H * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    wide.setTransform(dpr, 0, 0, dpr, 0, 0); box = 0;
     if (on) draw(performance.now());
   }
 
@@ -526,10 +532,10 @@ window.ShipCursor = (() => {
 
   function step(dt, now) {
     const dx = m.x - ship.x, dy = m.y - ship.y;
-    if (Math.hypot(dx, dy) > 1) aim = Math.atan2(dy, dx);
-    // Parked for a moment: swing round to the home spot so it stops covering
-    // what you were pointing at.
+    // Parked for a moment: swing round to the home spot so it stops covering what you were pointing at. The angle
+    // is not read back from the ship then: it trails behind, and on a 240 Hz screen the swing took 24 seconds.
     if (now - lastMove > 900 && inside) aim = toward(aim, HOME, 2.4 * dt);
+    else if (Math.hypot(dx, dy) > 1) aim = Math.atan2(dy, dx);
     const tx = m.x - Math.cos(aim) * D, ty = m.y - Math.sin(aim) * D;
     const k = model.k || 330, c = 2 * Math.sqrt(k) * 0.72;
     ship.vx += ((tx - ship.x) * k - ship.vx * c) * dt;
@@ -614,7 +620,7 @@ window.ShipCursor = (() => {
     const t = Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l2));
     return Math.hypot(px - (x0 + dx * t), py - (y0 + dy * t));
   }
-  const canSpawn = () => on && enemiesOn && document.hasFocus() && !document.hidden && lively() && !document.body.classList.contains('launching');
+  const canSpawn = () => on && enemiesOn && document.hasFocus() && !document.hidden && lively() && !(window.Perf && Perf.game) && !document.body.classList.contains('launching');
   function planSpawn(first) {
     clearTimeout(spawnT);
     if (!on || !enemiesOn) return;
@@ -765,8 +771,29 @@ window.ShipCursor = (() => {
   }
 
   // ---- drawing ----
+  // The corner of the small canvas when all there is to draw fits on it; null: the whole window is needed.
+  function spot(now) {
+    if (!inside || foes.length || bolts.length || texts.length || rings.length || missiles.length || holes.length || lasers.length || rails.length || lances.length || shells.length || railCharge > 0 || flashes.length) { wideTill = now + 300; return null; }
+    if (now < wideTill) return null;
+    const r = Math.max(60, (model.long || (model.big ? 60 : 34)) * S), n = Math.ceil((r * 2 + (model.big ? 420 : 260)) / 32) * 32;
+    if (n * n > W * H * 0.6) return null;
+    let x0 = Math.min(ship.x - r, m.x - 40), y0 = Math.min(ship.y - r, m.y - 40), x1 = Math.max(ship.x + r, m.x + 40), y1 = Math.max(ship.y + r, m.y + 40);
+    const add = (x, y, e) => { if (x - e < x0) x0 = x - e; if (x + e > x1) x1 = x + e; if (y - e < y0) y0 = y - e; if (y + e > y1) y1 = y + e; };
+    for (const p of parts) add(p.x, p.y, p.r * 3 + 2);
+    for (const p of ribbon) add(p.x, p.y, 20 * sty.shipSize);
+    for (const w of wings) add(w.x, w.y, model.big ? 60 : 34);
+    if (x1 - x0 > n || y1 - y0 > n) return null;
+    if (n !== box) { box = n; small.width = small.height = n * dpr; small.style.width = small.style.height = n + 'px'; }
+    return { x: Math.round((x0 + x1 - n) / 2), y: Math.round((y0 + y1 - n) / 2) };
+  }
   function draw(now) {
-    ctx.clearRect(0, 0, W, H);
+    const at = on ? spot(now) : null, next = at ? near : wide;
+    if (next !== ctx) { // the one that is put away is wiped, so nothing old flashes up when it comes back
+      ctx.clearRect(0, 0, W, H); if (ctx === near) { near.setTransform(1, 0, 0, 1, 0, 0); near.clearRect(0, 0, small.width, small.height); }
+      ctx = next; cv.style.display = at ? 'none' : ''; small.style.display = at ? 'block' : 'none';
+    }
+    if (at) { near.setTransform(dpr, 0, 0, dpr, -at.x * dpr, -at.y * dpr); near.clearRect(at.x, at.y, box, box); small.style.transform = `translate(${at.x}px,${at.y}px)`; }
+    else ctx.clearRect(0, 0, W, H);
     if (!on) return;
     ctx.globalCompositeOperation = 'lighter';
     drawRibbon();
@@ -1595,7 +1622,8 @@ window.ShipCursor = (() => {
 
   function frame(now) {
     raf = 0;
-    if (window.Perf && Perf.level !== 'high' && now - last < (Perf.level === 'low' ? 20 : 12)) { raf = requestAnimationFrame(frame); return; }
+    // at most 120 redraws a second on High, on faster screens too
+    if (now - last < (!window.Perf || Perf.level === 'high' ? 5.5 : Perf.level === 'low' ? 20 : 12)) { raf = requestAnimationFrame(frame); return; }
     const dt = Math.min(1 / 30, Math.max(0, (now - last) / 1000));
     last = now;
     step(dt, now);

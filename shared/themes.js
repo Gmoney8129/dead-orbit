@@ -48,7 +48,8 @@ window.Themes = (() => {
     b.setProperty('--rb-x', `${Math.round((hue / 360) * 840)}px`); // slides the gradients (840px = two repeats of 420)
     if (window.ShipCursor && ShipCursor.tint) ShipCursor.tint(c.join(', '));
   }
-  const moving = () => !document.hidden && !document.body.classList.contains('no-motion');
+  // ...and holds its colour while Star Citizen runs (Settings › Performance, "Go easy")
+  const moving = () => !document.hidden && !document.body.classList.contains('no-motion') && !(window.Perf && Perf.game);
   function step() {
     if (!moving()) return;
     hue = (hue + (360 * TICK) / (moves ? moves.lap * 1000 : LAP)) % 360;

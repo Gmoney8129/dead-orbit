@@ -6,6 +6,8 @@ window.Perf = (() => {
   'use strict';
   const LEVELS = ['low', 'medium', 'high'];
   let want = 'auto', level = 'high', down = 0, late = [], slowRuns = 0;
+  let running = false, easy = true; // Star Citizen is running (telemetry.js says so); "Go easy while Star Citizen runs" is on
+  const game = () => running && easy;
   const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
   // the graphics chip, asked once and kept: asking takes a moment
   function chip() {
@@ -21,15 +23,22 @@ window.Perf = (() => {
   }
   const here = () => guess({ cores: navigator.hardwareConcurrency || 4, memory: navigator.deviceMemory || 8, gpu: chip() });
   function settle() {
-    const v = want === 'auto' ? LEVELS[Math.max(0, LEVELS.indexOf(here()) - down)] : want;
+    const v = game() ? 'low' : want === 'auto' ? LEVELS[Math.max(0, LEVELS.indexOf(here()) - down)] : want;
     document.body.classList.toggle('perf-low', v === 'low'); document.body.classList.toggle('perf-medium', v === 'medium');
     if (v === level) return;
     level = v; put('perf.level', v); window.dispatchEvent(new CustomEvent('perf-level', { detail: v }));
   }
   function set(v) { const w = LEVELS.includes(v) ? v : 'auto'; if (w !== want) { down = 0; slowRuns = 0; late = []; } want = w; settle(); }
+  // the game started or stopped, or the switch was changed: Low while it runs, and the background stands still (fx.js)
+  function play(on, go) {
+    const was = game(); if (on != null) running = !!on; if (go != null) easy = go !== false;
+    if (game() === was) return;
+    const before = level; settle();
+    if (level === before) window.dispatchEvent(new CustomEvent('perf-level', { detail: level }));
+  }
   // fx.js says how long after it asked for a frame it got one. Three bad runs in a row on Auto: a level down.
   function frame(ms) {
-    if (want !== 'auto' || level === 'low' || ms > 1000) return;
+    if (game() || want !== 'auto' || level === 'low' || ms > 1000) return;
     late.push(ms); if (late.length < 60) return;
     const mid = late.sort((a, b) => a - b)[30]; late = [];
     slowRuns = mid > 42 ? slowRuns + 1 : 0;
@@ -39,5 +48,5 @@ window.Perf = (() => {
   const kept = () => { const v = get('perf.level'); if (LEVELS.includes(v) && v !== level) { level = v; window.dispatchEvent(new CustomEvent('perf-level', { detail: v })); } };
   kept();
   function follow() { addEventListener('storage', (e) => { if (e.key === 'perf.level') kept(); }); }
-  return { set, frame, guess, follow, get level() { return level; }, get want() { return want; }, get auto() { return here(); } };
+  return { set, frame, guess, follow, play, get game() { return game(); }, get level() { return level; }, get want() { return want; }, get auto() { return here(); } };
 })();

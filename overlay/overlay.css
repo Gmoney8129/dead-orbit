@@ -52,8 +52,9 @@ body { font-family: 'Exo 2', system-ui, sans-serif; color: #e8f6ff; --s: 1; }
 .tape .tgt { position: absolute; top: 0; bottom: 0; width: 0; border-left: 3px solid #ffb547; transform: translateX(-1px); }
 .tape .tgt.off { border: 0; top: 50%; transform: translate(-50%, -50%); width: calc(12px * var(--s)); height: calc(12px * var(--s)); }
 #warn { position: absolute; top: 34%; left: 50%; transform: translateX(-50%); font: 700 calc(34px * var(--s)) Orbitron, sans-serif; color: #ff4a4a;
-  text-shadow: 0 0 12px rgba(255, 40, 40, 0.7), 0 2px 3px #000; letter-spacing: 0.1em; animation: blink 0.6s steps(2) infinite; }
-@keyframes blink { 50% { opacity: 0.35; } }
+  text-shadow: 0 0 12px rgba(255, 40, 40, 0.7), 0 2px 3px #000; letter-spacing: 0.1em; }
+/* flashing is switched on and off by overlay.js: an endless CSS animation keeps the window awake at the screen's full rate */
+body.dim .warn, body.dim .diamond.off svg { opacity: 0.35; }
 .foot { font-size: calc(10px * var(--s)); color: #7d93a3; text-align: right; text-shadow: 0 1px 2px #000; }
 
 /* the "no destination" hint: quieter than a real card */
@@ -66,7 +67,7 @@ body { font-family: 'Exo 2', system-ui, sans-serif; color: #e8f6ff; --s: 1; }
 .diamond svg { width: calc(30px * var(--s)); height: calc(30px * var(--s)); fill: #ffb547; filter: drop-shadow(0 0 4px rgba(255, 181, 71, 0.7)) drop-shadow(0 1px 1px #000); }
 .diamond b { font: 600 calc(11px * var(--s)) Orbitron, sans-serif; color: #ffd690; white-space: nowrap; }
 .diamond i { font-style: normal; font-size: calc(12px * var(--s)); color: #fff; white-space: nowrap; }
-.diamond.off svg { width: calc(26px * var(--s)); height: calc(26px * var(--s)); animation: blink 0.9s steps(2) infinite; }
+.diamond.off svg { width: calc(26px * var(--s)); height: calc(26px * var(--s)); }
 /* pinned rows: the right side of the game, halfway down (lower when the cards are on the right) */
 .pins { position: absolute; right: calc(18px * var(--s)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: calc(6px * var(--s)); width: calc(360px * var(--s)); }
 .pins[hidden] { display: none; }
@@ -105,8 +106,7 @@ body { font-family: 'Exo 2', system-ui, sans-serif; color: #e8f6ff; --s: 1; }
 .card .fl.on { color: #9ff0ff; border-color: rgba(107, 227, 255, 0.45); }
 .card .fl.minor { color: #ffcf80; border-color: rgba(255, 181, 71, 0.5); }
 .card .fl.major { color: #ff9a9a; border-color: rgba(255, 90, 90, 0.6); }
-.card .fl.blink { animation: flblink 0.8s steps(2) infinite; }
-@keyframes flblink { 50% { opacity: 0.25; } }
+body.dim .card .fl.blink { opacity: 0.25; }
 .card .two { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; row-gap: 1px; }
 .card .ok { color: #5be89a; font-weight: 600; }
 .card .off { color: #6c8291; }

@@ -6,6 +6,7 @@ Views.settings = (() => {
 
   const perfNote = (v) => {
     const on = window.Perf ? Perf.level : 'high', name = on[0].toUpperCase() + on.slice(1);
+    if (window.Perf && Perf.game) return 'Star Citizen is running: Low until you close it';
     return { auto: `Picks for this PC: ${name} right now`, low: 'For weak PCs: no glows, moving parts stand still, simpler 3D ships', medium: 'Fewer frames and no blur', high: 'Everything, as smooth as your screen allows' }[v];
   };
   const pctLabel = (v) => Math.round(v * 100) + '%';
@@ -76,6 +77,7 @@ Views.settings = (() => {
               ${slider('p-volume', 'Sound volume', p.volume ?? 0.7, 0, 1, 0.05, pctLabel)}
             </div>
             <div class="tog-list">
+              ${tog('p-easy', p.easy !== false, 'Go easy while Star Citizen runs (saves the most)')}
               ${tog('p-glow', p.glow !== false, 'Neon glow')}
               ${tog('p-motion', p.motion !== false, 'Animations (off uses the least CPU)')}
               ${tog('p-sound', p.sound !== false, 'Console sound cues')}
@@ -308,6 +310,7 @@ Views.settings = (() => {
       root.querySelectorAll('[data-perf]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
       root.querySelector('#p-perf-note').textContent = perfNote(b.dataset.perf);
     }));
+    root.querySelector('#p-easy').addEventListener('change', async (e) => { await savePrefs({ easy: e.target.checked }); const n = root.querySelector('#p-perf-note'); if (n) n.textContent = perfNote(App.S.prefs.perf || 'auto'); });
     root.querySelector('#p-glow').addEventListener('change', (e) => savePrefs({ glow: e.target.checked }));
     root.querySelector('#disp-reset').addEventListener('click', async () => {
       await savePrefs({ scale: 1, opacity: null, stars: 1, volume: 0.7, glow: true, accent: '', perf: 'auto' });

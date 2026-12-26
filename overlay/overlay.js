@@ -237,6 +237,7 @@
   };
   function paintMoving() {
     document.querySelectorAll('.moving').forEach((e) => e.classList.remove('moving'));
+    document.querySelectorAll('.stand-in').forEach((e) => e.remove());
     // the grid from Settings, over the game while a card is moved there
     $('grid').hidden = !moving || !prefs.grid;
     if (prefs.grid) { const c = square(); $('grid').style.setProperty('--gx', c.x + 'px'); $('grid').style.setProperty('--gy', c.y + 'px'); }
@@ -254,11 +255,31 @@
     }
   }
 
-  function draw() {
+  // Ten readings a second come in. The tape and the diamond follow each one; the cards are written at most four
+  // times a second, and only when they say something new: every change makes Windows put the game's picture together again.
+  const CARDS_MS = 240;
+  let cardsAt = 0, cardsWere = '', full = true;
+  function draw(all) {
     const c = prefs.cards || {};
-    const out = [];
     const r = NG.readings(frame);
     const spot = track.spot, sure = spot && !spot.stale ? spot : null;
+    const d = NG.directions(spot, target, frame);
+    if (all !== false) full = true;
+    if (full || Date.now() - cardsAt >= CARDS_MS) { drawCards(c, r, spot, sure, d); cardsAt = Date.now(); }
+    drawGuide(c, r, d);
+    full = false;
+    flash();
+  }
+  // Warnings, flashing ship lights and the arrow to a place behind you: on and off, only while there is one.
+  let flashT = 0;
+  const flashing = () => !$('warn').hidden || (!$('diamond').hidden && $('diamond').classList.contains('off')) || !!document.querySelector('.fl.blink');
+  function flash() {
+    if (flashT || !flashing()) return;
+    flashT = setInterval(() => { if (flashing()) document.body.classList.toggle('dim'); else { clearInterval(flashT); flashT = 0; document.body.classList.remove('dim'); } }, 400);
+  }
+
+  function drawCards(c, r, spot, sure, d) {
+    const out = [];
     // where you are
     if (c.location !== false && spot) {
       if (spot.inSpace) {
@@ -276,7 +297,6 @@
       }
     }
     // directions
-    const d = NG.directions(spot, target, frame);
     if (c.nav !== false && target) {
       let body;
       if (!d) body = `<div class="big">${esc(target.name)}</div><div class="dim">On ${esc(target.body)}. Type /showlocation in chat to start the directions.</div>`;
@@ -351,9 +371,12 @@
       if (a.length) out.push(card('alert', 'Warning', '', a.map((x) => `<div>${esc(x)}</div>`).join('')));
     }
     if (out.length) out.push(`<div class="foot" data-id="foot">Dead Orbit${prefs.hideKey ? ' · ' + esc(prefs.hideKey.replace(/Control/, 'Ctrl').replace(/\+/g, '+')) + ' hides' : ''}</div>`);
+    const now = out.join('');
+    if (!full && now === cardsWere) return;
+    cardsWere = now;
     const cards = $('cards');
     cards.className = 'cards ' + (prefs.corner || 'top-right');
-    cards.innerHTML = out.join('');
+    cards.innerHTML = now;
     // cards with their own spot leave the stack; every card gets its look
     const free = $('free');
     free.innerHTML = '';
@@ -380,27 +403,31 @@
       pins.style.width = '';
       if (placeAt(pins, 'pins')) { fitCard(pins, pins, 'pins', 360 * (prefs.scale || 1)); keepIn(pins); }
     } else { pins.hidden = true; pins.innerHTML = ''; }
+  }
 
+  let tapeWas = '';
+  function drawGuide(c, r, d) {
     // heading tape (near a planet, with a heading)
     const tape = $('tape');
     if (c.guide !== false && r.heading != null && r.inVehicle) {
+      const fresh = full || tape.hidden;
       tape.hidden = false;
-      tape.style.width = tape.style.height = ''; tape.style.removeProperty('--s');
-      if (placeAt(tape, 'guide')) { fitTape(tape); keepIn(tape); } else for (const k of ['position', 'left', 'top', 'right', 'bottom', 'transform']) tape.style[k] = '';
+      if (fresh) tape.style.width = tape.style.height = ''; if (fresh) tape.style.removeProperty('--s');
+      if (fresh) if (placeAt(tape, 'guide')) { fitTape(tape); keepIn(tape); } else for (const k of ['position', 'left', 'top', 'right', 'bottom', 'transform']) tape.style[k] = '';
       const w = tape.clientWidth || 420, span = 90; // degrees across
       let h = '';
       for (let a = Math.ceil((r.heading - span / 2) / 5) * 5; a <= r.heading + span / 2; a += 5) {
-        const x = ((a - r.heading) / span + 0.5) * w;
+        const x = Math.round(((a - r.heading) / span + 0.5) * w * 2) / 2;
         const n = ((a % 360) + 360) % 360;
         h += `<div class="tick" style="left:${x}px;height:${n % 15 ? 6 : 12}px"></div>`;
         if (n % 15 === 0) h += `<div class="lab" style="left:${x}px">${n % 90 === 0 ? ['N', 'E', 'S', 'W'][n / 90] : n}</div>`;
       }
       h += '<div class="mid"></div>';
       if (d && d.state === 'route' && !d.arrived && d.turn != null) {
-        if (Math.abs(d.turn) <= span / 2) h += `<div class="tgt" style="left:${(d.turn / span + 0.5) * w}px"></div>`;
+        if (Math.abs(d.turn) <= span / 2) h += `<div class="tgt" style="left:${Math.round((d.turn / span + 0.5) * w * 2) / 2}px"></div>`;
         else h += `<div class="tgt off" style="left:${d.turn > 0 ? w - 14 : 14}px"><svg viewBox="0 0 20 20"><path d="${d.turn > 0 ? 'M3 2 L18 10 L3 18 Z' : 'M17 2 L2 10 L17 18 Z'}"/></svg></div>`;
       }
-      tape.innerHTML = h;
+      if (fresh || h !== tapeWas) tape.innerHTML = tapeWas = h;
     } else tape.hidden = true;
 
     // the diamond: where the place is on screen, from the heading and the game's field of view
@@ -408,14 +435,15 @@
     paintDiamond(c.diamond !== false && d && d.state === 'route' && !d.arrived && d.turn != null && r.inVehicle ? d : null, r);
 
     const warn = c.alerts !== false ? NG.warning(frame) : '';
-    $('warn').hidden = !warn;
-    $('warn').textContent = warn;
+    if ($('warn').hidden !== !warn) $('warn').hidden = !warn;
+    if ($('warn').textContent !== warn) $('warn').textContent = warn;
   }
 
   // The game sends the ship's heading but not its pitch, roll or the camera, so the diamond goes
   // left or right by the turn (spread by the field of view in the game's settings) and up or down
   // as the place looks from a ship flying level. Behind you, or off screen, it waits at the edge
   // as an arrow pointing the way to turn.
+  let diamondWas = '';
   function paintDiamond(d, r) {
     const el = $('diamond');
     if (!d) { el.hidden = true; return; }
@@ -435,11 +463,12 @@
     y = H / 2 - (Math.tan(Math.max(-vf * 1.5, Math.min(vf * 1.5, elev))) / Math.tan(vf)) * (H / 2);
     x = Math.max(m, Math.min(W - m, x)); y = Math.max(m, Math.min(H - m * 1.6, y));
     const turn = Math.abs(d.turn) < 3 ? '' : ` · ${d.turn > 0 ? 'right' : 'left'} ${Math.round(Math.abs(d.turn))}°`;
-    el.className = 'diamond' + (off ? ' off ' + off : '');
-    el.style.left = x + 'px'; el.style.top = y + 'px';
-    el.innerHTML = (off ? `<svg viewBox="0 0 20 20"><path d="${off === 'right' ? 'M4 2 L18 10 L4 18 L8 10 Z' : 'M16 2 L2 10 L16 18 L12 10 Z'}"/></svg>` : '<svg viewBox="0 0 20 20"><path d="M10 1 L19 10 L10 19 L1 10 Z M10 5.5 L14.5 10 L10 14.5 L5.5 10 Z" fill-rule="evenodd"/></svg>') +
+    const cls = 'diamond' + (off ? ' off ' + off : ''); if (el.className !== cls) el.className = cls;
+    el.style.left = Math.round(x * 2) / 2 + 'px'; el.style.top = Math.round(y * 2) / 2 + 'px';
+    const h = (off ? `<svg viewBox="0 0 20 20"><path d="${off === 'right' ? 'M4 2 L18 10 L4 18 L8 10 Z' : 'M16 2 L2 10 L16 18 L12 10 Z'}"/></svg>` : '<svg viewBox="0 0 20 20"><path d="M10 1 L19 10 L10 19 L1 10 Z M10 5.5 L14.5 10 L10 14.5 L5.5 10 Z" fill-rule="evenodd"/></svg>') +
       `<b>${esc(target.name)}</b><i>${km(d.km)}${d.eta != null ? ' · ' + time(d.eta) : ''}${off ? turn : ''}</i>`;
-    el.hidden = false;
+    if (h !== diamondWas || !el.firstChild) el.innerHTML = diamondWas = h;
+    if (el.hidden) el.hidden = false;
   }
 
   // clear directions: the key named on the card, and by themselves a minute after you arrive
@@ -449,9 +478,10 @@
   setInterval(() => { if (arrivedAt) soon(); }, 1000); // the countdown
 
   let drawT = null;
-  const soon = () => { if (!drawT) drawT = setTimeout(() => { drawT = null; draw(); }, 50); };
+  const soon = (all) => { if (all !== false) full = true; if (!drawT) drawT = setTimeout(() => { drawT = null; draw(false); }, 50); };
+  addEventListener('resize', () => soon());
   const o = window.orbit;
-  o.on('telemetry', (f) => { frame = f; track.frame(f); soon(); });
+  o.on('telemetry', (f) => { frame = f; track.frame(f); soon(false); });
   o.on('telemetry-status', (s) => { status = s || {}; if (status.state !== 'connected') frame = null; soon(); });
   o.on('showlocation', (l) => { fix(l); soon(); });
   o.on('nav-target', (t) => { target = t; soon(); });
