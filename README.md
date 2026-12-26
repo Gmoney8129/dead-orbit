@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.73.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.74.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.74](#whats-new-in-174): the AI knows what every shop sells, Linux overlay fixes
 - [What's new in 1.73](#whats-new-in-173): much lighter, most of all while you play
 - [What's new in 1.72](#whats-new-in-172): 24 more voices for the alerts and the AI
 - [What's new in 1.71](#whats-new-in-171): resize HUD cards, cards that fit the grid exactly
@@ -92,6 +93,12 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.74
+
+- **The AI knows what every shop sells.** Ask "what shields are sold at Orison", "coolers at Area 18", "what does Cousin Crow's sell", "which shops sell quantum drives" or "does CenterMass have the FR-76". It works for shops, cities, stations, planets and whole systems, with prices, and for armor, guns, clothes, food and medical items too. Add a size, grade or budget ("size 2 shields at Orison", "laser repeaters in CenterMass under 20k"), and follow up with "what about coolers?" or "and at Area 18?". If a place doesn't sell something, it names the nearest ones that do.
+- **S1 to S10 mean size 1 to size 10** wherever you ask the AI, however you write it: "best S3 gun", "s 3 cooler", "which ships have S10 guns", "what does S5 mean".
+- **Linux: the fixes from Linux Experimental 1 and 2 are now in the normal version.** On KDE Plasma with Wayland the game's window is found through **kdotool** (install it if the overlay doesn't find the game), the overlay goes to the screen the game is on even when your screens use different scales, and it never blocks your clicks. The overlay's 10 second test shows on the game's screen.
 
 ## What's new in 1.73
 
@@ -723,6 +730,7 @@ Unpack `DeadOrbit-linux-x64.tar.gz`, open a terminal in the `DeadOrbit` folder a
   - Fedora: `sudo dnf install xprop xwininfo xdotool`
   - Arch: `sudo pacman -S xorg-xprop xorg-xwininfo xdotool`
   - openSUSE: `sudo zypper install xprop xwininfo xdotool`
+- **KDE Plasma on Wayland:** also install **`kdotool`** (Arch / CachyOS: `paru -S kdotool`), so the game is found when it runs on Wine's own Wayland driver.
 - **The game in Borderless or Windowed mode.**
 - **Game not found?** Open **Settings › Star Citizen Folder** and choose your Wine prefix (the folder with `drive_c` in it) or the game's `LIVE` folder. (1.55 and later.)
 - If a tool is missing, **Settings › Game link** says which one. `README-LINUX.txt` in the download has the same instructions.

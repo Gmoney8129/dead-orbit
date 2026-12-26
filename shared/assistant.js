@@ -1815,6 +1815,394 @@ window.Assistant = (function AssistantModule() {
     return { html: html + (others.length ? ` <small>Also: ${list(others.slice(0, 3).map((x) => esc(x.name)))}.</small>` : ''), hit: { kind: 'Wikelo trade', name: pick.name, go: ['go', 'wikelo', { trade: pick.slug }], alt: [] }, intent: 'wikelo', by: 'words', others: [] };
   }
 
+  // ---- What a shop, station, city, planet or system sells: "what shields are sold at orison",
+  // "size 2 coolers at area 18", "what does cousin crows sell", "does centermass have the FR-76".
+  // Ship parts from the Parts data (erkul.games), everything else from Find It (UEX).
+  // word -> how it is compared: no apostrophes, no plural s ("Dumper's Depot" = "dumpers depot")
+  const atWords = (s) => String(s).toLowerCase().replace(/['’‘`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).map((w) => (w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w));
+  const atKey = (s) => atWords(s).join('');
+  // [id, words, one, many, ship part categories, item test, which number is "best"]
+  const cat = (...names) => (r) => names.includes(SC_ITEMS.cats[r[1]][0]);
+  const sect = (...names) => (r) => names.includes(SC_ITEMS.sec[SC_ITEMS.cats[r[1]][1]]);
+  const named = (c, re) => (r) => cat(...c)(r) && re.test(r[0]);
+  const partIs = (c, re) => (p) => SC_PARTS.cats[p[1]] === c && (!re || re.test(p[2]));
+  const AMMO = /\b(magazine|battery|cartridge|canister|boomtube rocket)\b/i;
+  const SELLS = [
+    ['rack', /\b(missile|bomb|torpedo) (racks?|launchers?)\b|\bracks?\b/, 'missile rack', 'missile and bomb racks', partIs('Missile Racks')],
+    ['mlaser', /\bmining (lasers?|heads?|laser heads?|beams?)\b/, 'mining laser', 'mining lasers', partIs('Mining Lasers'), null, 'Mining power'],
+    ['mmod', /\bmining (modules?|mods?|consumables?)\b/, 'mining module', 'mining modules', partIs('Utilities', /Mining Module/)],
+    ['gadget', /\b(mining )?gadgets?\b/, 'gadget', 'mining gadgets', null, cat('Gadgets')],
+    ['salvage', /\b(salvage|scraper) ?(heads?|modules?|beams?|lasers?|parts?|mods?)?\b|\bscrapers?\b/, 'salvage part', 'salvage parts', (p) => /Salvage Head|Scraper/.test(p[2])],
+    ['tractor', /\btractor ?beams?\b|\btowing beams?\b/, 'tractor beam', 'tractor beams', (p) => /Tractor Beam|Towing Beam/.test(p[2]), cat('Tractor Beams'), 'Max force'],
+    ['blade', /\b(flight ?)?blades?\b/, 'flight blade', 'flight blades', partIs('Flight Blades')],
+    ['qed', /\bquantum (enforcement|dampeners?|dampers?|snares?)( devices?)?\b|\bqeds?\b|\binterdict\w*\b/, 'quantum enforcement device', 'quantum enforcement devices', partIs('QEDs')],
+    ['emp', /\bemps?( generators?)?\b/, 'EMP', 'EMPs', partIs('EMPs')],
+    ['jump', /\bjump ?(drives?|modules?)\b/, 'jump drive', 'jump drives', partIs('Jump Drives')],
+    ['qd', /\bquantum ?(drives?|engines?)\b|\bqds?\b|\bq drives?\b|\bquantums\b/, 'quantum drive', 'quantum drives', partIs('Quantum Drives'), null, 'Speed'],
+    ['power', /\bpower ?(plants?|generators?|supply|supplies)\b|\bpps?\b/, 'power plant', 'power plants', partIs('Power Plants'), null, 'Power output'],
+    ['shield', /\bshields?( ?gen(erator)?s?)?\b/, 'shield', 'shields', partIs('Shields'), null, 'Shield HP'],
+    ['cooler', /\bcoolers?\b|\bcooling( units?)?\b/, 'cooler', 'coolers', partIs('Coolers'), null, 'Coolant'],
+    ['radar', /\bradars?\b/, 'radar', 'radars', partIs('Radars')],
+    ['fuel', /\bfuel (pods?|nozzles?)\b|\brefuel\w* (pods?|nozzles?|parts?)\b/, 'fuel pod or nozzle', 'fuel pods and nozzles', partIs('Utilities', /Fuel/)],
+    ['paint', /\b(ship )?(paints?|livery|liveries|paint ?jobs?)\b/, 'paint', 'ship paints', partIs('Paints'), cat('Liveries')],
+    ['torp', /\btorp(edo|edoe)?s?\b/, 'torpedo', 'torpedoes', partIs('Missiles', /Torpedo/), null, 'Damage'],
+    ['bomb', /\bbombs?\b/, 'bomb', 'bombs', partIs('Bombs'), null, 'Damage'],
+    ['missile', /\bmissiles?\b/, 'missile', 'missiles', partIs('Missiles', /Missile/), null, 'Damage'],
+    ['mount', /\b(gimbals?|weapon mounts?|gun mounts?|gimbal mounts?|mounts?)\b/, 'mount', 'weapon mounts', partIs('Mounts')],
+    ['turret', /\bturrets?\b/, 'turret', 'turrets', (p) => /Turret|PDC/.test(p[2]) && SC_PARTS.cats[p[1]] !== 'Modules'],
+    ['ammo', /\b(ammo|ammunition|magazines?|mags?|batter(y|ies)|clips?)\b/, 'magazine or battery', 'magazines and batteries', null, named(['Attachments'], AMMO)],
+    ['attach', /\b((weapon )?attachments?|scopes?|sights?|optics?|suppressors?|silencers?|compensators?|flashlights?|laser pointers?)\b/, 'weapon attachment', 'weapon attachments', null, (r) => cat('Attachments')(r) && !AMMO.test(r[0])],
+    ['sniper', /\bsnipers?( rifles?)?\b/, 'sniper rifle', 'sniper rifles', null, named(['Personal Weapons'], /sniper/i)],
+    ['rifle', /\b(assault )?rifles?\b/, 'rifle', 'rifles', null, named(['Personal Weapons'], /rifle/i)],
+    ['pistol', /\b(pistols?|handguns?|sidearms?)\b/, 'pistol', 'pistols', null, named(['Personal Weapons'], /pistol/i)],
+    ['smg', /\bsmgs?\b|\bsubmachine guns?\b/, 'SMG', 'SMGs', null, named(['Personal Weapons'], /\bsmg\b/i)],
+    ['lmg', /\blmgs?\b|\b(light )?machine guns?\b/, 'LMG', 'LMGs', null, named(['Personal Weapons'], /\blmg\b/i)],
+    ['shotgun', /\bshot ?guns?\b/, 'shotgun', 'shotguns', null, named(['Personal Weapons'], /shotgun/i)],
+    ['knife', /\b(knife|knives|melee( weapons?)?)\b/, 'knife', 'knives', null, named(['Personal Weapons'], /knife/i)],
+    ['fps', /\b(fps|personal|hand ?held|ground|infantry) (weapons?|guns?|gear|stuff)\b/, 'personal weapon', 'personal weapons', null, cat('Personal Weapons')],
+    ['module', /\bmodules?\b/, 'ship module', 'ship modules', partIs('Modules')],
+    ['under', /\bunder ?suits?\b|\bflight ?suits?\b/, 'undersuit', 'undersuits', null, sect('Undersuits')],
+    ['helmet', /\bhelmets?\b/, 'helmet', 'helmets', null, cat('Helmets')],
+    ['backpack', /\bback ?packs?\b/, 'backpack', 'backpacks', null, cat('Backpacks')],
+    ['torso', /\b(torsos?|chest ?(pieces?|plates?)|(armou?r )?cores?)\b/, 'torso armor piece', 'torso armor', null, cat('Torso')],
+    ['armor', /\barmou?rs?( sets?| pieces?)?\b/, 'armor piece', 'armor pieces', null, sect('Armor')],
+    ['shoe', /\b(shoes?|boots?|footwear)\b/, 'pair of shoes', 'pairs of shoes', null, cat('Footwear')],
+    ['glove', /\bgloves?\b/, 'pair of gloves', 'pairs of gloves', null, cat('Gloves')],
+    ['hat', /\b(hats?|caps?|beanies?)\b/, 'hat', 'hats', null, cat('Hats')],
+    ['jacket', /\b(jackets?|coats?)\b/, 'jacket', 'jackets', null, cat('Jackets')],
+    ['pants', /\b(pants|trousers|legwear)\b/, 'pair of pants', 'pairs of pants', null, cat('Legwear')],
+    ['shirt', /\bshirts?\b/, 'shirt', 'shirts', null, cat('Shirts')],
+    ['clothes', /\b(clothes|clothing|outfits?|apparel)\b/, 'piece of clothing', 'clothes', null, sect('Clothing')],
+    ['med', /\b(med ?pens?|meds?|medicals?( supplies| items)?|medicines?|healing( items)?)\b/, 'medical item', 'medical items', null, (r) => /pen\b|medgel/i.test(r[0]) && cat('Consumables', 'Container (Miscellaneous)', 'Consumable')(r)],
+    ['food', /\bfoods?\b/, 'food', 'foods', null, cat('Foods')],
+    ['drink', /\b(drinks?|beverages?)\b/, 'drink', 'drinks', null, cat('Drinks')],
+    ['gun', null, 'ship weapon', 'ship weapons', partIs('Weapons'), null, 'DPS'],
+  ];
+  const SELLS_BY = Object.fromEntries(SELLS.map((x) => [x[0], x]));
+  // Ship parts as an overview lists them, then the rest of Find It
+  const SHIP_KINDS = ['shield', 'cooler', 'power', 'qd', 'jump', 'radar', 'gun', 'missile', 'torp', 'bomb', 'rack', 'mount', 'turret', 'mlaser', 'mmod', 'salvage', 'tractor', 'fuel', 'module', 'blade', 'qed', 'emp', 'paint'];
+  const ITEM_KINDS = ['fps', 'attach', 'ammo', 'armor', 'under', 'clothes', 'med', 'food', 'drink', 'gadget'];
+  // Shops whose name is only a kind of thing ("Armor", "Pizza"): they count only with "shop" after them.
+  const PLAIN_SHOP = /^(shop|armor|guns|bar|pizza|noodles|noodle bar|juice bar|burrito bar|hot dogs|rust|filtered water|sundries|ship weapons|ship parts|weapons and armor|tools supplies|hats more|makau|microtech|arccorp|crusader industries|covalex|frostbite|coffee to go|pharmacy)$/;
+  const AT_NICK = { 'green imperial housing exchange': ['grim hex', 'green imperial'], 'port tressler': ['tressler'], 'everus harbor': ['everus'], 'baijini point': ['baijini'], 'new babbage': ['babbage', 'nb'], 'area 18': ['a18'], 'rods fuel n supplies': ['rods fuel', 'rods'], 'dudley daughters': ['dudley', 'dudley and daughters'], 'megumi refueling': ['megumi'], 'starlight service station': ['starlight'], 'checkmate station': ['checkmate'], 'ruin station': ['ruin'], 'seraphim station': ['seraphim'], 'rats nest': ['rats nest station'],
+    'dumpers depot': ['dumpers', 'dumpster depot'], 'cousin crows': ['cousin crows custom crafts'], 'tammany and sons': ['tammany', 'tammany sons'], 'casaba outlet': ['casaba'], 'cubby blast': ['cubby'], 'kel to constores': ['kel to', 'constore'], 'cargo center supplies': ['cargo center', 'cargo centre', 'cargo center shop'], 'cargo services': ['cargo services shop'], 'teachs item shop': ['teachs'], 'live fire': ['live fire weapons'], 'brentworth care center': ['brentworth'] };
+  const atPlace = (p) => (p === 'Green Imperial Housing Exchange' ? 'GrimHEX (Green Imperial Housing Exchange)' : p);
+  let AT = null;
+  function atIndex() {
+    if (AT) return AT;
+    const I = window.SC_ITEMS, P = window.SC_PARTS;
+    if (!I || !P) return null;
+    const shops = new Map(), names = new Map();
+    for (const [id, t] of Object.entries(I.t)) shops.set(+id, { id: +id, shop: t[0], place: t[1], sys: t[2], body: /system\)?$/.test(t[3] || '') || t[3] === t[1] ? '' : t[3] || '' });
+    // the two sources name a few shops differently ("Refinery Shop", "Rest & Relax"): both names count
+    for (const [id, t] of Object.entries(P.terminals)) if (shops.has(+id)) { const s = shops.get(+id); if (s.shop !== t[0]) { s.alt = s.shop; s.shop = t[0]; } } else { const i = t[1].lastIndexOf(', '); shops.set(+id, { id: +id, shop: t[0], place: i > 0 ? t[1].slice(0, i) : t[1], sys: t[2], body: i > 0 ? t[1].slice(i + 2) : '' }); }
+    // each name leads to the shops it stands for; a place beats a shop of the same name
+    const add = (n, type, label, test) => { const k = atKey(n); if (k.length < 2) return; const had = names.get(k); if (had && had.rank <= { sys: 0, body: 1, place: 2, shop: 3 }[type]) return; names.set(k, { type, label, test, rank: { sys: 0, body: 1, place: 2, shop: 3 }[type] }); };
+    for (const s of ['Stanton', 'Pyro', 'Nyx']) for (const n of [s, s + ' system']) add(n, 'sys', s, (x) => x.sys === s);
+    const nick = (n) => AT_NICK[plain(n.replace(/['’]/g, ''))] || [];
+    for (const s of shops.values()) {
+      if (s.body) add(s.body, 'body', s.body, (x) => x.body === s.body);
+      const bare = s.place.replace(/\s*\([^)]*\)/, ''), gate = bare !== s.place;
+      const same = (x) => x.place === s.place;
+      add(s.place, 'place', s.place, same);
+      if (gate) { add(bare, 'place', bare, (x) => x.place.replace(/\s*\([^)]*\)/, '') === bare); add(`${bare} station`, 'place', bare, (x) => x.place.replace(/\s*\([^)]*\)/, '') === bare); }
+      const L = s.place.match(/^([A-Z]{3}-L\d) (.+?)( Station)?$/);
+      if (L) for (const n of [L[1], `${L[1]} station`, L[2], `${L[2]} station`]) add(n, 'place', s.place, same);
+      for (const n of nick(s.place)) add(n, 'place', s.place, same);
+      if (s.alt) add(s.alt, 'shop', s.alt, (x) => x.shop === s.alt || x.alt === s.alt);
+      const is = (x) => x.shop === s.shop || x.alt === s.shop, pl = PLAIN_SHOP.test(plain(s.shop));
+      for (const n of pl ? [] : [s.shop, ...nick(s.shop)]) add(n, 'shop', s.shop, is);
+      if (!/\b(shop|terminal|store)\b/i.test(s.shop)) for (const w of ['shop', 'store', 'terminal']) add(`${s.shop} ${w}`, 'shop', s.shop, is);
+    }
+    // what each shop sells: ship parts, then items that are no ship part
+    const rows = [];
+    const L = window.SC_LOADOUT, dps = new Map(((L && L.items) || []).filter((x) => x.k === 'gun' && x.x && x.x.b != null).map((x) => [x.n, x.x.b]));
+    const isPart = new Set();
+    P.parts.forEach((p, i) => {
+      isPart.add(plain(p[0]));
+      const st = Object.fromEntries((p[7] || []).map(([k, v]) => [k, parseFloat(String(v).replace(/,/g, ''))]));
+      if (dps.has(p[0])) st.DPS = dps.get(p[0]);
+      const sold = p[8] || [];
+      if (sold.length || !/Paints/.test(P.cats[p[1]])) rows.push({ part: p, n: p[0], size: p[3], grade: p[4], cls: p[5], maker: p[6] || '', type: p[2] || '', st, sold, hit: { kind: 'Component', name: p[0], go: ['go', 'parts', { part: i }], alt: [] } });
+    });
+    I.i.forEach((r, i) => { if (!isPart.has(plain(r[0]))) rows.push({ item: r, n: r[0], size: null, grade: '', cls: '', maker: r[2] || '', type: '', st: {}, sold: r[5], hit: { kind: 'Item', name: r[0], go: ['go', 'finder', { item: i }], alt: [] } }); });
+    for (const r of rows) { r.w = new Set(atWords(`${r.n} ${r.maker}`)); r.k = atKey(r.n); r.kinds = SELLS.filter((k) => (r.part ? k[4] && k[4](r.part) : k[5] && k[5](r.item))).map((k) => k[0]); }
+    AT = { shops, names, rows };
+    return AT;
+  }
+  // The shops and places a question names, longest names first, and the words left over.
+  function atPlaces(words) {
+    const { names } = atIndex(), found = [], left = [...words], said = [];
+    const norm = (w) => (w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w);
+    for (let len = Math.min(6, left.length); len >= 1; len--) for (let i = 0; i + len <= left.length; i++) {
+      const part = left.slice(i, i + len);
+      if (part.some((w) => w === '|')) continue;
+      const hit = names.get(part.map(norm).join(''));
+      if (!hit || (len === 1 && /^(a|the|shop|store)$/.test(part[0]))) continue;
+      found.push(hit); said.push(...left.splice(i, len, '|'));
+    }
+    return { found, left: left.filter((w) => w !== '|'), said: said.join(' ') };
+  }
+  const AT_FILLER = new Set(('what whats which who whos where wheres how much many is are was be been there theres any some all every the a an of for in at on from to near around by with and or i we you they he she it its me us can could do does did will would should may might want wanna need like looking look find get got buy buying bought purchase sell sold selling seller carry carrie stock stocked have has had offer available avail sale shop store terminal vendor place station city town outpost planet moon system price priced cost aluec auec credit money cheap cheapest cheaper lowest expensive best better good great top strongest highest most fastest kind type sort list show tell give name know please pls plz bro man dude hey yo ok so just also too right now currently today actually really still even ship ships vehicle ground component components part parts piece upgrade upgrades equipment gear stuff thing things item items goods good inventory size sized grade class generator s one ones that this these those my game star citizen sc about up out pick picked grab under below less than over above between max maximum budget k thousand million mil kit no not only new set each per if when while here going go am im ive id if there every everything anything something else other inside within local locally section selection option options choice does doesnt dont isnt arent single full complete entire whole').split(' ').flatMap((w) => atWords(w)));
+  const GUN_WORDS = /\b(lasers?|ballistics?|distortions?|neutrons?|plasmas?|tachyons?|mass ?drivers?|cannons?|repeaters?|gatlings?|scatter ?guns?|ship (weapons?|guns?))\b/;
+  function partsAt(q, ctx = {}) {
+    const X = atIndex();
+    if (!X) return null;
+    let t = ' ' + q.toLowerCase().replace(/[’‘`]/g, "'").replace(/[?!]/g, ' ').replace(/,(?!\d)/g, ' ').replace(/\bs(\d{1,2})\b/g, 'size $1').replace(/\bsize-?(\d)/g, 'size $1').replace(/\s+/g, ' ') + ' ';
+    // the budget, then the places come out first: "core" in Yellow Core Station is no armor, "refinery" in Refinery Shop no refining
+    const pm = t.match(/\b(?:under|below|less than|max|maximum|up to|cheaper than) ([\d,.]*\d) ?(k|m|mil|million|thousand)?\b/);
+    const cap = pm ? parseFloat(pm[1].replace(/,/g, '')) * ({ k: 1e3, thousand: 1e3, m: 1e6, mil: 1e6, million: 1e6 }[pm[2]] || 1) : null;
+    if (pm) t = t.replace(pm[0], ' ');
+    const pre = atPlaces(t.replace(/'/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' '));
+    let found = pre.found, body = ` ${pre.left.join(' ')} `;
+    if (/\b(blueprints?|craft|crafting|crafted|fabricat\w*|wikelo|missions?|contracts?|claims?|insur\w*|how far|distance|routes?|directions?|navigate|take me|how long|time|loot\w*|drops?|repairs?|refuel|rent\w*|scu|commodit\w*|profit\w*|haul\w*|trad(e|es|ing)|hangars?|mine|refine\w*|ores?|gems?|weather|bounty|bounties)\b/.test(body)) return null;
+    if (/\b(can|could|do|did|should|to|will|would|i|we|you) (i |we |you )?(sell|dump|offload)\b(?! in )/.test(t) && !/\b(does|do|did) (they|the|it)\b.{0,40}\bsell\b/.test(t) && !/\b(shops?|stores?|places?|they|vendors?) (that )?sell\b/.test(t)) return null; // selling your own
+    if (/\b(my|our|mine|ours|we (have|got|need)|do we|crew|friends?|meet|org)\b/.test(t)) return null;
+    // "what about coolers?", "and at lorville?" after one of these answers
+    const prev = ctx.last && ctx.last.at;
+    const follow = prev && /^\s*(and|what about|how about|what of|ok|also|or)\b/.test(t);
+    // the kinds of thing asked for, each taken out of the question
+    const kinds = [];
+    const gunFam = GUN_WORDS.test(body);
+    for (const [id, re] of SELLS) {
+      if (!re) continue;
+      const g = new RegExp(re.source, 'g');
+      if (!g.test(body)) continue;
+      if (id === 'salvage' && !/\b(salvage|scraper)/.test(body)) continue;
+      kinds.push(id); body = body.replace(new RegExp(re.source, 'g'), ' ');
+    }
+    const cls = GUN_CLASS.filter(([, re]) => re.test(body)).map((x) => x[0]), fam = GUN_FAM.filter(([, re]) => re.test(body)).map((x) => x[0]);
+    if (gunFam && (cls.length || fam.length || /\bship (weapons?|guns?)\b/.test(body))) kinds.push('gun');
+    else if (/\b(weapons?|guns?)\b/.test(body)) { kinds.push('gun'); if (!/\bsize \d/.test(t)) kinds.push('fps'); }
+    const sizes = [...new Set([...t.matchAll(/\bsize (\d{1,2})\b/g)].map((m) => +m[1]))];
+    { const m = t.match(/\bsizes? (\d{1,2}) (?:and|or|&) (\d{1,2})\b/); if (m && !sizes.includes(+m[2])) sizes.push(+m[2]); }
+    const gm = t.match(/\bgrade ([a-d])\b|\b([a-d]) grade\b/), grade = gm ? (gm[1] || gm[2]).toUpperCase() : null;
+    const duty = ['Civilian', 'Competition', 'Industrial', 'Military', 'Stealth'].filter((c) => new RegExp(`\\b${c.toLowerCase()}\\b`).test(t));
+    const parts = /\b(ship |vehicle )?(components?|parts?|upgrades?)\b|\bship (stuff|gear|equipment|items?|things?)\b/.test(body);
+    for (const [, re] of [...GUN_CLASS, ...GUN_FAM]) body = body.replace(new RegExp(re.source, 'g'), ' ');
+    body = body.replace(/\b(weapons?|guns?|civilian|competition|industrial|military|stealth)\b/g, ' ').replace(/\bsizes? \d{1,2}\b( (and|or|&) \d{1,2}\b)?/g, ' ').replace(/\bgrade [a-d]\b|\b[a-d] grade\b/g, ' ');
+    // numbers stay when they belong to a name ("fr-76"), not on their own ("top 5")
+    let rest = atWords(body).filter((w) => !AT_FILLER.has(w));
+    if (rest.every((w) => /^\d+$/.test(w))) rest = [];
+    if (kinds.length === 1 && kinds[0] === 'module' && !/\bship modules?\b/.test(t)) kinds.push('mmod');
+    if (/\bmining\b/.test(body)) return null; // "what laser is best for mining on hurston"
+    // "medical supplies" is cargo, whatever else is medical
+    if (kinds.length && kinds.every((k) => !SELLS_BY[k][4]) && Object.values(tradeData().c).some((c) => { const n = plain(c[0]); return n.includes(' ') && (' ' + plain(t) + ' ').includes(' ' + n + ' '); })) return null;
+    let asked = kinds.length ? kinds : parts ? ['parts'] : [];
+    if (follow) {
+      if (!found.length && asked.length) found = prev.found;
+      else if (found.length && !asked.length && !rest.length) asked = prev.kinds;
+      else if (!found.length && !rest.length && (sizes.length || grade || duty.length)) { found = prev.found; asked = prev.kinds; }
+    }
+    const sellsQ = /\b(sells?|sold|selling|buy|buying|purchase|stocks?|carry|carries|for sale|available|prices?|cost|costs|cheapest|how much|shops?|stores?|inventory|pick up)\b/.test(t);
+    // "which shops sell coolers": no place named, so every shop that does
+    const shopsQ = /\b(what|which|all|any|list|every|name)\b.{0,12}\b(shops?|stores?|places?|vendors?|terminals?|locations?|stations?|cities)\b/.test(t) && !/\b(what|which|where)\b.{0,20}\b(shop|store|place) (is|has the)\b/.test(t) || /\bwhere are (all )?(the )?(shops|stores)\b/.test(t);
+    if (!found.length) {
+      if (!(kinds.length === 1 && shopsQ && sellsQ && !rest.length)) return null;
+      return whoSells(kinds[0]);
+    }
+    // the shops meant: every named place and shop must fit ("dumpers depot at area 18")
+    const of = (type) => found.filter((f) => f.type === type);
+    const fits = (x) => ['sys', 'body', 'place', 'shop'].every((ty) => { const f = of(ty); return !f.length || f.some((y) => y.test(x)); });
+    let ids = [...X.shops.values()].filter(fits);
+    const shopN = of('shop')[0], placeN = of('place')[0], wide = !placeN && !shopN;
+    const label = () => {
+      const pl = placeN ? placeN.label : of('body')[0] ? of('body')[0].label : of('sys')[0] ? of('sys')[0].label : '';
+      if (!shopN) return atPlace(pl);
+      const at = [...new Set(ids.map((x) => x.place))];
+      return `${shopN.label}${pl ? `, ${atPlace(pl)}` : at.length === 1 ? `, ${atPlace(at[0])}` : ''}`;
+    };
+    if (!ids.length) {
+      const where = [...X.shops.values()].filter((x) => shopN && shopN.test(x));
+      if (!shopN || !where.length) return null;
+      return done(`There is no ${esc(shopN.label)} at ${esc((placeN || of('body')[0] || of('sys')[0]).label)} in the app’s shop data. ${esc(shopN.label)} is at ${list([...new Set(where.map((x) => esc(x.place)))])}.`, ['Shops from the Find It and Parts data (UEX, erkul.games).'], null, 'buy');
+    }
+    // leftover words name a thing ("fr-76", "morozov"), a maker or nothing the app knows
+    let filterRows = null;
+    if (rest.length) {
+      const joined = rest.join('');
+      // a digit in it is a model number: that part, not any part
+      const ok = (r) => r.k === joined || r.k.startsWith(joined) && joined.length >= 4 || rest.every((w) => r.w.has(w) || (w.length >= 4 && [...r.w].some((n) => n.startsWith(w))));
+      let m = X.rows.filter((r) => ok(r) && (!kinds.length || r.kinds.some((k) => kinds.includes(k))));
+      if (!m.length && !kinds.length) return null;
+      const ex = m.filter((r) => r.k === joined);
+      if (ex.length) m = ex;
+      // a ship by name ("buy a cutlass at lorville") is the ship, not its flight blade or paint
+      if (!kinds.length) {
+        if (!sellsQ && !of('shop').length && !/\b(have|has|get|find|got)\b/.test(t)) return null;
+        if (commodityIn(rest.join(' ')) && !ex.length) return null;
+        if (!ex.length && findShip(' ' + rest.join(' ') + ' ')) return null;
+      }
+      if (m.length) filterRows = new Set(m);
+      else if (kinds.length && rest.length > 2) return null;
+    }
+    // "where is cousin crows"
+    if (shopN && !asked.length && !rest.length && /^ (where|wheres|where's|location of|which (city|station|place)|what (city|station|place))\b/.test(t) && !/\b(buy|sell|sold)\b/.test(t)) {
+      const w = ids.map((x) => `${esc(atPlace(x.place))}${x.body && x.body !== x.place ? `, ${esc(x.body)}` : ''}${x.place.includes(x.sys) ? '' : ` (${esc(x.sys)})`}`), u = [...new Set(w)];
+      return done(`<b>${esc(shopN.label)}</b> is at ${list(u.slice(0, 14))}${u.length > 14 ? ` and ${u.length - 14} more places` : ''}. Ask “what does ${esc(shopN.label)} sell” for what’s in it.`, ['Shops from the Find It and Parts data (UEX, erkul.games).'], { kind: 'Page', name: shopN.label, go: ['go', 'finder', { shop: ids[0].id }], alt: [], at: { found, kinds: ['all'] } }, 'buy');
+    }
+    if (!asked.length && !filterRows) {
+      const what = /\b(what|whats|which|list|show|everything|anything|all|does|do|inventory|sells?)\b/.test(t);
+      if (shopsQ && !shopN && !rest.length) return shopsIn(ids, label(), wide);
+      const alone = shopN && !rest.length && /^ (what is |whats |what's |tell me about |about )?(the |a )?$/.test(t.replace(/'/g, '').replace(new RegExp(atWords(pre.said).map((w) => `${w}(s|'s)?`).join('[^a-z0-9]*')), '').replace(/\s+/g, ' ')); // "dumpers depot", "what is omega pro"
+      if (!alone && (!what || !sellsQ && !/\b(have|has|got|in|at|get)\b/.test(t))) return null;
+      if (!shopN && !/^ (what is|whats|what's) (being )?(sold|for sale) (at|in|on)\b/.test(t) && !/\b(what (all )?(do|does)|everything|all (that|the \w+)?)\b.{0,45}\bsells?\b/.test(t)) return null; // "what can i buy at orison" is trade goods
+      if (/\bwhere (is|are)\b|\bhow (do|can) (i|we|you) (get|go)\b/.test(t)) return null;
+      asked = ['all'];
+    }
+    const cue = sellsQ || follow || /\b(what|whats|which|any|where|list|show|best|get|find|have|has|got|need|want|looking|all|at|in|on)\b/.test(t) || !rest.length;
+    if (!cue) return null;
+    const idSet = new Set(ids.map((x) => x.id));
+    const yes = /^\s*(does|do|can|could|is|are|has|have|did|will)\b/.test(t);
+    const best = /\b(best|strongest|highest|top|fastest|most powerful|better)\b/.test(t), dear = /\bmost expensive|priciest|dearest\b/.test(t);
+    const at = { found, kinds: asked };
+    const src = `Shops matching the question: ${ids.length}. Ship parts and prices from the Parts tab’s data (erkul.games), other items from Find It (UEX). Prices in aUEC.`;
+    const near = (r) => r.sold.filter(([id]) => idSet.has(+id)).sort((a, b) => a[1] - b[1])[0];
+    const inShop = (id) => { const x = X.shops.get(+id); return x ? `${x.shop}, ${atPlace(x.place)}` : 'a shop'; };
+    const one = shopN && ids.length === 1 && window.SC_ITEMS.t[ids[0].id];
+    const pageHit = (row) => ({ ...(one ? { kind: 'Page', name: label(), go: ['go', 'finder', { shop: ids[0].id }], alt: [] } : row ? row.hit : { kind: 'Page', name: 'Parts', go: ['go', 'parts', {}], alt: [] }), at });
+    const nameOf = (ks, n) => (n === 1 ? SELLS_BY[ks][2] : SELLS_BY[ks][3]);
+    const place = esc(label());
+
+    // one named thing: "does cousin crows sell the fr-76", "how much is an atlas at area 18"
+    if (filterRows && filterRows.size && (!kinds.length || filterRows.size <= 3)) {
+      const m = [...filterRows], here = m.map((r) => [r, near(r)]).filter((x) => x[1]).sort((a, b) => a[1][1] - b[1][1]);
+      if (here.length) return done(`${yes ? 'Yes: ' : ''}${here.slice(0, 12).map(([r, [id, p]]) => `<b>${esc(r.n)}</b>${r.size != null ? ` (S${r.size}${r.grade ? `, grade ${esc(r.grade)}` : ''})` : ''} is <b>${n0(p)} aUEC</b> at ${esc(inShop(id))}`).join('; ')}${here.length > 12 ? `; and ${here.length - 12} more` : ''}.`, [src], { ...here[0][0].hit, at }, 'buy');
+      const r = m.find((x) => x.sold.length) || m[0], el = [...r.sold].sort((a, b) => a[1] - b[1]).slice(0, 3);
+      if (!m.some((x) => x.k === rest.join('')) && m.length > 3) return done(`${yes ? 'No. ' : ''}None of the ${m.length} things matching “${esc(rest.join(' '))}” is sold at ${place} in the app’s shop data.${elsewhere((x) => filterRows.has(x))}`, [src], pageHit(r), 'buy');
+      return done(`${yes ? 'No: ' : ''}the <b>${esc(r.n)}</b> isn’t sold at ${place} in the app’s shop data. ${el.length ? `It is sold at ${list(el.map(([id, p]) => `${esc(inShop(id))} (${n0(p)} aUEC)`))}.` : 'No shop in the app sells it; it may come with a ship, from loot, a mission or crafting.'}`.replace(/^the/, 'The'), [src], { ...r.hit, at }, 'buy');
+    }
+
+    // everything, or every ship part: counts by kind, with where to go on
+    if (asked[0] === 'all' || asked[0] === 'parts') {
+      const out = [];
+      for (const k of [...SHIP_KINDS, ...(asked[0] === 'all' ? ITEM_KINDS : [])]) {
+        const rows = X.rows.filter((r) => r.kinds.includes(k) && (!sizes.length || sizes.includes(r.size)) && (!grade || r.grade === grade) && near(r));
+        if (rows.length) out.push([k, rows.length, Math.min(...rows.map((r) => near(r)[1]))]);
+      }
+      if (!out.length) {
+        const other = asked[0] === 'parts' ? elsewhere((r) => r.part && !r.kinds.includes('paint')) : '';
+        return done(`${asked[0] === 'parts' ? 'No ship components' : 'Nothing'} ${asked[0] === 'parts' ? 'are' : 'is'} sold at ${place} in the app’s shop data.${other}`, [src], pageHit(), 'buy');
+      }
+      const shopsHere = [...new Set(X.rows.filter((r) => r.kinds.some((k) => out.some((o) => o[0] === k))).flatMap((r) => r.sold.filter(([id]) => idSet.has(+id)).map(([id]) => +id)))];
+      const names = shopsHere.map((id) => X.shops.get(id)).map((x) => (placeN || wide === false ? x.shop : `${x.shop}, ${x.place}`));
+      return done(`${yes ? 'Yes. ' : ''}<b>${place}</b> sells${sizes.length ? ` in size ${list(sizes.map(String))}` : ''}: ${out.map(([k, n, p]) => `<b>${n0(n)} ${esc(nameOf(k, n))}</b> (from ${n0(p)})`).join(', ')}.${!shopN ? ` <small>Shops: ${list([...new Set(names)].slice(0, 8).map(esc))}${new Set(names).size > 8 ? ` and ${new Set(names).size - 8} more` : ''}.</small>` : ''} Ask “what ${esc(SELLS_BY[out[0][0]][3])} are sold at ${place}” for the names and prices.`, [src], pageHit(), 'buy');
+    }
+
+    // where else a kind is sold: the same planet first, then the same system, then anywhere
+    function elsewhere(test) {
+      const by = new Map();
+      for (const r of X.rows) if (test(r)) for (const [id, p] of r.sold) { if (idSet.has(+id)) continue; const x = by.get(+id) || { n: 0, p: Infinity }; x.n++; x.p = Math.min(x.p, p); by.set(+id, x); }
+      const bodies = new Set(ids.map((x) => x.body).filter(Boolean)), syss = new Set(ids.map((x) => x.sys)), places = new Set(ids.map((x) => x.place));
+      const far = (x) => (places.has(x.place) ? 0 : bodies.has(x.body) ? 1 : syss.has(x.sys) ? 2 : 3);
+      const rows = [...by].map(([id, v]) => ({ x: X.shops.get(id), ...v })).filter((r) => r.x).sort((a, b) => far(a.x) - far(b.x) || b.n - a.n || a.p - b.p).slice(0, 4);
+      return rows.length ? ` The nearest place${rows.length === 1 ? '' : 's'} with them: ${list(rows.map((r) => `${esc(r.x.shop)}, ${esc(atPlace(r.x.place))} (${n0(r.n)} kind${r.n === 1 ? '' : 's'}, from ${n0(r.p)})`))}.` : ' No shop in the app sells that.';
+    }
+    const out = [], shown = [];
+    for (const k of asked) {
+      const [, , one1, many, , , stat] = SELLS_BY[k], gun = k === 'gun';
+      const extra = [sizes.length && `size ${list(sizes.map(String))}`, grade && `grade ${grade}`, ...duty.map((d) => d.toLowerCase()), ...(gun ? [...cls, ...fam].map((x) => x.toLowerCase()) : [])].filter(Boolean).join(' ');
+      const word = gun && (cls.length || fam.length) ? (fam.length ? '' : ' ship weapons') : ` ${many}`;
+      const what = gun && fam.length ? `${extra}s` : `${extra}${word}`.trim();
+      const test = (r) => r.kinds.includes(k) && (!sizes.length || sizes.includes(r.size)) && (!grade || r.grade === grade) && (!duty.length || duty.includes(r.cls)) && (!filterRows || filterRows.has(r))
+        && (!gun || (!cls.length || cls.some((c) => r.type.toLowerCase().includes(c.toLowerCase()))) && (!fam.length || fam.some((c) => r.type.toLowerCase().includes(c.toLowerCase()))));
+      let rows = X.rows.filter((r) => test(r) && near(r)).map((r) => ({ r, id: near(r)[0], p: near(r)[1] }));
+      if (cap != null) rows = rows.filter((x) => x.p <= cap);
+      if (!rows.length) {
+        if (asked.length > 1 && (k === 'fps' || k === 'gun') && !sizes.length && !cls.length && !fam.length) { out.push({ k, none: `No ${many}`, tail: elsewhere(test) }); continue; }
+        // the kind is there, only not in that size or grade
+        const any = X.rows.filter((r) => r.kinds.includes(k) && near(r)), have = [...new Set(any.map((r) => r.size))].filter((x) => x != null).sort((a, b) => a - b);
+        const inst = any.length && extra ? ` It has ${n0(any.length)} other ${esc(many)}${have.length && sizes.length ? ` (size ${list(have.map(String))})` : ''}.` : '';
+        const low = cap != null && any.length ? ` The cheapest there is ${n0(Math.min(...any.map((r) => near(r)[1])))} aUEC.` : '';
+        out.push({ k, none: `No ${esc(what)}${cap != null ? ` under ${n0(cap)} aUEC` : ''}`, tail: inst + low + elsewhere(test) });
+        continue;
+      }
+      const v = (x) => x.r.st[stat];
+      const ranked = best && stat && rows.some((x) => v(x) != null);
+      rows.sort(ranked ? (a, b) => (v(b) ?? -1) - (v(a) ?? -1) || a.p - b.p : dear ? (a, b) => b.p - a.p : (a, b) => a.p - b.p || a.r.n.localeCompare(b.r.n));
+      const nShops = new Set(rows.map((x) => +x.id)).size;
+      const line = (x, withSize) => { const bits = [withSize && x.r.size != null && x.r.part ? `S${x.r.size}` : null, x.r.part && x.r.grade && ['shield', 'cooler', 'power', 'qd', 'radar', 'jump'].includes(k) ? `grade ${x.r.grade}` : null, x.r.cls ? x.r.cls.toLowerCase() : null, ranked && v(x) != null ? `${n0(v(x))}${stat === 'Speed' ? ' Mm/s' : ''} ${stat}` : null].filter(Boolean); const s = X.shops.get(+x.id); return `<b>${esc(x.r.n)}</b>${bits.length ? ` (${esc(bits.join(', '))})` : ''} ${n0(x.p)}${nShops > 1 && s ? ` <small>${esc(placeN ? s.shop : `${s.shop}, ${s.place}`)}</small>` : ''}`; };
+      const cheapQ = /\b(cheapest|lowest)\b/.test(t) && !/\bcheapest first\b/.test(t);
+      const max = best || dear || cheapQ ? 5 : 30, bySize = !best && !dear && !cheapQ && rows.length > 6 && rows[0].r.part && new Set(rows.map((x) => x.r.size)).size > 1;
+      let htmlRows;
+      if (bySize) {
+        const sz = [...new Set(rows.map((x) => x.r.size))].sort((a, b) => a - b), per = Math.max(3, Math.floor(max / sz.length));
+        // room one size leaves goes to the sizes with more
+        const quota = new Map(sz.map((s) => [s, Math.min(per, rows.filter((x) => x.r.size === s).length)]));
+        let spare = max - [...quota.values()].reduce((a, b) => a + b, 0);
+        for (const s of sz) { const more = Math.min(Math.max(0, spare), rows.filter((x) => x.r.size === s).length - quota.get(s)); quota.set(s, quota.get(s) + more); spare -= more; }
+        htmlRows = '<br>' + sz.map((s) => { const g = rows.filter((x) => x.r.size === s), n = quota.get(s); return `<b>Size ${s}</b>: ${g.slice(0, n).map((x) => line(x)).join(', ')}${g.length > n ? `, and ${g.length - n} more` : ''}`; }).join('<br>');
+      } else htmlRows = ' ' + rows.slice(0, max).map((x) => line(x, sizes.length !== 1)).join(', ') + (rows.length > max ? `, and ${rows.length - max} more.` : '.');
+      const shopsHere = [...new Set(rows.flatMap((x) => x.r.sold.filter(([id]) => idSet.has(+id)).map(([id]) => +id)))].map((id) => X.shops.get(id));
+      const wherE = shopN || nShops > 1 && shopsHere.length > 3 ? place : placeN ? `${list([...new Set(shopsHere.map((s) => esc(s.shop)))])}, ${place}` : shopsHere.length <= 3 ? list(shopsHere.map((s) => esc(`${s.shop}, ${s.place}`))) : place;
+      const nm = rows.length === 1 && !(gun && fam.length) ? `${extra} ${gun && cls.length ? 'ship weapon' : one1}`.trim() : rows.length === 1 ? extra : what;
+      out.push({ k, html: `${n0(rows.length)} ${esc(nm)}${cap != null ? ` under ${n0(cap)} aUEC` : ''} ${rows.length === 1 ? 'is' : 'are'} sold ${wide && shopsHere.length > 3 ? 'in' : 'at'} <b>${wherE}</b>${wide && shopsHere.length > 3 ? ` (${shopsHere.length} shops)` : ''}, ${rows.length === 1 ? '' : ranked ? `best ${esc(stat)} first` : dear ? 'most expensive first' : 'cheapest first'}:${htmlRows}`.replace(', :', ':') + `` });
+      shown.push(rows[0].r);
+    }
+    // "guns at centermass": only ship weapons there, so don't dwell on the personal ones it lacks
+    const good = out.filter((x) => x.html);
+    const pair = asked.length === 2 && [['gun', 'fps'], ['module', 'mmod']].some(([a, b]) => asked.includes(a) && asked.includes(b));
+    const parts2 = good.length ? (pair ? good : out) : asked.length > 1 && asked.includes('fps') && asked.includes('gun') ? out.filter((x) => x.k !== 'fps' || out.length === 1) : out;
+    const html = parts2.map((x) => x.html || `${x.none} are sold at ${place} in the app’s shop data.${x.tail}`).join('<br><br>');
+    const ans = done((yes && good.length === parts2.length ? 'Yes. ' : '') + html, [src], pageHit(shown[0]), 'buy');
+    if (shown[0]) ans.base = { ...shown[0].hit, at }; // "how much is it" next is about the first one listed
+    return ans;
+  }
+  // "which shops sell coolers": every shop with that kind, the most kinds of it first
+  function whoSells(k) {
+    const X = atIndex(), by = new Map();
+    for (const r of X.rows) if (r.kinds.includes(k)) for (const [id, p] of r.sold) { const x = by.get(+id) || { n: 0, p: Infinity }; x.n++; x.p = Math.min(x.p, p); by.set(+id, x); }
+    const rows = [...by].map(([id, v]) => ({ x: X.shops.get(id), ...v })).filter((r) => r.x).sort((a, b) => b.n - a.n || a.p - b.p), many = SELLS_BY[k][3];
+    const page = { kind: 'Page', name: 'Parts', go: ['go', SELLS_BY[k][4] ? 'parts' : 'finder', {}], alt: [], at: { found: [], kinds: [k] } };
+    if (!rows.length) return done(`No shop in the app sells ${esc(many)}; they come with ships, from loot, missions or crafting.`, [], page, 'buy');
+    return done(`${n0(rows.length)} shop${rows.length === 1 ? ' sells' : 's sell'} ${esc(many)}, the widest choice first: ${rows.slice(0, 12).map((r) => `<b>${esc(r.x.shop)}</b>, ${esc(r.x.place)}${r.x.place.includes(r.x.sys) ? '' : ` <small>(${esc(r.x.sys)})</small>`}: ${r.n}, from ${n0(r.p)}`).join('; ')}${rows.length > 12 ? `; and ${rows.length - 12} more` : ''}. Ask “what ${esc(many)} are sold at ${esc(rows[0].x.place)}” for the names.`, ['Shops from the Parts and Find It data (erkul.games, UEX).'], page, 'buy');
+  }
+  // "what shops are in orison": each shop with the main things it sells, ship dealers too
+  function shopsIn(ids, label, wide) {
+    const X = atIndex(), out = new Map();
+    for (const s of ids) {
+      const ks = [...SHIP_KINDS, ...ITEM_KINDS].map((k) => [k, X.rows.filter((r) => r.kinds.includes(k) && r.sold.some(([id]) => +id === s.id)).length]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]);
+      if (ks.length) out.set(wide ? `${s.shop}, ${s.place}` : s.shop, ks.slice(0, 4).map(([k]) => SELLS_BY[k][3]));
+    }
+    const dealers = Object.values((window.SC_SHOPS || {}).terminals || {}).filter((x) => ids.some((s) => plain(x[1]).startsWith(plain(s.place)) && x[2] === s.sys));
+    for (const d of dealers) { const n = wide ? `${d[0]}, ${d[1].split(',')[0]}` : d[0]; if (!out.has(n)) out.set(n, [/rental|buy and fly/i.test(d[0]) ? 'ship rentals' : 'ships']); }
+    if (!out.size) return null;
+    const all = [...out];
+    return done(`${n0(all.length)} shop${all.length === 1 ? '' : 's'} at <b>${esc(label)}</b> in the app’s data: ${all.slice(0, 24).map(([n, k]) => `<b>${esc(n)}</b> (${esc(k.join(', '))})`).join('; ')}${all.length > 24 ? `; and ${all.length - 24} more` : ''}. Ask “what does ${esc(all[0][0].split(',')[0])} sell” for more.`, ['Shops from the Find It, Parts and Ship Shops data.'], { kind: 'Page', name: 'Find It', go: ['go', 'finder', {}], alt: [], at: { found: [], kinds: ['all'] } }, 'buy');
+  }
+
+  // ---- Sizes: "s5" is size 5, for every part and mount from S0 to S12 ----
+  const SIZE_SLOT = { gun: 'weapons', shield: 'shields', cooler: 'coolers', power: 'power plants', qd: 'quantum drives', radar: 'radars', missile: 'missiles or torpedoes', turret: 'turrets', rack: 'missile racks', mount: 'gimbal mounts', jd: 'jump drives' };
+  function sizeQ(q) {
+    const t = ' ' + q.toLowerCase().replace(/[?!.,"'“”]/g, ' ').replace(/\bs(\d{1,2})\b/g, 'size $1').replace(/\s+/g, ' ') + ' ';
+    const sm = t.match(/\bsize (\d{1,2})\b/), size = sm ? +sm[1] : null;
+    if (size == null || size > 12) return null;
+    // "what does s5 mean", "what is s10", "s7"
+    if (/^ (so |ok |and )?((what|whats)( size)?( is| does| are| do)?( an?| the)? ?|explain |define |meaning of |is )?(an? )?size \d{1,2}( mean(s|ing)?| stand(s)? for| is| parts?| things?| components?| stuff)*( in (star citizen|sc|the game|game))?( size \d{1,2})? $/.test(t)) {
+      const X = atIndex();
+      if (!X) return null;
+      const got = SHIP_KINDS.map((k) => [k, X.rows.filter((r) => r.kinds.includes(k) && r.part && r.size === size && k !== 'paint' && k !== 'blade').length]).filter((x) => x[1]);
+      const ships = shipsWith('gun', size);
+      return done(`<b>S${size}</b> means <b>size ${size}</b>. Ship parts and the slots they go in are sized S0 to S12, bigger numbers being bigger parts. ${got.length ? `Size ${size} in the app: ${got.map(([k, n]) => `${n} ${esc(n === 1 ? SELLS_BY[k][2] : SELLS_BY[k][3])}`).join(', ')}.` : `The app has no ship part in size ${size}.`}${ships.length ? ` ${ships.length} ship${ships.length === 1 ? ' carries' : 's carry'} S${size} weapons as sold.` : ''} Ask “best S${size} ${esc((got.find(([k]) => ['gun', 'shield', 'cooler', 'missile', 'torp'].includes(k)) || ['gun'])[0] === 'gun' ? 'gun' : 'part')}” or “what S${size} parts are sold at Orison”.`, ['Sizes from the Parts tab’s data (erkul.games).'], { kind: 'Page', name: 'Parts', go: ['go', 'parts', {}], alt: [] }, 'about');
+    }
+    // "which ships have s5 guns", "ships with s10 torpedoes"
+    if (!/\b(ships?|fighters?|bombers?|gunships?|what (has|have|carries|takes)|who has)\b/.test(t) || !/\b(which|what|list|show|any|all|ships? (with|that)|has|have|having|carry|carries|with|use|uses|take|takes|fit|fits|mounts?)\b/.test(t) || /\b(buy|sold|sells?|cheapest|price|cost|where|craft|blueprint|my|vs|compare|best|cargo|scu)\b/.test(t)) return null;
+    const K = [['gun', /\b(guns?|weapons?|hardpoints?|cannons?|repeaters?|gatlings?|gun mounts?|weapon mounts?)\b/], ['shield', /\bshields?\b/], ['cooler', /\bcoolers?\b/], ['power', /\bpower ?plants?\b/], ['qd', /\bquantum|\bqds?\b/], ['radar', /\bradars?\b/], ['missile', /\b(missiles?|torp\w*|bombs?)\b/], ['turret', /\bturrets?\b/]].find(([, re]) => re.test(t));
+    if (!K || findShip(' ' + t.replace(/\bsize \d+\b|\b(guns?|weapons?|ships?|fighters?|shields?|coolers?|missiles?|torp\w*|bombs?|turrets?|power ?plants?|quantum( drives?)?|radars?|hardpoints?|mounts?|cannons?|repeaters?|gatlings?|have|has|with|carry|carries|which|what|that|can|use|uses|take|takes|fit|fits|list|show|all|any|me|bombers?|gunships?)\b/g, ' ') + ' ')) return null;
+    let rows = shipsWith(K[0], size);
+    const pm = t.match(/\b(?:under|below|less than|max|up to|cheaper than) ([\d,.]*\d) ?(k|m|mil|million|thousand)?\b/), cap = pm && parseFloat(pm[1].replace(/,/g, '')) * ({ k: 1e3, thousand: 1e3, m: 1e6, mil: 1e6, million: 1e6 }[pm[2]] || 1);
+    if (cap) { const price = new Map(shipRows().filter((s) => s.price).map((s) => [dpsName(s.name), s.price])); rows = rows.filter((x) => price.has(x.n) && price.get(x.n) <= cap); }
+    if (/\bfighters?\b/.test(t)) rows = rows.filter((x) => /fighter/i.test(x.role));
+    if (/\bbombers?\b/.test(t)) rows = rows.filter((x) => /bomber/i.test(x.role));
+    const what = SIZE_SLOT[K[0]];
+    if (!rows.length) return done(`No ship ${cap ? `under ${n0(cap)} aUEC ` : ''}in the DPS Calculator’s data has size ${size} ${esc(what)} with its stock parts.`, ['Stock loadouts from the DPS Calculator’s data (erkul.games).'], { kind: 'Page', name: 'DPS Calculator', go: ['go', 'dps', {}], alt: [] }, 'specs');
+    return done(`${n0(rows.length)} ship${rows.length === 1 ? ' has' : 's have'} <b>size ${size} ${esc(what)}</b> with stock parts${cap ? ` for under ${n0(cap)} aUEC` : ''}, the most first: ${rows.slice(0, 24).map((x) => `<b>${esc(x.n)}</b>${x.c > 1 ? ` (${x.c})` : ''}`).join(', ')}${rows.length > 24 ? `, and ${rows.length - 24} more` : ''}.`, ['Stock loadouts from the DPS Calculator’s data (erkul.games).'], { kind: 'Ship', name: rows[0].n, go: ['go', 'dps', { ship: rows[0].n }], alt: [] }, 'specs');
+  }
+  function shipsWith(kind, size) {
+    if (!window.SC_LOADOUT || !DPSV()) return [];
+    return ranked().map((x) => ({ n: x.n, role: x.r, c: x.f.parts.filter((p) => p.kind === kind && p.size === size).length })).filter((x) => x.c).sort((a, b) => b.c - a.c || a.n.localeCompare(b.n));
+  }
+
   // ---- Ships sold at a place: "what ships can i buy at new deal", "ships for sale in area 18" ----
   function shipsAt(q) {
     const S = window.SC_SHOPS;
@@ -2533,6 +2921,8 @@ window.Assistant = (function AssistantModule() {
   // "size one" -> "size 1"; "sizes 1 and 2 distortion" -> "size 1 distortion and size 2 distortion"
   const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
   function sizeWords(q) {
+    // "s 3", "s-3", "s03", "sz3", "size3", "s3s": all S3 (not the "'s 3" of "what's 3", nor the S-38 pistol)
+    q = q.replace(/(^|[\s(])(?:s ?|s-|sz[ -]?)0?(1[0-2]|\d)(?:'?s)?(?=$|[\s,.?!)\/&+-])/gi, (m, a, n) => `${a}S${n}`).replace(/\bsizes?-?0?(1[0-2]|\d)(?=\D|$)/gi, 'size $1');
     let t = q.replace(/\b(sizes?|s)\s+(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)s?\b/gi, (m, w, n) => `${w} ${NUMW[n.toLowerCase()]}`)
       .replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(size)\b/gi, (m, n) => `size ${NUMW[n.toLowerCase()]}`);
     t = t.replace(/\bsizes?\s+(\d+)\s*(?:,|and|&|or)\s*(\d+)\b(.*)$/i, (m, a, b, rest) => `size ${a}${rest} and size ${b}${rest}`);
@@ -2839,6 +3229,7 @@ window.Assistant = (function AssistantModule() {
       .replace(/\bwhat(?:'s|s| is) still need\b/i, 'what is still needed');
     if (/\baluminum\b/i.test(q) && /\b(mine|mining|ore|find|found|richest|refine\w*|where is)\b/i.test(q)) q = q.replace(/\baluminum\b/gi, 'aluminium'); // the ore's name in game
     else if (/\baluminium\b/i.test(q) && /\b(profit|scu of|who sells|buy|cheapest|trade route)\b/i.test(q)) q = q.replace(/\baluminium\b/gi, 'aluminum'); // and the metal shops trade in
+    const asked = sizeWords(q); // before "what cooler can i get in ..." is read as the best one for a ship
     q = q.replace(/\bwhat ship (should|do|can) i (mine|use for mining)( with)?\b/i, 'best mining ship')
       .replace(/\bwhat (cooler|power plant|shield|shield generator|quantum drive|qd|gun|weapon|radar)s? (should|do|can|would) i (put|use|fit|get|run) (on|for|in) (my |the |a |an )?/i, 'best $1 for a ')
       .replace(/\b(strongest|deadliest|most powerful) (fighters?|gunships?|bombers?|combat ships?)\b/i, 'highest dps $2')
@@ -2857,11 +3248,12 @@ window.Assistant = (function AssistantModule() {
     q = sizeWords(q);
     // "who sells X" is where to buy it; "who buys X" is where to sell it
     q = q.replace(/\b(what|which) (shops?|stores?|places?|terminals?|vendors?) (sells?|has|have|stocks?|carr(y|ies))\b/i, 'where can i buy').replace(/\bwho (sells|has|stocks)\b/i, 'where can i buy').replace(/\bwho (buys|wants|takes)\b/i, 'where can i sell');
+    if (!ctx.split || ctx.last) for (const v of asked === q ? [q] : [asked, q]) { const r = partsAt(v, ctx) || sizeQ(v); if (r) return r; }
     // two sizes in one question: answer each ("where to buy size 1 distortion and size 2 distortion")
-    const two = !ctx.split && q.match(/^(.*?)\b(size \d+\b.*?)\s+(?:and|&|or)\s+(size \d+\b.*?)\s*\??$/i);
+    const two = !ctx.split && q.match(/^(.*?)\b((?:size |s)\d+\b.*?)\s+(?:and|&|or|vs\.?|versus)\s+((?:size |s)\d+\b.*?)\s*\??$/i);
     if (two) {
       let [, pre, x, y] = two;
-      const noun = (v) => v.replace(/^size \d+\s*/i, '').trim();
+      const noun = (v) => v.replace(/^(?:size |s)\d+\s*/i, '').trim();
       if (!noun(x)) x = `${x} ${noun(y)}`;
       if (!noun(y)) y = `${y} ${noun(x)}`;
       const sub = { ...ctx, split: true };

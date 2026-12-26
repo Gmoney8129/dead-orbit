@@ -50,6 +50,7 @@ Views.finder = (() => {
     root = el;
     if (params.q != null) Object.assign(st, { q: String(params.q), sec: 'all', cat: 'all', shops: 'all', mode: 'item', item: null });
     if (params.item != null && ITEMS[params.item]) Object.assign(st, { item: +params.item, q: ITEMS[params.item].name, sec: 'all', cat: 'all', shops: 'all', mode: 'item' });
+    if (params.shop != null && D.t[params.shop]) Object.assign(st, { shop: +params.shop, mode: 'shop' }); // the AI's "what does this shop sell"
     if (params.list) st.mode = 'list';
     const secCount = (s) => ITEMS.filter((x) => x.sec === s).length;
     root.innerHTML = `
