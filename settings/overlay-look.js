@@ -13,15 +13,16 @@ window.OverlayLook = (() => {
   const WIDE = { guide: 420, pins: 360, foot: 165 };
   const STACK = { side: 18, top: 90, bottom: 110, gap: 8 }; // overlay.css .cards
   let live = null, spots = {}, watch = null;
+  let liveAt = 0, savedAt = 0; // the live sizes are from before the last change until the overlay has drawn it
   let P = null, root = null, pick = '*';
   let step = 1, size = null; // small moves: pixels a press, and the game window's size once the overlay says it
   let draft = '', dragging = false; // a profile name being typed stays when the panel is drawn again
 
   const keyName = (k) => (k ? k.replace('Control', 'Ctrl') : 'none');
-  async function look() { try { live = await App.call('game.overlayCards'); } catch { live = null; } if (live && live.w > 100 && live.h > 100) size = { w: live.w, h: live.h }; else live = null; }
+  async function look() { liveAt = Date.now(); try { live = await App.call('game.overlayCards'); } catch { live = null; } if (live && live.w > 100 && live.h > 100) size = { w: live.w, h: live.h }; else live = null; }
   async function load() { try { [P] = await Promise.all([App.call('game.overlayPrefs'), look()]); } catch { P = null; } }
   async function save(patch, quiet) {
-    try { P = await App.call('game.overlayPrefs', patch); paint(); if (window.GameLink && GameLink.take) GameLink.take(P); if (!quiet) FX.sound('confirm'); return true; }
+    try { P = await App.call('game.overlayPrefs', patch); savedAt = Date.now(); paint(); if (window.GameLink && GameLink.take) GameLink.take(P); if (!quiet) FX.sound('confirm'); return true; }
     catch (e) { UI.toast('Game overlay', e.message, 'error'); return false; }
   }
 
@@ -33,10 +34,14 @@ window.OverlayLook = (() => {
   }
 
   // about how tall a card gets with everything on it
-  function usual(id) {
+  function usual(id, spot = !!(P.layout || {})[id]) {
     const k = { ...((P.style || {})['*'] || {}), ...((P.style || {})[id] || {}) }, own = id === 'guide' || id === 'foot', z = (P.scale || 1) * (own ? 1 : k.size || 1);
-    return { w: (WIDE[id] || 290) * z, h: (TALL[id] || 80) * z * (k.compact && !own ? COMPACT[id] || 0.7 : 1) };
+    const w = (WIDE[id] || 290) * z, h = (TALL[id] || 80) * z * (k.compact && !own ? COMPACT[id] || 0.7 : 1);
+    if (!P.grid || P.snap === false || id === 'foot' || !spot) return { w, h };
+    const f = OverlayGrid.fit(w, h, square()); // whole squares, as the overlay does
+    return { w: f.w, h: id === 'pins' ? h : f.h };
   }
+  const square = () => { const s = dims(); return P.grid ? OverlayGrid.cell(s.w, s.h, P.grid) : null; };
   const shown = (id) => !(P.cards && P.cards[id] === false);
   // where every card sits on the game's screen, in its pixels: { x, y, w, h, own, now }. The same rules as the overlay's
   // stack: down (or up) from the corner, and on in a second column, inward, when the window is full.
@@ -44,7 +49,14 @@ window.OverlayLook = (() => {
     const { w: W, h: H } = dims(), L = P.layout || {}, S = P.scale || 1, out = {}, now = (live && live.cards) || {};
     const corner = P.corner || 'top-right', up = /bottom/.test(corner), right = /right/.test(corner);
     const stack = (P.layoutIds || []).filter((k) => k !== 'guide' && k !== 'pins' && !L[k] && shown(k));
-    const box = (id) => { const r = now[id]; return r ? { w: r[2], h: r[3] } : usual(id); };
+    const old = savedAt >= liveAt;
+    const box = (id) => {
+      const r = now[id], p = L[id] || {}, u = usual(id);
+      if (!p.w && !p.h) return r && !(old && L[id]) ? { w: r[2], h: r[3] } : u;
+      // resized: just that big, unless its words need more room even at half size
+      const w = p.w ? p.w * W : u.w, h = p.h ? p.h * H : (id === 'pins' && r ? r[3] : u.h) * (w / u.w);
+      return { w, h: r && !old ? Math.max(p.h ? h : 0, r[3]) : h };
+    };
     const gap = STACK.gap * S, side = STACK.side * S, start = up ? H - STACK.bottom * S : STACK.top * S;
     let edge = start, off = 0, wide = 0, last = start; // off: how far inward this column starts, wide: its widest card
     // the ones over the game now are where the overlay has them; the rest go on after the last one
@@ -75,13 +87,13 @@ window.OverlayLook = (() => {
   const topOf = (v, n) => `min(${pc(v, n)}, calc(100% - 14px))`; // the smallest boxes are drawn taller than they are: still all on the little screen
   function cardsHtml() {
     const s = dims(); spots = plan();
-    return (P.layoutIds || []).filter((id) => shown(id) || id === pick).map((id) => { const r = spots[id]; return `<div class="ol-card ${r.own ? 'moved' : ''} ${r.now ? 'now' : ''} ${pick === id ? 'on' : ''} ${shown(id) ? '' : 'off'}" data-olcard="${id}" title="${esc(NAMES[id])}${shown(id) ? (r.now ? '' : ': shows when there is something to show') : ': switched off'}" style="left:${pc(r.x, s.w)};top:${topOf(r.y, s.h)};width:${pc(r.w, s.w)};height:${pc(r.h, s.h)};--edge:${((P.style || {})[id] || {}).color || ((P.style || {})['*'] || {}).color || EDGE[id]}">${id === 'foot' ? 'Hint' : esc(NAMES[id])}</div>`; }).join('');
+    return (P.layoutIds || []).filter((id) => shown(id) || id === pick).map((id) => { const r = spots[id]; return `<div class="ol-card ${r.own ? 'moved' : ''} ${r.now ? 'now' : ''} ${pick === id ? 'on' : ''} ${shown(id) ? '' : 'off'}" data-olcard="${id}" title="${esc(NAMES[id])}${shown(id) ? (r.now ? '' : ': shows when there is something to show') : ': switched off'}" style="left:${pc(r.x, s.w)};top:${topOf(r.y, s.h)};width:${pc(r.w, s.w)};height:${pc(r.h, s.h)};--edge:${((P.style || {})[id] || {}).color || ((P.style || {})['*'] || {}).color || EDGE[id]}">${id === 'foot' ? 'Hint' : esc(NAMES[id])}<i class="ol-size" data-olsize title="Drag to resize"></i></div>`; }).join('');
   }
   // follow the overlay while the panel is open: cards come, go and grow
   async function follow() {
     if (!root || !document.contains(root.querySelector('#ol-screen'))) return;
     if (document.hidden || dragging || moving || holding) return;
-    const was = JSON.stringify([live, size]); await look();
+    const was = savedAt >= liveAt ? '' : JSON.stringify([live, size]); await look();
     const box = root.querySelector('#ol-ghosts');
     if (!P || !box || dragging || moving || holding || JSON.stringify([live, size]) === was) return;
     root.querySelector('#ol-screen').style.aspectRatio = ratio().toFixed(3);
@@ -102,9 +114,9 @@ window.OverlayLook = (() => {
     const ready = [['mining', 'Mining'], ['combat', 'Combat'], ['hauling', 'Hauling'], ['telemetry', 'Full telemetry']].filter(([id]) => !have.has(id));
     root.querySelector('#ol-state').textContent = P.profile ? 'Profile: ' + ((prof.find((x) => x.id === P.profile) || {}).name || '') : prof.length ? 'Custom' : '';
     body.innerHTML = `
-      <p class="hint">Drag a card to where you want it over the game: it snaps to the grid and into line with the other cards (hold Alt to drag freely). This is your game's screen drawn to scale: bright cards show over the game now, faint ones when there is something to show. Click a card to move it a little at a time or change its look; switch cards on and off below.</p>
+      <p class="hint">Drag a card to where you want it over the game: it snaps to the grid and into line with the other cards (hold Alt to drag freely). Drag its bottom right corner to resize it. This is your game's screen drawn to scale: bright cards show over the game now, faint ones when there is something to show. Click a card to move it a little at a time or change its look; switch cards on and off below.</p>
       <div class="ol-screen" id="ol-screen" tabindex="0" role="group" aria-label="Your game screen. The arrow keys move the picked card." style="aspect-ratio:${ratio().toFixed(3)};--r:${ratio().toFixed(3)}">
-        ${P.grid ? `<div class="ol-grid" style="--gx:${pc(P.grid, dims().w)};--gy:${pc(P.grid, dims().h)}"></div>` : ''}
+        ${P.grid ? `<div class="ol-grid" style="--gx:${pc(square().x, dims().w)};--gy:${pc(square().y, dims().h)}"></div>` : ''}
         <span class="ol-screen-tag">Your game</span>
         <div id="ol-ghosts">${cardsHtml()}</div>
         <div class="ol-line x" id="ol-linex" hidden></div><div class="ol-line y" id="ol-liney" hidden></div>
@@ -116,11 +128,12 @@ window.OverlayLook = (() => {
         ${before ? '<button class="btn-ghost nv-sm" data-olundo>Undo</button>' : ''}
       </div>
       <div class="ol-nudge">
-        <div class="ol-pad">${ARROWS.map(([d, l, p]) => `<button data-olnudge="${d}" aria-label="Move ${l}" title="Move ${l}" ${pick === '*' ? 'disabled' : ''}><svg viewBox="0 0 20 20"><path d="${p}"/></svg></button>`).join('')}</div>
+        <div class="ol-pad">${ARROWS.map(([d, l, p]) => `<button data-olnudge="${d}" aria-label="${sizing ? SIZE_WORDS[d] : 'Move ' + l}" title="${sizing ? SIZE_WORDS[d] : 'Move ' + l}" ${pick === '*' ? 'disabled' : ''}><svg viewBox="0 0 20 20"><path d="${p}"/></svg></button>`).join('')}</div>
         <div class="ol-nudge-t">
           <div><b>Small moves</b> <span class="hint" id="ol-where">${where()}</span></div>
+          <div class="mn-chips"><button class="mn-chip nv-sm ${sizing ? '' : 'on'}" data-olmode="move" aria-pressed="${!sizing}">Move</button><button class="mn-chip nv-sm ${sizing ? 'on' : ''}" data-olmode="size" aria-pressed="${sizing}">Resize</button>${resized(pick) ? '<button class="btn-ghost nv-sm" data-olunsize>Usual size</button>' : ''}</div>
           <div class="mn-chips">${[1, 5, 20].map((n) => `<button class="mn-chip nv-sm ${step === n ? 'on' : ''}" data-olstep="${n}" aria-pressed="${step === n}">${n} px</button>`).join('')}${P.grid ? `<button class="mn-chip nv-sm ${step === 'grid' ? 'on' : ''}" data-olstep="grid" aria-pressed="${step === 'grid'}">1 square</button>` : ''}</div>
-          <p class="hint">Use the arrows here or on your keyboard (hold Shift for 10 times as far). While you do, the overlay stays up over the game so you can see it move.</p>
+          <p class="hint">Use the arrows here or on your keyboard (hold Shift for 10 times as far). While you do, the overlay stays up over the game so you can see it. <b>Resize</b>: right and left make the card wider or narrower, down and up taller or shorter; its words grow and shrink with it.</p>
         </div>
       </div>
       <div class="ol-row">
@@ -134,7 +147,7 @@ window.OverlayLook = (() => {
 
       <div class="label ol-h">Look <small>${pick === '*' ? 'every card (a card’s own look wins)' : esc(NAMES[pick])}</small></div>
       <label class="field ol-pickf"><span class="label">Change the look of</span><select class="holo" id="ol-pick">${['*', ...ids].map((id) => `<option value="${id}" ${pick === id ? 'selected' : ''}>${esc(NAMES[id])}${(P.style || {})[id] ? ' •' : ''}</option>`).join('')}</select></label>
-      ${pick === 'guide' || pick === 'foot' ? `<p class="hint">The ${pick === 'guide' ? 'heading tape' : 'hide key hint'} keeps its own look; you can still move it.</p>` : `<div class="ol-look">
+      ${pick === 'guide' || pick === 'foot' ? `<p class="hint">The ${pick === 'guide' ? 'heading tape' : 'hide key hint'} keeps its own look; you can still move and resize it.</p>` : `<div class="ol-look">
         <label class="ol-col"><span>Colour</span><input type="color" id="ol-color" value="${k.color || EDGE[pick] || '#36c6ff'}"><button class="btn-ghost" data-olnocolor ${own.color || (pick === '*' && k.color) ? '' : 'hidden'}>Default</button></label>
         <label class="sl"><span>See-through</span><input type="range" id="ol-alpha" min="0.15" max="1" step="0.05" value="${k.alpha ?? 0.72}"><b>${Math.round((1 - (k.alpha ?? 0.72)) * 100)}%</b></label>
         <label class="sl"><span>Size</span><input type="range" id="ol-size" min="0.7" max="1.6" step="0.05" value="${k.size ?? 1}"><b>${Math.round((k.size ?? 1) * 100)}%</b></label>
@@ -156,15 +169,30 @@ window.OverlayLook = (() => {
   }
   // ---- small moves ----
   const ARROWS = [['up', 'up', 'M10 4 L18 16 L2 16 Z'], ['left', 'left', 'M4 10 L16 2 L16 18 Z'], ['down', 'down', 'M10 16 L2 4 L18 4 Z'], ['right', 'right', 'M16 10 L4 18 L4 2 Z']];
+  const SIZE_WORDS = { up: 'Shorter', left: 'Narrower', down: 'Taller', right: 'Wider' };
+  let sizing = false; // the arrows resize the picked card instead of moving it
+  const resized = (id) => { const p = (P.layout || {})[id]; return !!(p && (p.w || p.h)); };
   const DIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   const dims = () => size || { w: (window.screen && window.screen.width) || 1920, h: (window.screen && window.screen.height) || 1080 };
   function where() {
     if (pick === '*') return 'Click a card first.';
-    const p = (P.layout || {})[pick], s = dims();
-    return `${esc(NAMES[pick])}: ${p ? `${Math.round(p.x * s.w)} px from the left, ${Math.round(p.y * s.h)} px from the top` : 'in the corner stack'}`;
+    const p = (P.layout || {})[pick], s = dims(), r = plan()[pick];
+    return `${esc(NAMES[pick])}: ${p ? `${Math.round(p.x * s.w)} px from the left, ${Math.round(p.y * s.h)} px from the top` : 'in the corner stack'}${r ? `, ${Math.round(r.w)} × ${Math.round(r.h)} px` : ''}`;
   }
   // Moves add up while one is on its way to the overlay, so holding an arrow is smooth. A card still in
   // the stack starts from where the overlay really shows it.
+  // show the overlay over the game for a few seconds, with every card where the little screen has it
+  function adjust(id) {
+    const at = plan();
+    return App.call('game.overlayAdjust', id, (P.layoutIds || []).filter((k) => shown(k) && !at[k].now).map((k) => ({ id: k, name: k === 'foot' ? 'Hint' : NAMES[k], x: at[k].x, y: at[k].y, w: at[k].w, h: at[k].h })));
+  }
+  // a card resized to w by h pixels, as saved: { x, y, w, h } in fractions. One against the screen's right or bottom
+  // edge grows the other way, so it stays on the screen. The hint and the pinned rows follow their width.
+  function sizeFor(id, r, w, h) {
+    const s = dims(), W = Math.min(s.w, Math.max(id === 'foot' ? 70 : 100, w)), H = Math.min(s.h, Math.max(16, h)), flat = id === 'foot' || id === 'pins';
+    const at = { x: Math.max(0, Math.min(r.x, s.w - W)) / s.w, y: (flat ? r.y : Math.max(0, Math.min(r.y, s.h - H))) / s.h };
+    return flat ? { ...at, w: W / s.w } : { ...at, w: W / s.w, h: H / s.h };
+  }
   const by = (e) => (step === 'grid' ? P.grid : step * (e.shiftKey ? 10 : 1));
   let todo = [0, 0], moving = false, holding = null, settleT = null, lastMove = 0;
   async function nudge(dir, by) {
@@ -176,17 +204,22 @@ window.OverlayLook = (() => {
       while (todo[0] || todo[1]) {
         const id = pick, [dx, dy] = todo;
         todo = [0, 0];
-        const r = await App.call('game.overlayAdjust', id).catch(() => null);
+        const r = await adjust(id).catch(() => null);
         if (r && r.w > 100 && r.h > 100) size = { w: r.w, h: r.h };
         const s = dims(), a = at(id), fresh = Date.now() - lastMove > 800;
         // from where it really is: a card kept inside the window can be higher up than its saved spot
         const from = (fresh && r && r.spot) || (P.layout || {})[id] || (r && r.spot) || { x: a[0], y: a[1] };
         lastMove = Date.now();
-        const go = (v, d, n) => Math.min(0.995, Math.max(0, (d && step === 'grid' && P.grid ? OverlayGrid.step(v * n, Math.sign(d), P.grid) + d - Math.sign(d) * P.grid : Math.round(v * n) + d) / n));
-        P = await App.call('game.overlayPrefs', { layout: { ...(P.layout || {}), [id]: { x: go(from.x, dx, s.w), y: go(from.y, dy, s.h) } } });
-        await App.call('game.overlayAdjust', id).catch(() => null); // now that it has its own spot, an empty card can show there
+        // d pixels on from v, or that many squares on the grid step
+        const on = (v, d, g) => (d && step === 'grid' && g ? OverlayGrid.step(v, Math.sign(d), g) + Math.sign(d) * (Math.round(Math.abs(d) / P.grid) - 1) * g : Math.round(v) + d);
+        const go = (v, d, n, g) => Math.min(0.995, Math.max(0, on(v * n, d, g) / n)), sq = square() || {}, old = (P.layout || {})[id] || {};
+        let to;
+        if (sizing) { const q = plan()[id]; to = { ...sizeFor(id, q, dx ? on(q.x + q.w, dx, sq.x) - q.x : q.w, dy ? on(q.y + q.h, dy, sq.y) - q.y : q.h) }; }
+        else to = { ...old, x: go(from.x, dx, s.w, sq.x), y: go(from.y, dy, s.h, sq.y) };
+        P = await App.call('game.overlayPrefs', { layout: { ...(P.layout || {}), [id]: to } }); savedAt = Date.now();
+        await adjust(id).catch(() => null); // and at its new spot
         const c = root && root.querySelector(`[data-olcard="${id}"]`), p = P.layout[id];
-        if (c && p) { const q = plan()[id]; c.style.left = pc(q.x, s.w); c.style.top = topOf(q.y, s.h); c.classList.add('moved'); }
+        if (c && p) { const q = plan()[id]; c.style.left = pc(q.x, s.w); c.style.top = topOf(q.y, s.h); c.style.width = pc(q.w, s.w); c.style.height = pc(q.h, s.h); c.classList.add('moved'); }
         const w = root && root.querySelector('#ol-where');
         if (w) w.textContent = where();
       }
@@ -206,15 +239,15 @@ window.OverlayLook = (() => {
   // Line up my cards: the layout from before stays for one Undo
   let before = null;
   async function tidy() {
-    const s = dims(), at = plan(), boxes = {};
-    for (const id of Object.keys(P.layout || {})) if (shown(id) && at[id]) boxes[id] = { ...at[id], h: Math.max(at[id].h, usual(id).h) };
-    const was = P.layout;
+    const s = dims(), at = plan(), boxes = {}, was0 = P.layout || {};
+    for (const id of Object.keys(P.layout || {})) if (shown(id) && at[id]) boxes[id] = { ...at[id], h: (was0[id] || {}).h ? at[id].h : Math.max(at[id].h, usual(id).h) };
+    const was = P.layout, to = OverlayGrid.tidy(boxes, s.w, s.h, P.grid);
     before = was;
-    if (!(await save({ layout: { ...was, ...OverlayGrid.tidy(boxes, s.w, s.h, P.grid) } }))) { before = null; paint(); return; }
+    if (!(await save({ layout: { ...was, ...Object.fromEntries(Object.keys(to).map((id) => [id, { ...was[id], ...to[id] }])) } }))) { before = null; paint(); return; }
     seen(Object.keys(boxes)[0]);
   }
   // keep the overlay up over the game for a few seconds, to see the change there
-  const seen = (id) => App.call('game.overlayAdjust', id).then(() => setTimeout(follow, 300)).catch(() => {});
+  const seen = (id) => adjust(id).then(() => setTimeout(follow, 300)).catch(() => {});
   function lines(x, y) {
     const s = dims();
     for (const [k, v, n, side] of [['x', x, s.w, 'left'], ['y', y, s.h, 'top']]) { const e = root.querySelector('#ol-line' + k); if (!e) continue; e.hidden = v == null; if (v != null) e.style[side] = pc(v, n); }
@@ -250,18 +283,32 @@ window.OverlayLook = (() => {
       if (!c) return;
       const box = panel.querySelector('#ol-screen').getBoundingClientRect(), r = c.getBoundingClientRect();
       dragging = true;
-      drag = { el: c, id: c.dataset.olcard, box, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false };
+      const id = c.dataset.olcard, own = (P.layout || {})[id], me = { ...spots[id] };
+      // out of the stack it gets the size it has with a spot of its own (whole squares, with the grid)
+      if (!own) { const u = usual(id, true); me.w = u.w; if (id !== 'pins') me.h = me.now && square() && P.snap && id !== 'foot' ? OverlayGrid.fit(u.w, me.h, square()).h : Math.max(me.h, u.h); }
+      drag = { el: c, id, box, me, size: !!e.target.closest('[data-olsize]'), dx: e.clientX - r.left, dy: e.clientY - r.top, ex: r.right - e.clientX, ey: r.bottom - e.clientY, moved: false };
       c.setPointerCapture(e.pointerId);
     });
     panel.addEventListener('pointermove', (e) => {
       if (!drag) return;
       const { box, el: c } = drag;
+      if (drag.size) { // its bottom right corner: on the grid lines, or free with Alt
+        const s = dims(), r = spots[drag.id], g = P.snap && !e.altKey ? square() : null;
+        if (!drag.moved && Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0) === 0 && Math.abs(e.clientX + drag.ex - c.getBoundingClientRect().right) < 1) return;
+        let R = ((e.clientX + drag.ex - box.left) / box.width) * s.w, B = ((e.clientY + drag.ey - box.top) / box.height) * s.h;
+        if (g) { R = Math.round(R / g.x) * g.x; B = Math.round(B / g.y) * g.y; }
+        drag.to = sizeFor(drag.id, r, R - r.x, B - r.y); drag.moved = true;
+        c.style.left = drag.to.x * 100 + '%'; c.style.top = drag.to.y * 100 + '%'; c.style.width = drag.to.w * 100 + '%'; if (drag.to.h) c.style.height = drag.to.h * 100 + '%'; c.classList.add('moved', 'dragging');
+        const w = root.querySelector('#ol-where'); if (w) w.textContent = `${NAMES[drag.id]}: ${Math.round(drag.to.w * s.w)}${drag.to.h ? ` × ${Math.round(drag.to.h * s.h)}` : ''} px`;
+        return;
+      }
       let x = Math.min(0.995, 1 - drag.el.offsetWidth / box.width, Math.max(0, (e.clientX - drag.dx - box.left) / box.width)), y = Math.min(0.995, 1 - drag.el.offsetHeight / box.height, Math.max(0, (e.clientY - drag.dy - box.top) / box.height));
       if (!drag.moved && Math.abs(x * box.width - (c.offsetLeft)) + Math.abs(y * box.height - c.offsetTop) < 3) return;
-      const me = spots[drag.id];
-      if (P.snap && me && !e.altKey) {
+      const me = drag.me;
+      if (!drag.moved) { const s = dims(); c.style.width = pc(me.w, s.w); c.style.height = pc(me.h, s.h); }
+      if (P.snap && !e.altKey) {
         const s = dims(), near = (P.layoutIds || []).filter((k) => k !== drag.id && spots[k] && shown(k)).map((k) => spots[k]);
-        const r = OverlayGrid.snap({ x: ((e.clientX - drag.dx - box.left) / box.width) * s.w, y: ((e.clientY - drag.dy - box.top) / box.height) * s.h, w: me.w, h: me.h }, near, s.w, s.h, P.grid, (7 * s.w) / box.width);
+        const r = OverlayGrid.snap({ x: ((e.clientX - drag.dx - box.left) / box.width) * s.w, y: ((e.clientY - drag.dy - box.top) / box.height) * s.h, w: me.w, h: me.h }, near, s.w, s.h, square(), (7 * s.w) / box.width);
         x = r.x / s.w; y = r.y / s.h; lines(r.lineX, r.lineY);
       } else lines(null, null);
       drag.moved = true; drag.x = x; drag.y = y;
@@ -272,7 +319,8 @@ window.OverlayLook = (() => {
       if (!drag) return;
       const d = drag; drag = null; dragging = false;
       choose(d.id); // dragged roughly there: the arrows fine-tune the same card
-      if (d.moved) { before = null; lines(null, null); save({ layout: { ...(P.layout || {}), [d.id]: { x: d.x, y: d.y } } }, true).then(() => seen(d.id)); }
+      const old = (P.layout || {})[d.id];
+      if (d.moved) { before = null; lines(null, null); save({ layout: { ...(P.layout || {}), [d.id]: d.size ? d.to : { ...old, x: d.x, y: d.y } } }, true).then(() => seen(d.id)); }
       else paint();
       const scr = panel.querySelector('#ol-screen');
       if (scr) scr.focus({ preventScroll: true });
@@ -289,6 +337,8 @@ window.OverlayLook = (() => {
       const d = t.dataset;
       if (d.olnudge) { if (!e.detail) nudge(d.olnudge, by(e)); } // Enter or Space on it; the mouse has moved it already
       else if (d.olstep) { step = d.olstep === 'grid' ? 'grid' : +d.olstep; paint(); }
+      else if (d.olmode) { sizing = d.olmode === 'size'; paint(); }
+      else if ('olunsize' in d) { const { w, h, ...spot } = P.layout[pick]; save({ layout: { ...P.layout, [pick]: spot } }).then(() => seen(pick)); }
       else if (d.olgrid) { if (step === 'grid' && !+d.olgrid) step = 1; save({ grid: +d.olgrid }); }
       else if (d.olsnap) save({ snap: d.olsnap === '1' });
       else if ('oltidy' in d) tidy();
@@ -321,5 +371,5 @@ window.OverlayLook = (() => {
   }
 
   // planFor: where the little screen puts the cards, for given settings and overlay (tests)
-  return { planFor: (p, l) => { P = p; live = l || null; size = l ? { w: l.w, h: l.h } : null; return plan(); }, html, wire, reload: () => load().then(paint) };
+  return { sizeFor: (id, r, w, h) => sizeFor(id, r, w, h), planFor: (p, l) => { P = p; live = l || null; liveAt = 1; savedAt = 0; size = l ? { w: l.w, h: l.h } : null; return plan(); }, html, wire, reload: () => load().then(paint) };
 })();

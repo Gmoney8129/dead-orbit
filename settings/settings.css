@@ -172,7 +172,9 @@ button.theme-card { font: inherit; color: inherit; text-align: left; }
 .ol-card { position: absolute; box-sizing: border-box; min-height: 14px; padding: 0 3px 0 5px; font-size: clamp(9px, 0.85vw, 11px); line-height: 12px; color: #e8f6ff; background: rgba(4, 10, 18, 0.8);
   border: 1px solid rgba(90, 200, 255, 0.3); border-left: 3px solid var(--edge); border-radius: 3px; cursor: grab; user-select: none; opacity: 0.55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ol-card.now { opacity: 1; border-color: rgba(90, 200, 255, 0.6); border-left-color: var(--edge); }
-.ol-card.on { outline: 2px solid var(--accent); outline-offset: 1px; z-index: 1; }
+.ol-card.on { outline: 2px solid var(--accent); outline-offset: -1px; z-index: 1; }
+.ol-size { position: absolute; right: 0; bottom: 0; width: 11px; height: 11px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 50%, var(--accent) 50%); opacity: 0.35; }
+.ol-card:hover .ol-size, .ol-card.on .ol-size { opacity: 1; }
 .ol-card.off { filter: grayscale(1); opacity: 0.35; }
 .ol-card.dragging { cursor: grabbing; z-index: 2; }
 /* the grid on the little screen (its middle lines are brighter) and the lines a dragged card lines up with */

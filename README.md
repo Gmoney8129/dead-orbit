@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.70.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.71.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.71](#whats-new-in-171): resize HUD cards, cards that fit the grid exactly
 - [What's new in 1.70](#whats-new-in-170): a grid to line HUD cards up, food, water and the rest of the Health page on the Character card
 - [What's new in 1.69](#whats-new-in-169): move HUD cards a pixel at a time with the arrows
 - [What's new in 1.68](#whats-new-in-168): the Executive Hangar timer is right again, live from Arkanis
@@ -89,6 +90,12 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.71
+
+- **Resize your HUD cards.** In **Settings › Game Overlay Look**, drag a card's bottom right corner, or press **Resize** and use the arrows. The words grow and shrink with the card, and **Usual size** puts it back. Pinned rows and the hide key hint follow their width.
+- **Cards fill whole grid squares.** With the grid and **Snap into line** on, a card you placed has all its sides on the grid lines and can sit exactly in the middle of the screen. Before, cards were a little narrower than the squares and never quite lined up.
+- **What you see in Settings is what shows over the game.** While you move or resize a card, every card you have switched on shows over the game at the same place and size as on the little screen, also the ones with nothing to say yet.
 
 ## What's new in 1.70
 

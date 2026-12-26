@@ -193,7 +193,39 @@
     if (r.right > W) el.style.left = Math.max(0, W - r.width) + 'px';
   }
 
-  // a card being moved from Settings (small moves): outlined, and shown as an empty one when it has nothing to say now
+  // with the grid on, a card with its own spot fills whole squares, so both its sides and its middle sit on the lines
+  const square = () => OverlayGrid.cell(window.innerWidth, window.innerHeight, prefs.grid);
+  const gridOn = (id) => !!(prefs.grid && prefs.snap !== false && id !== 'foot' && (prefs.layout || {})[id]);
+  // How big a card with its own spot is. base: its usual width. Resized in Settings, it is just that big: wider makes
+  // the words bigger too, and they shrink when they need more height than it has (to half; then it grows instead).
+  function fitCard(el, box, id, base) {
+    const p = (prefs.layout || {})[id] || {}, usual = gridOn(id) ? OverlayGrid.fit(base, 1, square()).w : base;
+    const w = p.w ? p.w * window.innerWidth : usual, words = id === 'pins' ? [...el.children] : [el];
+    const s0 = (prefs.scale || 1) * (lookFor(id).size || 1) * (w / usual);
+    let s = s0;
+    const say = () => words.forEach((e) => e.style.setProperty('--s', s.toFixed(3)));
+    el.style.minHeight = ''; el.style.boxSizing = 'border-box'; box.style.width = w + 'px';
+    if (p.w) say();
+    if (id === 'pins') return; // a list of cards: only its width
+    if (!p.h) { if (gridOn(id)) el.style.minHeight = OverlayGrid.fit(w, el.offsetHeight, square()).h + 'px'; return; }
+    const h = p.h * window.innerHeight;
+    for (let i = 0; i < 6 && el.offsetHeight > h + 0.5 && s > s0 / 2; i++) { s = Math.max(s0 / 2, s * Math.max(0.75, Math.min(0.97, h / el.offsetHeight))); say(); }
+    el.style.minHeight = h + 'px';
+  }
+  // the heading tape and the hide key's hint, resized
+  function fitTape(tape) {
+    const p = (prefs.layout || {}).guide || {}, s = prefs.scale || 1, u = gridOn('guide') ? OverlayGrid.fit(420 * s, 38 * s, square()) : { w: 420 * s, h: 38 * s };
+    const w = p.w ? p.w * window.innerWidth : u.w, h = p.h ? p.h * window.innerHeight : u.h;
+    tape.style.boxSizing = 'border-box'; tape.style.width = w + 'px'; tape.style.height = h + 'px';
+    if (p.w || p.h) tape.style.setProperty('--s', (s * Math.min(w / u.w, h / u.h)).toFixed(3));
+  }
+  function fitHint(el) {
+    const p = (prefs.layout || {}).foot || {}, now = el.offsetWidth;
+    if (p.w && now) el.style.setProperty('--s', ((prefs.scale || 1) * p.w * window.innerWidth / now).toFixed(3));
+  }
+
+  // cards being moved from Settings: the picked one is outlined, and every card with nothing to say now shows as an
+  // empty one, just where and as big as the little screen in Settings has it
   let moving = null, movingT = null;
   const cardEl = (id) => (id === 'pins' || id === 'guide' ? (() => { const e = $(id === 'pins' ? 'pins' : 'tape'); return e.hidden ? null : e; })() : document.querySelector(id === 'foot' ? '.foot' : `.card[data-id="${id}"]:not(.stand-in)`));
   window.cardSpot = (id) => { const e = cardEl(id); if (!e) return null; const r = e.getBoundingClientRect(); return r.width ? { x: r.left / window.innerWidth, y: r.top / window.innerHeight } : null; };
@@ -207,17 +239,19 @@
     document.querySelectorAll('.moving').forEach((e) => e.classList.remove('moving'));
     // the grid from Settings, over the game while a card is moved there
     $('grid').hidden = !moving || !prefs.grid;
-    if (prefs.grid) $('grid').style.setProperty('--g', prefs.grid + 'px');
+    if (prefs.grid) { const c = square(); $('grid').style.setProperty('--gx', c.x + 'px'); $('grid').style.setProperty('--gy', c.y + 'px'); }
     if (!moving) return;
     const el = cardEl(moving.id);
-    if (el) { el.classList.add('moving'); return; }
-    const w = document.createElement('div');
-    w.className = 'free-card';
-    w.innerHTML = `<div class="card stand-in moving"><h4>${esc(moving.name)}</h4><div class="dim">Shows here when there is something to show</div></div>`;
-    if (!placeAt(w, moving.id)) return;
-    dress(w.firstChild, moving.id);
-    $('free').appendChild(w);
-    keepIn(w);
+    if (el) el.classList.add('moving');
+    for (const g of moving.ghosts || []) {
+      if (cardEl(g.id)) continue;
+      const w = document.createElement('div');
+      w.className = 'card stand-in' + (g.id === moving.id ? ' moving' : '');
+      w.innerHTML = `<h4>${esc(g.name)}</h4>`;
+      if (g.id !== 'guide' && g.id !== 'foot') dress(w, g.id);
+      for (const [k, v] of [['left', g.x], ['top', g.y], ['width', g.w], ['height', g.h]]) w.style[k] = v + 'px';
+      $('free').appendChild(w);
+    }
   }
 
   function draw() {
@@ -326,7 +360,7 @@
     for (const el of [...cards.querySelectorAll('.card[data-id], .foot')]) {
       const id = el.dataset.id;
       if (id !== 'foot') dress(el, id);
-      if ((prefs.layout || {})[id]) { const w = document.createElement('div'); w.className = id === 'foot' ? 'free-card fit' : 'free-card'; free.appendChild(w); w.appendChild(el); placeAt(w, id); keepIn(w); }
+      if ((prefs.layout || {})[id]) { const w = document.createElement('div'); w.className = id === 'foot' ? 'free-card fit' : 'free-card'; free.appendChild(w); w.appendChild(el); placeAt(w, id); if (id === 'foot') fitHint(el); else fitCard(el, w, id, 290 * (prefs.scale || 1) * (lookFor(id).size || 1)); keepIn(w); }
     }
 
     // pinned rows (Mining › Cheat sheet, shift+click in the app): always up on the right side
@@ -343,14 +377,16 @@
       }
       pins.style.left = ''; pins.style.right = '';
       pins.querySelectorAll('.card').forEach((el) => dress(el, 'pins'));
-      if (placeAt(pins, 'pins')) keepIn(pins);
+      pins.style.width = '';
+      if (placeAt(pins, 'pins')) { fitCard(pins, pins, 'pins', 360 * (prefs.scale || 1)); keepIn(pins); }
     } else { pins.hidden = true; pins.innerHTML = ''; }
 
     // heading tape (near a planet, with a heading)
     const tape = $('tape');
     if (c.guide !== false && r.heading != null && r.inVehicle) {
       tape.hidden = false;
-      if (!placeAt(tape, 'guide')) for (const k of ['position', 'left', 'top', 'right', 'bottom', 'transform']) tape.style[k] = '';
+      tape.style.width = tape.style.height = ''; tape.style.removeProperty('--s');
+      if (placeAt(tape, 'guide')) { fitTape(tape); keepIn(tape); } else for (const k of ['position', 'left', 'top', 'right', 'bottom', 'transform']) tape.style[k] = '';
       const w = tape.clientWidth || 420, span = 90; // degrees across
       let h = '';
       for (let a = Math.ceil((r.heading - span / 2) / 5) * 5; a <= r.heading + span / 2; a += 5) {

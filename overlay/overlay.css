@@ -111,7 +111,10 @@ body { font-family: 'Exo 2', system-ui, sans-serif; color: #e8f6ff; --s: 1; }
 .card .ok { color: #5be89a; font-weight: 600; }
 .card .off { color: #6c8291; }
 /* the card being moved from Settings (small moves) */
-.moving { outline: 2px dashed #fff; outline-offset: 3px; }
+.moving { outline: 2px dashed #fff; outline-offset: -1px; }
+/* a card with nothing to say now, while cards are lined up */
+.stand-in { position: absolute; box-sizing: border-box; overflow: hidden; opacity: 0.6; padding: 2px calc(8px * var(--s)); }
+.stand-in.moving { opacity: 1; }
 /* Character: two readings side by side, kept on compact cards too */
 .card .cells { display: grid; grid-template-columns: 1fr 1fr; column-gap: calc(14px * var(--s)); }
 .card .cells .row span:last-child { white-space: nowrap; }
@@ -120,4 +123,4 @@ body { font-family: 'Exo 2', system-ui, sans-serif; color: #e8f6ff; --s: 1; }
 .cards > .foot, .free-card.fit { width: max-content; }
 /* the grid, only while a card is moved in Settings; the middle lines are brighter */
 .grid { position: absolute; inset: 0; background: linear-gradient(rgba(140, 220, 255, 0.55), rgba(140, 220, 255, 0.55)) 50% 0 / 1px 100% no-repeat, linear-gradient(rgba(140, 220, 255, 0.55), rgba(140, 220, 255, 0.55)) 0 50% / 100% 1px no-repeat,
-  linear-gradient(90deg, rgba(140, 220, 255, 0.2) 1px, transparent 1px) 0 0 / var(--g) 100%, linear-gradient(rgba(140, 220, 255, 0.2) 1px, transparent 1px) 0 0 / 100% var(--g); }
+  linear-gradient(90deg, rgba(140, 220, 255, 0.2) 1px, transparent 1px) 0 0 / var(--gx) 100%, linear-gradient(rgba(140, 220, 255, 0.2) 1px, transparent 1px) 0 0 / 100% var(--gy); }
