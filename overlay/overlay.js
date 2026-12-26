@@ -134,17 +134,24 @@
       ((w && w.countermeasures) || []).map((c) => `<div class="row"><span>${esc(words(c.type) || 'Countermeasure')}</span><span>${n0(c.amount || 0)}</span></div>`).join('') +
       list.map((x) => `<div class="row dim"><span>${esc(x.name || 'Weapon')}${x.in_preset ? '' : ' (off preset)'}</span><b class="${x.ready ? 'ok' : x.powered ? '' : 'off'}">${x.ready ? 'Ready' : x.powered ? 'Powered' : 'Off'}</b></div>`).join(''));
   }
+  // the Health page of the mobiGlas, as far as the game sends it (it doesn't send the lists of
+  // conditions and active drugs). Pressure comes in atmospheres, drugs as a level from 0 to 3.
+  const DRUGS = ['none', 'mild', 'high', 'overdose'];
+  const cell = (label, v, cls) => `<div class="row"><span>${esc(label)}</span><span class="${cls || ''}">${esc(v)}</span></div>`;
   function bodyCard() {
     const a = frame && frame.actor;
     if (!a) return '';
     const vi = a.vitals || {}, en = a.environment || {}, st = a.state || {};
     const where = st.location && st.location.hierarchy ? st.location.hierarchy.map((x) => x.name || x.id).slice(-2).join(' › ') : '';
     return card('body', 'Character', st.location && st.location.armistice ? 'armistice' : '',
-      meter('Health', gauge(vi.health), '#5be89a') + meter('Oxygen', gauge(vi.oxygen), '#36c6ff') +
-      `<div class="row dim"><span>Food ${pc(gauge(vi.hunger))}</span><span>Water ${pc(gauge(vi.thirst))}</span></div>` +
-      `<div class="row dim"><span>Body ${vi.body_temperature ? (vi.body_temperature.current || 0).toFixed(1) + '°C' : '—'}</span><span>${n0(vi.heart_rate)} bpm</span></div>` +
-      `<div class="row dim"><span>Outside ${en.temperature == null ? '—' : en.temperature < -273 ? 'vacuum' : Math.round(en.temperature) + '°C'}</span><span>${en.breathable ? 'breathable' : 'no air'}${en.radiation ? ' · rad ' + en.radiation.toFixed(2) : ''}</span></div>` +
-      `<div class="row"><span>${n0(st.uec || 0)} aUEC</span><span>${st.crime_stat ? 'CS ' + n0(st.crime_stat) : ''}</span></div>` +
+      `<div class="cells">` +
+      [['Health', vi.health, '#5be89a'], ['Water', vi.thirst, '#4aa8ff'], ['Oxygen', vi.oxygen, '#36c6ff'], ['Food', vi.hunger, '#ffb547']].map(([l, g, col]) => `<div>${meter(l, gauge(g), col)}</div>`).join('') +
+      cell('Heart', vi.heart_rate ? n0(vi.heart_rate) + ' bpm' : '—') + cell('Body', vi.body_temperature ? (vi.body_temperature.current || 0).toFixed(1) + '°C' : '—') +
+      cell('Drugs', DRUGS[vi.intoxication || 0] || 'level ' + vi.intoxication, vi.intoxication >= 2 ? 'bad' : vi.intoxication ? 'warn' : '') + cell('Radiation', (en.radiation || 0).toFixed(en.radiation ? 2 : 0) + ' R/s', en.radiation > 0 ? 'warn' : '') +
+      cell('Air', en.breathable ? 'safe' : 'not safe', en.breathable ? 'ok' : 'bad') + cell('Outside', en.temperature == null ? '—' : en.temperature < -273 ? 'vacuum' : Math.round(en.temperature) + '°C') +
+      cell('Gravity', (vi.gravity || 0).toFixed(2) + ' G') + cell('Pressure', Math.round((vi.pressure || 0) * 1013.25) + ' hPa') +
+      '</div>' +
+      `<div class="row"><span>${n0(st.uec || 0)} aUEC</span><span>${st.crime_stat ? 'Crime stat ' + n0(st.crime_stat) : ''}</span></div>` +
       (where ? `<div class="dim">${esc(where)}</div>` : ''));
   }
   function contractCard() {
@@ -179,12 +186,28 @@
     return true;
   }
 
+  // a card with its own spot near an edge, grown since (more readings, a bigger size): back inside the game's window
+  function keepIn(el) {
+    const r = el.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight;
+    if (r.bottom > H) el.style.top = Math.max(0, H - r.height) + 'px';
+    if (r.right > W) el.style.left = Math.max(0, W - r.width) + 'px';
+  }
+
   // a card being moved from Settings (small moves): outlined, and shown as an empty one when it has nothing to say now
   let moving = null, movingT = null;
-  const cardEl = (id) => (id === 'pins' || id === 'guide' ? (() => { const e = $(id === 'pins' ? 'pins' : 'tape'); return e.hidden ? null : e; })() : document.querySelector(`.card[data-id="${id}"]:not(.stand-in)`));
+  const cardEl = (id) => (id === 'pins' || id === 'guide' ? (() => { const e = $(id === 'pins' ? 'pins' : 'tape'); return e.hidden ? null : e; })() : document.querySelector(id === 'foot' ? '.foot' : `.card[data-id="${id}"]:not(.stand-in)`));
   window.cardSpot = (id) => { const e = cardEl(id); if (!e) return null; const r = e.getBoundingClientRect(); return r.width ? { x: r.left / window.innerWidth, y: r.top / window.innerHeight } : null; };
+  // every card showing now, [x, y, width, height] in pixels: Settings › Game Overlay Look draws its little screen from it
+  window.cardRects = () => {
+    const out = {};
+    for (const id of prefs.layoutIds || []) { const e = cardEl(id), r = e && e.getBoundingClientRect(); if (r && r.width) out[id] = [r.left, r.top, r.width, r.height].map((n) => Math.round(n * 10) / 10); }
+    return { w: window.innerWidth, h: window.innerHeight, cards: out };
+  };
   function paintMoving() {
     document.querySelectorAll('.moving').forEach((e) => e.classList.remove('moving'));
+    // the grid from Settings, over the game while a card is moved there
+    $('grid').hidden = !moving || !prefs.grid;
+    if (prefs.grid) $('grid').style.setProperty('--g', prefs.grid + 'px');
     if (!moving) return;
     const el = cardEl(moving.id);
     if (el) { el.classList.add('moving'); return; }
@@ -194,6 +217,7 @@
     if (!placeAt(w, moving.id)) return;
     dress(w.firstChild, moving.id);
     $('free').appendChild(w);
+    keepIn(w);
   }
 
   function draw() {
@@ -292,17 +316,17 @@
       if (fuel != null && fuel > 0 && fuel < 0.15) a.push(`Hydrogen ${Math.round(fuel * 100)}%`);
       if (a.length) out.push(card('alert', 'Warning', '', a.map((x) => `<div>${esc(x)}</div>`).join('')));
     }
-    if (out.length) out.push(`<div class="foot">Dead Orbit${prefs.hideKey ? ' · ' + esc(prefs.hideKey.replace(/Control/, 'Ctrl').replace(/\+/g, '+')) + ' hides' : ''}</div>`);
+    if (out.length) out.push(`<div class="foot" data-id="foot">Dead Orbit${prefs.hideKey ? ' · ' + esc(prefs.hideKey.replace(/Control/, 'Ctrl').replace(/\+/g, '+')) + ' hides' : ''}</div>`);
     const cards = $('cards');
     cards.className = 'cards ' + (prefs.corner || 'top-right');
     cards.innerHTML = out.join('');
     // cards with their own spot leave the stack; every card gets its look
     const free = $('free');
     free.innerHTML = '';
-    for (const el of [...cards.querySelectorAll('.card[data-id]')]) {
+    for (const el of [...cards.querySelectorAll('.card[data-id], .foot')]) {
       const id = el.dataset.id;
-      dress(el, id);
-      if ((prefs.layout || {})[id]) { const w = document.createElement('div'); w.className = 'free-card'; free.appendChild(w); w.appendChild(el); placeAt(w, id); }
+      if (id !== 'foot') dress(el, id);
+      if ((prefs.layout || {})[id]) { const w = document.createElement('div'); w.className = id === 'foot' ? 'free-card fit' : 'free-card'; free.appendChild(w); w.appendChild(el); placeAt(w, id); keepIn(w); }
     }
 
     // pinned rows (Mining › Cheat sheet, shift+click in the app): always up on the right side
@@ -318,8 +342,8 @@
         if (cards.children.length && /bottom/.test(prefs.corner) && pb.bottom + gap > cb.top) { pins.style.top = Math.max(8, cb.top - gap - pb.height) + 'px'; pins.style.transform = 'none'; }
       }
       pins.style.left = ''; pins.style.right = '';
-      placeAt(pins, 'pins');
       pins.querySelectorAll('.card').forEach((el) => dress(el, 'pins'));
+      if (placeAt(pins, 'pins')) keepIn(pins);
     } else { pins.hidden = true; pins.innerHTML = ''; }
 
     // heading tape (near a planet, with a heading)

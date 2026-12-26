@@ -51,7 +51,7 @@ body { font-family: 'Exo 2', system-ui, sans-serif; color: #e8f6ff; --s: 1; }
 .tape .mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #fff; transform: translateX(-1px); }
 .tape .tgt { position: absolute; top: 0; bottom: 0; width: 0; border-left: 3px solid #ffb547; transform: translateX(-1px); }
 .tape .tgt.off { border: 0; top: 50%; transform: translate(-50%, -50%); width: calc(12px * var(--s)); height: calc(12px * var(--s)); }
-.warn { position: absolute; top: 34%; left: 50%; transform: translateX(-50%); font: 700 calc(34px * var(--s)) Orbitron, sans-serif; color: #ff4a4a;
+#warn { position: absolute; top: 34%; left: 50%; transform: translateX(-50%); font: 700 calc(34px * var(--s)) Orbitron, sans-serif; color: #ff4a4a;
   text-shadow: 0 0 12px rgba(255, 40, 40, 0.7), 0 2px 3px #000; letter-spacing: 0.1em; animation: blink 0.6s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0.35; } }
 .foot { font-size: calc(10px * var(--s)); color: #7d93a3; text-align: right; text-shadow: 0 1px 2px #000; }
@@ -112,3 +112,12 @@ body { font-family: 'Exo 2', system-ui, sans-serif; color: #e8f6ff; --s: 1; }
 .card .off { color: #6c8291; }
 /* the card being moved from Settings (small moves) */
 .moving { outline: 2px dashed #fff; outline-offset: 3px; }
+/* Character: two readings side by side, kept on compact cards too */
+.card .cells { display: grid; grid-template-columns: 1fr 1fr; column-gap: calc(14px * var(--s)); }
+.card .cells .row span:last-child { white-space: nowrap; }
+.card .cells .warn { color: #ffb547; } .card .cells .bad { color: #ff7a7a; }
+/* the hide key's hint is only as wide as its words, so it can be put anywhere */
+.cards > .foot, .free-card.fit { width: max-content; }
+/* the grid, only while a card is moved in Settings; the middle lines are brighter */
+.grid { position: absolute; inset: 0; background: linear-gradient(rgba(140, 220, 255, 0.55), rgba(140, 220, 255, 0.55)) 50% 0 / 1px 100% no-repeat, linear-gradient(rgba(140, 220, 255, 0.55), rgba(140, 220, 255, 0.55)) 0 50% / 100% 1px no-repeat,
+  linear-gradient(90deg, rgba(140, 220, 255, 0.2) 1px, transparent 1px) 0 0 / var(--g) 100%, linear-gradient(rgba(140, 220, 255, 0.2) 1px, transparent 1px) 0 0 / 100% var(--g); }

@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.69.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.70.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.70](#whats-new-in-170): a grid to line HUD cards up, food, water and the rest of the Health page on the Character card
 - [What's new in 1.69](#whats-new-in-169): move HUD cards a pixel at a time with the arrows
 - [What's new in 1.68](#whats-new-in-168): the Executive Hangar timer is right again, live from Arkanis
 - [What's new in 1.67](#whats-new-in-167): the closest quantum marker on every place, directions from open space, directions that end closer to the place
@@ -88,6 +89,15 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.70
+
+- **A grid to line your HUD cards up.** In **Settings › Game Overlay Look**, pick a **Small, Medium or Large** grid. A dragged card snaps to it, and into line with the other cards, the screen's edges and its middle (hold **Alt** to drag freely). The grid shows over the game too while you move a card, and the arrows can go **1 square** at a time.
+- **Line up my cards.** One click puts every card you moved on the grid in straight columns, with room for each one to fill up once you're in a ship. **Undo** puts them back.
+- **The Character card shows your mobiGlas Health page:** health, oxygen, food, water, heart rate, body temperature, drug level, radiation, air, outside temperature, gravity and pressure, also on **Compact** cards, which used to hide food and water. The game doesn't send the lists of conditions and active drugs.
+- **The little screen in Game Overlay Look is drawn to scale.** It follows the real size and place of each card over your game. On ultrawide screens the cards were drawn too wide and on top of each other.
+- **The "Ctrl+Shift+N hides" hint can be moved** like any card.
+- **Fixed:** a bar between 15% and 35% could jump to the middle of the screen and blink. A card near the edge that grows stays on the screen.
 
 ## What's new in 1.69
 

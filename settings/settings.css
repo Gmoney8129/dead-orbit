@@ -166,15 +166,21 @@ button.theme-card { font: inherit; color: inherit; text-align: left; }
 .gk-panel.nv { display: block; height: auto; min-height: auto; scroll-margin-top: 14px; } /* .nv is Locations' full-height page */
 .gk-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 16px; align-items: start; }
 .gk-body > .nv-cbox { margin: 0; }
-.ol-screen { position: relative; width: 100%; max-width: 760px; margin: 8px 0 10px; border: 1px solid rgba(var(--accent-rgb), 0.35); border-radius: 8px; overflow: hidden;
+.ol-screen { position: relative; width: 100%; max-width: calc(540px * var(--r, 1.78)); margin: 8px 0 10px; border: 1px solid rgba(var(--accent-rgb), 0.35); border-radius: 8px; overflow: hidden;
   background: radial-gradient(ellipse at 30% 70%, rgba(60, 80, 110, 0.55), transparent 60%), linear-gradient(180deg, #1b2533 0%, #0c1018 55%, #2a2016 100%); touch-action: none; }
 .ol-screen-tag { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-size: 11px; color: rgba(255, 255, 255, 0.35); letter-spacing: 0.1em; text-transform: uppercase; pointer-events: none; }
-.ol-card { position: absolute; width: 17%; min-width: 64px; padding: 4px 6px; font-size: 11px; line-height: 1.2; color: #e8f6ff; background: rgba(4, 10, 18, 0.8);
-  border: 1px solid rgba(90, 200, 255, 0.3); border-left: 3px solid var(--edge); border-radius: 4px; cursor: grab; user-select: none; opacity: 0.72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ol-card.moved { opacity: 1; }
+.ol-card { position: absolute; box-sizing: border-box; min-height: 14px; padding: 0 3px 0 5px; font-size: clamp(9px, 0.85vw, 11px); line-height: 12px; color: #e8f6ff; background: rgba(4, 10, 18, 0.8);
+  border: 1px solid rgba(90, 200, 255, 0.3); border-left: 3px solid var(--edge); border-radius: 3px; cursor: grab; user-select: none; opacity: 0.55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ol-card.now { opacity: 1; border-color: rgba(90, 200, 255, 0.6); border-left-color: var(--edge); }
 .ol-card.on { outline: 2px solid var(--accent); outline-offset: 1px; z-index: 1; }
 .ol-card.off { filter: grayscale(1); opacity: 0.35; }
 .ol-card.dragging { cursor: grabbing; z-index: 2; }
+/* the grid on the little screen (its middle lines are brighter) and the lines a dragged card lines up with */
+.ol-grid { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(rgba(var(--accent-rgb), 0.45), rgba(var(--accent-rgb), 0.45)) 50% 0 / 1px 100% no-repeat, linear-gradient(rgba(var(--accent-rgb), 0.45), rgba(var(--accent-rgb), 0.45)) 0 50% / 100% 1px no-repeat,
+  linear-gradient(90deg, rgba(var(--accent-rgb), 0.17) 1px, transparent 1px) 0 0 / var(--gx) 100%, linear-gradient(rgba(var(--accent-rgb), 0.17) 1px, transparent 1px) 0 0 / 100% var(--gy); }
+.ol-line { position: absolute; z-index: 3; background: #fff; box-shadow: 0 0 6px var(--accent); pointer-events: none; }
+.ol-line.x { top: 0; bottom: 0; width: 1px; } .ol-line.y { left: 0; right: 0; height: 1px; }
+.ol-gridbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 10px; }
 /* small moves: arrows for the picked card */
 .ol-screen:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ol-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 0 0 12px; padding: 10px 12px; max-width: 760px; border: 1px solid rgba(var(--accent-rgb), 0.25); border-radius: 8px; background: rgba(var(--accent-rgb), 0.04); }
