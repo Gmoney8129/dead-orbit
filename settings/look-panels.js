@@ -69,6 +69,7 @@ window.LookPanels = (() => {
 
   // Spoken alerts (src/ui/shared/alert-voice.js)
   const VOICE_KINDS = [['flight', 'Flight warnings', 'pull up, hull, shields, oxygen, arrived (needs the Game link)'], ['missions', 'Mission countdowns', 'and ten to one in Launch mode'], ['sos', 'SOS calls', ''], ['messages', 'Crew messages', 'announcements, requests and challenges too'], ['timers', 'Refinery and Executive Hangar', '']];
+  const VOICE_SETS = [['Ship AI', 'Ship AI', 'm'], ['American men', 'American', 'm'], ['British men', 'British', 'm'], ['American women', 'American', 'f'], ['British women', 'British', 'f']].map(([label, accent, sex]) => [label, (x) => x[2] === accent && x[3] === sex]);
   const myVoice = () => ({ on: false, muted: false, who: 'emma', vol: 0.9, off: [], ...(App.S.prefs.voice || {}) });
   function voiceRows(p) {
     const v = { on: false, who: 'emma', vol: 0.9, off: [], ...(p.voice || {}) }, web = App.S.boot.platform === 'web';
@@ -79,7 +80,7 @@ window.LookPanels = (() => {
       <p class="hint" style="margin:4px 0 0 28px">To mute them for a while: the speaker in the top bar${key}.</p>
       ${web ? '' : '<p class="hint" style="margin:10px 0 0">The voice below also reads the AI’s answers aloud, with alerts on or off. It is made on this computer and nothing goes online.</p>'}
       <div class="va" ${web ? `id="va" ${v.on ? '' : 'hidden'}` : ''}>
-        <div class="va-who">${AlertVoice.VOICES.map(([id, n, d]) => `<button class="btn-ghost ${v.who === id ? 'on' : ''}" data-vawho="${id}" aria-pressed="${v.who === id}" title="Pick this voice and hear it"><b>${n}</b> ${d}</button>`).join('')}</div>
+        ${VOICE_SETS.map(([label, is]) => `<div class="va-set"><span class="va-lab">${label}</span><div class="va-who">${AlertVoice.VOICES.filter(is).map(([id, n]) => `<button class="btn-ghost ${v.who === id ? 'on' : ''}" data-vawho="${id}" aria-pressed="${v.who === id}" title="Pick this voice and hear it"><b>${n}</b></button>`).join('')}</div></div>`).join('')}
         <label class="sl"><span>Voice volume</span><input type="range" id="va-vol" min="0" max="1" step="0.05" value="${v.vol}"><b>${Math.round(v.vol * 100)}%</b></label>
         ${web ? '' : `</div><div class="va" id="va" ${v.on ? '' : 'hidden'}>`}
         ${VOICE_KINDS.filter(([k]) => k !== 'flight' || !web).map(([k, n, d]) => `<label class="chk"><input type="checkbox" data-vakind="${k}" ${v.off.includes(k) ? '' : 'checked'}>${tick}${n}${d ? ` <small>${d}</small>` : ''}</label>`).join('')}

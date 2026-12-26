@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.71.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.72.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.72](#whats-new-in-172): 24 more voices for the alerts and the AI
 - [What's new in 1.71](#whats-new-in-171): resize HUD cards, cards that fit the grid exactly
 - [What's new in 1.70](#whats-new-in-170): a grid to line HUD cards up, food, water and the rest of the Health page on the Character card
 - [What's new in 1.69](#whats-new-in-169): move HUD cards a pixel at a time with the arrows
@@ -90,6 +91,12 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.72
+
+- **24 more voices.** Settings › Voice alerts now has every English voice of Kokoro (free, Apache 2.0) next to Atlas: 29 to pick from, American and British, men and women. Click a name to pick it and hear it.
+- **For the alerts and the AI.** In the desktop app the voice you pick also reads the AI's answers aloud, made on your own computer. The phone app has the new voices for its alerts and only loads the lines it plays.
+- **Fixed:** some longer spoken lines, like "Mission countdown. Twenty-four hours to launch", came out in Windows' own voice instead of the one you picked.
 
 ## What's new in 1.71
 
@@ -1038,8 +1045,8 @@ node scripts/make-schema-sql.js
 
 - **Model:** SmolLM2-135M-Instruct, Q4_K_M GGUF (105 MB, Apache 2.0), from huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF, sha256 `2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d`. Kept in `models\` (git-ignored) and shipped as `resources\models` (extraResources).
 - **Engine:** node-llama-cpp (MIT), CPU only, in the main process (`src/logic/ai/brain.js`, IPC `ai`). Its binaries are unpacked from the asar (`asarUnpack`). Install with `npm install --omit=optional` plus `@node-llama-cpp/win-x64`, so the CUDA and Vulkan builds are not pulled in.
-- **Spoken alerts:** recorded with Kokoro-82M (hexgrad, Apache 2.0). Only the recordings are in the app; `scripts/record-alert-voices.mjs` and `scripts/pack-alert-voices.js` make them.
-- **Voice that reads answers (desktop):** Kokoro-82M (hexgrad, Apache 2.0), the 8-bit ONNX export and five voices from huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX, in `models\kokoro-82m` (git-ignored: `tokenizer.json`, `onnx/model_quantized.onnx`, `voices/*.bin`), on ONNX Runtime (`onnxruntime-node`, MIT, CPU), shipped as `resources\voice` (extraResources). It runs in a low-priority process of its own (`src/voice-engine/speaker.js`, kept by `src/core/answer-voice.js`) that closes after two quiet minutes. Words become speech sounds in `src/core/say-text.js` with word lists from misaki (hexgrad, Apache 2.0; `scripts/build-say-dict.js` makes `say-dict.json.gz`). Atlas's effect is `src/voice-engine/atlas.js`, the same steps as `scripts/atlas-voice.py`.
+- **Spoken alerts:** recorded with Kokoro-82M (hexgrad, Apache 2.0). Only the recordings are in the app; `scripts/record-alert-voices.js` and `scripts/pack-alert-voices.js` make them.
+- **Voice that reads answers (desktop):** Kokoro-82M (hexgrad, Apache 2.0), the 8-bit ONNX export and all 28 English voices from huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX, in `models\kokoro-82m` (git-ignored: `tokenizer.json`, `onnx/model_quantized.onnx`, `voices/*.bin`), on ONNX Runtime (`onnxruntime-node`, MIT, CPU), shipped as `resources\voice` (extraResources). It runs in a low-priority process of its own (`src/voice-engine/speaker.js`, kept by `src/core/answer-voice.js`) that closes after two quiet minutes. Words become speech sounds in `src/core/say-text.js` with word lists from misaki (hexgrad, Apache 2.0; `scripts/build-say-dict.js` makes `say-dict.json.gz`). Atlas's effect is `src/voice-engine/atlas.js`, the same steps as `scripts/atlas-voice.py`.
 - **Voice model:** Whisper tiny English (OpenAI, MIT), the 8-bit ONNX export from huggingface.co/Xenova/whisper-tiny.en (`onnx/encoder_model_quantized.onnx`, `onnx/decoder_model_merged_quantized.onnx` and the JSON/tokenizer files beside them, about 42 MB). Kept in `models\whisper-tiny.en` (git-ignored).
 - **Voice engine:** transformers.js (`@huggingface/transformers`, Apache 2.0) with ONNX Runtime Web (MIT), CPU WebAssembly build, single-threaded, in the page (`src/ui/voice/voice.js`). Recording stops on a moment of quiet; the transcript is matched by sound against `Search.names()` so Star Citizen names come out right. On the phone app answers are read with the browser's `speechSynthesis`; the desktop app only falls back to it. The phone app's service worker keeps the voice files in their own cache (`deadorbit-voice-…`), fetched on first use, so app updates don't download them again.
 - **How it's used:** a model this small invents facts when it writes freely, so it never writes the answer. It turns the question into a meaning vector to tell what is being asked when cue words don't settle it. Search finds the thing, and `src/ui/shared/assistant.js` writes the answer from the app's data.

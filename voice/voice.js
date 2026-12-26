@@ -184,9 +184,11 @@ window.Voice = (() => {
   const canSpeak = () => 'speechSynthesis' in window || desktop();
   // The system's voice, the nearest to the one picked in Settings when there is one
   const LIKE = { emma: /hazel|susan|sonia|libby/i, heart: /zira|aria|jenny/i, george: /george|ryan/i, michael: /david|mark|guy/i, atlas: /david|mark|guy/i };
+  const known = (who) => LIKE[who] || ((window.AlertVoice && AlertVoice.VOICES) || []).find((v) => v[0] === who);
+  const female = (who) => { const k = known(who); return /emma|heart/.test(who) || (Array.isArray(k) && k[3] === 'f'); };
   function voice(who) {
     const vs = speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang));
-    const same = LIKE[who] && (vs.find((v) => v.localService && LIKE[who].test(v.name)) || vs.find((v) => v.localService && LIKE[/emma|heart/.test(who) ? 'heart' : 'michael'].test(v.name)));
+    const same = known(who) && (vs.find((v) => v.localService && LIKE[who] && LIKE[who].test(v.name)) || vs.find((v) => v.localService && LIKE[female(who) ? 'heart' : 'michael'].test(v.name)));
     return same || vs.find((v) => /natural|neural|online/i.test(v.name) && v.localService) || vs.find((v) => v.localService && /en-(us|gb)/i.test(v.lang)) || vs.find((v) => v.localService) || vs[0] || null;
   }
   // Read an answer (its HTML) aloud; a new answer cuts off the last one.

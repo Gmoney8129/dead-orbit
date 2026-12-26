@@ -1,5 +1,5 @@
 // Spoken alerts (window.AlertVoice), for the app and the cockpit screens. Every line below was
-// recorded once per voice with Kokoro (Apache 2.0; scripts/record-alert-voices.mjs) into
+// recorded once per voice with Kokoro (Apache 2.0; scripts/record-alert-voices.js) into
 // shared/alert-voices/<voice>/<line>.aac, so nothing is made up on the spot and nothing goes online.
 // A line with no recording is spoken by the system's own voice.
 (function (root) {
@@ -21,7 +21,12 @@
     // the switch and the settings' play button
     on: 'Voice alerts on.', test: 'Dead Orbit online. All systems nominal.',
   };
-  const VOICES = [['emma', 'Emma', 'British'], ['heart', 'Heart', 'American'], ['george', 'George', 'British'], ['michael', 'Michael', 'American'], ['atlas', 'Atlas', 'Ship AI']];
+  // [id, name, accent, m or f]: Atlas and every English voice of Kokoro
+  const VOICES = [['atlas', 'Atlas', 'Ship AI', 'm']];
+  for (const [accent, sex, names] of [
+    ['American', 'm', 'adam echo eric fenrir liam michael onyx puck santa'], ['British', 'm', 'george daniel fable lewis'],
+    ['American', 'f', 'heart alloy aoede bella jessica kore nicole nova river sarah sky'], ['British', 'f', 'emma alice isabella lily'],
+  ]) for (const n of names.split(' ')) VOICES.push([n, n[0].toUpperCase() + n.slice(1), accent, sex]);
   // what can be switched off by itself in Settings
   const KINDS = {
     flight: ['pull', 'sink', 'low', 'hull', 'shields', 'oxygen', 'health', 'downed', 'arrived', 'crime1', 'crime2', 'crime3', 'crime4', 'crime5'],
