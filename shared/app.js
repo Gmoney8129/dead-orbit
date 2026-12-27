@@ -673,6 +673,8 @@ window.App = (() => {
     // the game's readings (Locations › Game link): hull, shields, ground, oxygen, said out loud
     const flying = FlightWatch.create((text, level, line) => { if (line) AlertVoice.say(line); });
     if (!SOLO) window.orbit.on('telemetry', flying);
+    // the party and friend requests, from the game's own log. Two people in a row are both said
+    window.orbit.on('game-social', (x) => { if (x && AlertVoice.LINES[x.say]) AlertVoice.say(x.say, { again: 3000 }); });
     // Star Citizen started or closed: the app draws less while it runs (Settings › Performance)
     window.orbit.on('game-running', (on) => { if (window.Perf) Perf.play(on); });
     if (window.Perf && window.orbit.ai) call('game.status').then((s) => Perf.play(!!(s && s.running))).catch(() => {});

@@ -20,6 +20,8 @@
     n10: 'Ten.', n9: 'Nine.', n8: 'Eight.', n7: 'Seven.', n6: 'Six.', n5: 'Five.', n4: 'Four.', n3: 'Three.', n2: 'Two.', n1: 'One.', liftoff: 'Liftoff!',
     // the crew
     sos: 'S.O.S. A crew member needs help.', message: 'New message.', announce: 'New announcement from command.', request: 'New crew request.', challenge: 'New challenge.',
+    // the party and friends (the game's log, src/core/game-log.js)
+    partyJoin: 'Someone joined your party.', partyLeft: 'Someone left your party.', partyGone: 'Your party was disbanded.', friendAsk: 'You have a new friend request.',
     // timers
     refinery: 'Your refinery order is ready.', hangarSoon: 'The Executive Hangar opens soon.', hangarOpen: 'The Executive Hangar is open.',
     // the switch and the settings' play button
@@ -36,7 +38,8 @@
     flight: ['pull', 'sink', 'low', 'hull', 'shields', 'oxygen', 'downed', 'quantum10', 'arrived', 'crime1', 'crime2', 'crime3', 'crime4', 'crime5'],
     needs: ['health', 'health2', 'healthRude', 'water', 'water2', 'food', 'food2', 'foodRude'],
     missions: ['t604800', 't259200', 't86400', 't43200', 't3600', 't900', 'countdown', 'launch', 'n10', 'n9', 'n8', 'n7', 'n6', 'n5', 'n4', 'n3', 'n2', 'n1', 'liftoff'],
-    sos: ['sos'], messages: ['message', 'announce', 'request', 'challenge'], timers: ['refinery', 'hangarSoon', 'hangarOpen'],
+    sos: ['sos'], messages: ['message', 'announce', 'request', 'challenge'],
+    social: ['partyJoin', 'partyLeft', 'partyGone', 'friendAsk'], timers: ['refinery', 'hangarSoon', 'hangarOpen'],
   };
   const URGENT = new Set(['pull', 'sink', 'hull', 'shields', 'sos', 'oxygen', 'quantum10']); // these cut in; the rest wait their turn
   // alerts with more than one line. With rude on (someone who donated, unless they switched it off) it is always the last one
