@@ -216,7 +216,7 @@ window.App = (() => {
     applyStyle(p.style);
     document.body.classList.toggle('font-large', p.font === 'large');
     if (FX.setCues) FX.setCues(p.sounds || {});
-    AlertVoice.set({ on: false, muted: false, who: 'emma', vol: 0.9, off: [], ...(p.voice || {}) });
+    AlertVoice.set({ on: false, muted: false, who: 'emma', vol: 0.9, off: [], ...(p.voice || {}), rude: LookOptions.levelOf(S.me) > 0 && !(p.voice || {}).clean });
     paintVoice();
     paintPicture(p);
     if (window.Perf) { Perf.set(p.perf || 'auto'); Perf.play(null, p.easy !== false); }

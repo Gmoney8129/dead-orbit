@@ -15,12 +15,12 @@
       const q = v && v.quantum, fl = (v && v.flight) || {};
       const where = st.location && st.location.hierarchy && st.location.hierarchy.length ? st.location.hierarchy[st.location.hierarchy.length - 1].name : '';
       const c = st.contract && st.contract.details;
-      const o2 = gauge(vi.oxygen), hp = gauge(vi.health);
+      const o2 = gauge(vi.oxygen), hp = gauge(vi.health), food = gauge(vi.hunger), water = gauge(vi.thirst);
       const now = {
-        ship: v ? v.name || v.class_name || 'a ship' : '', q: q ? q.state : '', qd: q && q.destination ? q.destination.name || q.destination.id : '',
+        ship: v ? v.name || v.class_name || 'a ship' : '', q: q ? q.state : '', eta: q && q.state === 'TRAVELING' ? q.eta_seconds : null, qd: q && q.destination ? q.destination.name || q.destination.id : '',
         landed: fl.state ? !!fl.state.is_landed : null, gear: fl.state ? fl.state.gear : '', mode: v && v.master_mode ? v.master_mode.mode : '',
         hull: v ? v.health : null, sh: v ? shieldLevel(v) : null, where, arm: st.location ? !!st.location.armistice : null,
-        obj: c && c.objective ? c.objective.text : '', done: c ? c.done || 0 : null, title: c ? c.title : '', crime: st.crime_stat || 0, uec: st.uec, o2, hp,
+        obj: c && c.objective ? c.objective.text : '', done: c ? c.done || 0 : null, title: c ? c.title : '', crime: st.crime_stat || 0, uec: st.uec, o2, hp, food, water,
         warn: root.NavGuide.warning(f),
       };
       const p = prev; prev = now;
@@ -40,6 +40,7 @@
         else if (now.q === 'TRAVELING') logEvent('Quantum jump' + (now.qd ? ' to ' + now.qd : ''), 'ok');
         else if (p.q === 'TRAVELING') logEvent('Quantum jump finished' + (p.qd ? ' at ' + p.qd : ''), 'ok', 'arrived');
       }
+      if (now.eta > 0 && now.eta <= 10 && p.eta > 10) logEvent('Quantum exit in 10 s', '', 'quantum10');
       if (now.landed != null && p.landed != null && now.landed !== p.landed) logEvent(now.landed ? 'Landed' : 'Took off', '');
       if (now.gear && p.gear && now.gear !== p.gear && (now.gear === 'DEPLOYED' || now.gear === 'RETRACTED')) logEvent('Gear ' + words(now.gear), '');
       if (now.mode && p.mode && now.mode !== p.mode) logEvent(words(now.mode).toUpperCase() + ' mode', '');
@@ -60,6 +61,8 @@
       if (now.uec != null && p.uec != null && now.uec !== p.uec) { const d = now.uec - p.uec; if (Math.abs(d) >= 1) logEvent(`${d > 0 ? '+' : '−'}${Math.abs(d).toLocaleString()} aUEC`, d > 0 ? 'ok' : ''); }
       if (now.o2 != null && p.o2 != null && now.o2 < 0.25 && p.o2 >= 0.25) logEvent('Low oxygen: ' + pct(now.o2), 'bad', 'oxygen');
       if (now.hp != null && p.hp != null && now.hp < 0.3 && p.hp >= 0.3) logEvent('Low health: ' + pct(now.hp), 'bad', 'health');
+      if (now.water != null && p.water != null && now.water <= 0.25 && p.water > 0.25) logEvent('Water at ' + pct(now.water), 'warn', 'water');
+      if (now.food != null && p.food != null && now.food <= 0.25 && p.food > 0.25) logEvent('Food at ' + pct(now.food), 'warn', 'food');
       if (now.warn && now.warn !== p.warn) logEvent(now.warn, 'bad', { 'PULL UP': 'pull', 'SINK RATE': 'sink', 'TOO LOW': 'low' }[now.warn]);
     };
   }

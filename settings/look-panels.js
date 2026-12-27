@@ -68,11 +68,11 @@ window.LookPanels = (() => {
   }
 
   // Spoken alerts (src/ui/shared/alert-voice.js)
-  const VOICE_KINDS = [['flight', 'Flight warnings', 'pull up, hull, shields, oxygen, arrived (needs the Game link)'], ['missions', 'Mission countdowns', 'and ten to one in Launch mode'], ['sos', 'SOS calls', ''], ['messages', 'Crew messages', 'announcements, requests and challenges too'], ['timers', 'Refinery and Executive Hangar', '']];
+  const VOICE_KINDS = [['flight', 'Flight warnings', 'pull up, hull, shields, oxygen, quantum exit in 10 s, arrived (needs the Game link)'], ['needs', 'Health, food and water', 'health under 30%, food or water down to 25% (needs the Game link)'], ['missions', 'Mission countdowns', 'and ten to one in Launch mode'], ['sos', 'SOS calls', ''], ['messages', 'Crew messages', 'announcements, requests and challenges too'], ['timers', 'Refinery and Executive Hangar', '']];
   const VOICE_SETS = [['Ship AI', 'Ship AI', 'm'], ['American men', 'American', 'm'], ['British men', 'British', 'm'], ['American women', 'American', 'f'], ['British women', 'British', 'f']].map(([label, accent, sex]) => [label, (x) => x[2] === accent && x[3] === sex]);
   const myVoice = () => ({ on: false, muted: false, who: 'emma', vol: 0.9, off: [], ...(App.S.prefs.voice || {}) });
   function voiceRows(p) {
-    const v = { on: false, who: 'emma', vol: 0.9, off: [], ...(p.voice || {}) }, web = App.S.boot.platform === 'web';
+    const v = { on: false, who: 'emma', vol: 0.9, off: [], ...(p.voice || {}) }, web = App.S.boot.platform === 'web', donor = LookOptions.levelOf(App.S.me) > 0;
     const tick = '<span class="box"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span>';
     const key = web ? '' : ' or Ctrl+Shift+M in game';
     return `<div class="label" style="margin:16px 0 8px">Voice alerts</div>
@@ -83,7 +83,8 @@ window.LookPanels = (() => {
         ${VOICE_SETS.map(([label, is]) => `<div class="va-set"><span class="va-lab">${label}</span><div class="va-who">${AlertVoice.VOICES.filter(is).map(([id, n]) => `<button class="btn-ghost ${v.who === id ? 'on' : ''}" data-vawho="${id}" aria-pressed="${v.who === id}" title="Pick this voice and hear it"><b>${n}</b></button>`).join('')}</div></div>`).join('')}
         <label class="sl"><span>Voice volume</span><input type="range" id="va-vol" min="0" max="1" step="0.05" value="${v.vol}"><b>${Math.round(v.vol * 100)}%</b></label>
         ${web ? '' : `</div><div class="va" id="va" ${v.on ? '' : 'hidden'}>`}
-        ${VOICE_KINDS.filter(([k]) => k !== 'flight' || !web).map(([k, n, d]) => `<label class="chk"><input type="checkbox" data-vakind="${k}" ${v.off.includes(k) ? '' : 'checked'}>${tick}${n}${d ? ` <small>${d}</small>` : ''}</label>`).join('')}
+        ${VOICE_KINDS.filter(([k]) => !web || (k !== 'flight' && k !== 'needs')).map(([k, n, d]) => `<label class="chk"><input type="checkbox" data-vakind="${k}" ${v.off.includes(k) ? '' : 'checked'}>${tick}${n}${d ? ` <small>${d}</small>` : ''}</label>`).join('')}
+        ${web ? '' : `<label class="chk"${donor ? '' : ' style="opacity:.55"'}><input type="checkbox" id="va-rude" ${donor ? (v.clean ? '' : 'checked') : 'disabled'}>${tick}Swearing ♥ <small>${donor ? 'rude health and food lines; off = the friendly ones' : 'rude health and food lines, for people who donated'}</small></label>`}
       </div>`;
   }
 
@@ -199,6 +200,7 @@ window.LookPanels = (() => {
       else if (t.name === 'font') { root.querySelectorAll('.font-card').forEach((c) => c.classList.toggle('on', c.contains(t))); save({ font: t.value }); }
       else if (t.id === 'va-on') { save({ voice: { ...myVoice(), on: t.checked } }); AlertVoice.set({ on: t.checked }); root.querySelector('#va').hidden = !t.checked; if (t.checked) AlertVoice.say('on', { force: true }); }
       else if (t.id === 'va-vol') { save({ voice: { ...myVoice(), vol: +t.value } }); AlertVoice.say('test', { force: true }); }
+      else if (t.id === 'va-rude') save({ voice: { ...myVoice(), clean: !t.checked } });
       else if (t.dataset.vakind) { const off = new Set(myVoice().off); off[t.checked ? 'delete' : 'add'](t.dataset.vakind); save({ voice: { ...myVoice(), off: [...off] } }); }
       else if (t.dataset.snd) save({ sounds: { ...(App.S.prefs.sounds || {}), [t.dataset.snd]: t.value } });
     });

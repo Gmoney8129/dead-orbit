@@ -330,7 +330,7 @@
   const HERE = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
   const appSays = (id) => HERE && appVoice && appVoice.on && !appVoice.off.some((k) => AlertVoice.KINDS[k].includes(id));
   function say(id) { if (voiceOn && !appSays(id)) AlertVoice.say(id); }
-  function useVoice() { AlertVoice.set({ on: voiceOn, muted: !!(appVoice && appVoice.muted), who: (appVoice && appVoice.who) || 'emma', vol: appVoice ? appVoice.vol : 0.9 }); }
+  function useVoice() { AlertVoice.set({ on: voiceOn, muted: !!(appVoice && appVoice.muted), who: (appVoice && appVoice.who) || 'emma', vol: appVoice ? appVoice.vol : 0.9, rude: !!(appVoice && appVoice.rude) }); }
   const watch = FlightWatch.create(logEvent);
 
   // ---- crew: who is sharing where they are (Locations › Crew in Dead Orbit), SOS calls, timers ----

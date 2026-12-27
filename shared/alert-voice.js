@@ -7,8 +7,12 @@
   const LINES = {
     // flying (the game's readings, src/ui/mfd/flight-watch.js)
     pull: 'Pull up! Pull up!', sink: 'Sink rate!', low: 'Too low. Gear.', hull: 'Warning. Hull critical.', shields: 'Shields down!',
-    oxygen: 'Warning. Low oxygen.', health: 'Warning. Low health.', downed: 'You are downed.', arrived: 'Quantum jump complete. You have arrived.',
+    oxygen: 'Warning. Low oxygen.', downed: 'You are downed.', quantum10: 'Quantum exit in ten seconds.', arrived: 'Quantum jump complete. You have arrived.',
     crime1: 'Crime stat, one.', crime2: 'Crime stat, two.', crime3: 'Crime stat, three.', crime4: 'Crime stat, four.', crime5: 'Crime stat, five.',
+    // you: food and water at 25%, health under 30%. Two lines each, taking turns; the Rude ones are for donors
+    health: 'Warning. Low health.', health2: 'You are hurt. Time to heal up.', healthRude: 'Heal, you dumb bitch!',
+    water: 'Hydrate or die!', water2: 'You are getting thirsty. Time for a drink.',
+    food: 'You are getting hungry. Time to eat.', food2: 'Time for a snack, pilot.', foodRude: 'Eat something, you fat fuck!',
     // missions
     t604800: 'Mission countdown. Seven days to launch.', t259200: 'Mission countdown. Three days to launch.', t86400: 'Mission countdown. Twenty-four hours to launch.',
     t43200: 'Mission countdown. Twelve hours to launch.', t3600: 'Mission countdown. One hour to launch.', t900: 'Mission countdown. Fifteen minutes to launch.',
@@ -29,15 +33,19 @@
   ]) for (const n of names.split(' ')) VOICES.push([n, n[0].toUpperCase() + n.slice(1), accent, sex]);
   // what can be switched off by itself in Settings
   const KINDS = {
-    flight: ['pull', 'sink', 'low', 'hull', 'shields', 'oxygen', 'health', 'downed', 'arrived', 'crime1', 'crime2', 'crime3', 'crime4', 'crime5'],
+    flight: ['pull', 'sink', 'low', 'hull', 'shields', 'oxygen', 'downed', 'quantum10', 'arrived', 'crime1', 'crime2', 'crime3', 'crime4', 'crime5'],
+    needs: ['health', 'health2', 'healthRude', 'water', 'water2', 'food', 'food2', 'foodRude'],
     missions: ['t604800', 't259200', 't86400', 't43200', 't3600', 't900', 'countdown', 'launch', 'n10', 'n9', 'n8', 'n7', 'n6', 'n5', 'n4', 'n3', 'n2', 'n1', 'liftoff'],
     sos: ['sos'], messages: ['message', 'announce', 'request', 'challenge'], timers: ['refinery', 'hangarSoon', 'hangarOpen'],
   };
-  const URGENT = new Set(['pull', 'sink', 'hull', 'shields', 'sos', 'oxygen']); // these cut in; the rest wait their turn
+  const URGENT = new Set(['pull', 'sink', 'hull', 'shields', 'sos', 'oxygen', 'quantum10']); // these cut in; the rest wait their turn
+  // alerts with more than one line. With rude on (someone who donated, unless they switched it off) it is always the last one
+  const TURNS = { health: [['health', 'health2'], 'healthRude'], water: [['water', 'water2'], 'water'], food: [['food', 'food2'], 'foodRude'] }, turn = {};
+  const pick = (id, rude) => { const t = TURNS[id]; if (!t) return id; if (rude) return t[1]; turn[id] = ((turn[id] == null ? -1 : turn[id]) + 1) % t[0].length; return t[0][turn[id]]; };
   if (typeof module === 'object' && module.exports) { module.exports = { LINES, VOICES, KINDS, URGENT }; return; }
 
   const kindOf = {}; for (const [k, l] of Object.entries(KINDS)) for (const x of l) kindOf[x] = k;
-  let set = { on: false, muted: false, who: 'emma', vol: 0.9, off: [] }, base = 'shared/alert-voices/';
+  let set = { on: false, muted: false, who: 'emma', vol: 0.9, off: [], rude: false }, base = 'shared/alert-voices/';
   let player = null, now = null, queue = [];
   const said = new Map();
   // The browser's voice, for a line that can't be played
@@ -64,7 +72,7 @@
     if (!force && said.has(id) && t - said.get(id) < again) return false;
     said.set(id, t);
     if (force || URGENT.has(id)) { queue = queue.filter((q) => URGENT.has(q.id)); if (now && (force || !URGENT.has(now.id))) now.stop(); }
-    queue.push({ id, who: who || set.who, vol: Math.max(0, Math.min(1, set.vol)) });
+    queue.push({ id: pick(id, set.rude), who: who || set.who, vol: Math.max(0, Math.min(1, set.vol)) });
     while (queue.length > 4) queue.splice(Math.max(0, queue.findIndex((q) => !URGENT.has(q.id))), 1); // old news
     next(); return true;
   }
