@@ -7,12 +7,13 @@ window.OverlayGrid = (() => {
   const GAP = 8; // between two cards that touch, like the corner stack
 
   // One square for this window: about g pixels, made to fit so that the edges and the middle are all on a line.
-  function cell(W, H, g) { const f = (n) => n / (2 * Math.max(1, Math.round(n / (2 * g)))); return { x: f(W), y: f(H) }; }
+  // k: the size of the whole overlay, the squares grow and shrink with it, so a card keeps its number of squares.
+  function cell(W, H, g, k = 1) { const f = (n) => n / (2 * Math.max(1, Math.round(n / (2 * g * k)))), c = { x: f(W), y: f(H) }; if (k !== 1) { c.k = k; c.one = cell(W, H, g); } return c; }
   // A card's size in whole squares: an even number across, so its middle is on a line too; as many down as it needs
   // (half squares on the large grid).
   function fit(w, h, c) {
-    const u = c.y > 50 ? c.y / 2 : c.y;
-    return { w: Math.max(1, Math.round(w / (2 * c.x))) * 2 * c.x, h: Math.max(1, Math.ceil(h / u - 0.03)) * u };
+    const k = c.k || 1, o = c.one || c, half = o.y > 50 ? 2 : 1; // the squares are counted as at size 100%
+    return { w: Math.max(1, Math.round(w / k / (2 * o.x))) * 2 * c.x, h: Math.max(1, Math.ceil((h / k / o.y) * half - 0.03)) * c.y / half };
   }
 
   // One direction: v is where the card would go, lines the places to try [value, guide line].

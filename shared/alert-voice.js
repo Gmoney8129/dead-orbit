@@ -8,6 +8,8 @@
     // flying (the game's readings, src/ui/mfd/flight-watch.js)
     pull: 'Pull up! Pull up!', sink: 'Sink rate!', low: 'Too low. Gear.', hull: 'Warning. Hull critical.', shields: 'Shields down!',
     oxygen: 'Warning. Low oxygen.', downed: 'You are downed.', quantum10: 'Quantum exit in ten seconds.', arrived: 'Quantum jump complete. You have arrived.',
+    // SCM and NAV mode (the Rude one is for donors), armistice zones
+    scm: 'Combat mode. Weapons ready.', scmRude: "It's time to kill some shit!", nav: 'Gotta go fast!', armIn: 'Entering armistice zone.', armOut: 'Leaving armistice zone.',
     crime1: 'Crime stat, one.', crime2: 'Crime stat, two.', crime3: 'Crime stat, three.', crime4: 'Crime stat, four.', crime5: 'Crime stat, five.',
     // you: food and water at 25%, health under 30%. Two lines each, taking turns; the Rude ones are for donors
     health: 'Warning. Low health.', health2: 'You are hurt. Time to heal up.', healthRude: 'Heal, you dumb bitch!',
@@ -22,6 +24,7 @@
     sos: 'S.O.S. A crew member needs help.', message: 'New message.', announce: 'New announcement from command.', request: 'New crew request.', challenge: 'New challenge.',
     // the party and friends (the game's log, src/core/game-log.js)
     partyJoin: 'Someone joined your party.', partyLeft: 'Someone left your party.', partyGone: 'Your party was disbanded.', friendAsk: 'You have a new friend request.',
+    partyInvite: 'You have a party invite.', missionShare: 'A mission was shared with you.',
     // timers
     refinery: 'Your refinery order is ready.', hangarSoon: 'The Executive Hangar opens soon.', hangarOpen: 'The Executive Hangar is open.',
     // the switch and the settings' play button
@@ -36,14 +39,15 @@
   // what can be switched off by itself in Settings
   const KINDS = {
     flight: ['pull', 'sink', 'low', 'hull', 'shields', 'oxygen', 'downed', 'quantum10', 'arrived', 'crime1', 'crime2', 'crime3', 'crime4', 'crime5'],
+    modes: ['scm', 'scmRude', 'nav'], zones: ['armIn', 'armOut'],
     needs: ['health', 'health2', 'healthRude', 'water', 'water2', 'food', 'food2', 'foodRude'],
     missions: ['t604800', 't259200', 't86400', 't43200', 't3600', 't900', 'countdown', 'launch', 'n10', 'n9', 'n8', 'n7', 'n6', 'n5', 'n4', 'n3', 'n2', 'n1', 'liftoff'],
     sos: ['sos'], messages: ['message', 'announce', 'request', 'challenge'],
-    social: ['partyJoin', 'partyLeft', 'partyGone', 'friendAsk'], timers: ['refinery', 'hangarSoon', 'hangarOpen'],
+    social: ['partyJoin', 'partyLeft', 'partyGone', 'partyInvite', 'friendAsk', 'missionShare'], timers: ['refinery', 'hangarSoon', 'hangarOpen'],
   };
   const URGENT = new Set(['pull', 'sink', 'hull', 'shields', 'sos', 'oxygen', 'quantum10']); // these cut in; the rest wait their turn
   // alerts with more than one line. With rude on (someone who donated, unless they switched it off) it is always the last one
-  const TURNS = { health: [['health', 'health2'], 'healthRude'], water: [['water', 'water2'], 'water'], food: [['food', 'food2'], 'foodRude'] }, turn = {};
+  const TURNS = { health: [['health', 'health2'], 'healthRude'], water: [['water', 'water2'], 'water'], food: [['food', 'food2'], 'foodRude'], scm: [['scm'], 'scmRude'] }, turn = {};
   const pick = (id, rude) => { const t = TURNS[id]; if (!t) return id; if (rude) return t[1]; turn[id] = ((turn[id] == null ? -1 : turn[id]) + 1) % t[0].length; return t[0][turn[id]]; };
   if (typeof module === 'object' && module.exports) { module.exports = { LINES, VOICES, KINDS, URGENT }; return; }
 

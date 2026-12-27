@@ -33,20 +33,21 @@ window.OverlayLook = (() => {
     </section>`;
   }
 
+  const everySize = () => ((P.style || {})['*'] || {}).size || 1;
   // about how tall a card gets with everything on it
   function usual(id, spot = !!(P.layout || {})[id]) {
-    const k = { ...((P.style || {})['*'] || {}), ...((P.style || {})[id] || {}) }, own = id === 'guide' || id === 'foot', z = (P.scale || 1) * (own ? 1 : k.size || 1);
+    const k = { ...((P.style || {})['*'] || {}), ...((P.style || {})[id] || {}) }, own = id === 'guide' || id === 'foot', z = (P.scale || 1) * (own ? everySize() : k.size || 1);
     const w = (WIDE[id] || 290) * z, h = (TALL[id] || 80) * z * (k.compact && !own ? COMPACT[id] || 0.7 : 1);
     if (!P.grid || P.snap === false || id === 'foot' || !spot) return { w, h };
     const f = OverlayGrid.fit(w, h, square()); // whole squares, as the overlay does
     return { w: f.w, h: id === 'pins' ? h : f.h };
   }
-  const square = () => { const s = dims(); return P.grid ? OverlayGrid.cell(s.w, s.h, P.grid) : null; };
+  const square = () => { const s = dims(); return P.grid ? OverlayGrid.cell(s.w, s.h, P.grid, (P.scale || 1) * everySize()) : null; };
   const shown = (id) => !(P.cards && P.cards[id] === false);
   // where every card sits on the game's screen, in its pixels: { x, y, w, h, own, now }. The same rules as the overlay's
   // stack: down (or up) from the corner, and on in a second column, inward, when the window is full.
   function plan() {
-    const { w: W, h: H } = dims(), L = P.layout || {}, S = P.scale || 1, out = {}, now = (live && live.cards) || {};
+    const { w: W, h: H } = dims(), L = P.layout || {}, S = (P.scale || 1) * everySize(), out = {}, now = (live && live.cards) || {};
     const corner = P.corner || 'top-right', up = /bottom/.test(corner), right = /right/.test(corner);
     const stack = (P.layoutIds || []).filter((k) => k !== 'guide' && k !== 'pins' && !L[k] && shown(k));
     const old = savedAt >= liveAt;
@@ -77,7 +78,7 @@ window.OverlayLook = (() => {
       if (p) out[id] = { x: Math.min(p.x * W, Math.max(0, W - b.w)), y: Math.min(p.y * H, Math.max(0, H - b.h)), ...b, own: true, now: !!r }; // the overlay keeps a card inside the window
       else if (r) out[id] = { x: r[0], y: r[1], ...b, own: false, now: true };
       else if (id === 'guide') out[id] = { x: (W - b.w) / 2, y: 14 * S, ...b, own: false, now: false };
-      else { let y = (H - b.h) / 2; if (id === 'pins' && right) y = up ? Math.min(y, last - b.h) : Math.max(y, last); out[id] = { x: id === 'pins' || right ? W - side - b.w : side, y: Math.max(0, Math.min(H - b.h, y)), ...b, own: false, now: false }; }
+      else { let y = (H - b.h) / 2; let beside = 0; if (id === 'pins' && right) { if (!up && Math.max(y, last) + b.h > H) beside = off + wide + gap; else y = up ? Math.min(y, last - b.h) : Math.max(y, last); } out[id] = { x: beside ? Math.max(0, W - side - beside - b.w) : id === 'pins' || right ? W - side - b.w : side, y: Math.max(0, Math.min(H - b.h, y)), ...b, own: false, now: false }; }
     }
     return out;
   }
@@ -145,7 +146,7 @@ window.OverlayLook = (() => {
       <div class="mn-chips ol-cards">${Object.keys(P.cards || {}).map((id) => `<button class="mn-chip nv-sm ${P.cards[id] ? 'on' : ''}" data-olshow="${id}" aria-pressed="${!!P.cards[id]}">${P.cards[id] ? '✓ ' : ''}${esc((P.cardNames || {})[id] || NAMES[id] || id)}</button>`).join('')}</div>
       <p class="hint">A card shows once the game sends something for it. SOS calls from the crew always show.</p>
 
-      <div class="label ol-h">Look <small>${pick === '*' ? 'every card (a card’s own look wins)' : esc(NAMES[pick])}</small></div>
+      <div class="label ol-h">Look <small>${pick === '*' ? 'every card (a card’s own colour wins; Size resizes them all)' : esc(NAMES[pick])}</small></div>
       <label class="field ol-pickf"><span class="label">Change the look of</span><select class="holo" id="ol-pick">${['*', ...ids].map((id) => `<option value="${id}" ${pick === id ? 'selected' : ''}>${esc(NAMES[id])}${(P.style || {})[id] ? ' •' : ''}</option>`).join('')}</select></label>
       ${pick === 'guide' || pick === 'foot' ? `<p class="hint">The ${pick === 'guide' ? 'heading tape' : 'hide key hint'} keeps its own look; you can still move and resize it.</p>` : `<div class="ol-look">
         <label class="ol-col"><span>Colour</span><input type="color" id="ol-color" value="${k.color || EDGE[pick] || '#36c6ff'}"><button class="btn-ghost" data-olnocolor ${own.color || (pick === '*' && k.color) ? '' : 'hidden'}>Default</button></label>
@@ -241,7 +242,7 @@ window.OverlayLook = (() => {
   async function tidy() {
     const s = dims(), at = plan(), boxes = {}, was0 = P.layout || {};
     for (const id of Object.keys(P.layout || {})) if (shown(id) && at[id]) boxes[id] = { ...at[id], h: (was0[id] || {}).h ? at[id].h : Math.max(at[id].h, usual(id).h) };
-    const was = P.layout, to = OverlayGrid.tidy(boxes, s.w, s.h, P.grid);
+    const was = P.layout, to = OverlayGrid.tidy(boxes, s.w, s.h, (P.grid || 20) * (P.scale || 1) * everySize());
     before = was;
     if (!(await save({ layout: { ...was, ...Object.fromEntries(Object.keys(to).map((id) => [id, { ...was[id], ...to[id] }])) } }))) { before = null; paint(); return; }
     seen(Object.keys(boxes)[0]);

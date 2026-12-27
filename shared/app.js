@@ -671,10 +671,16 @@ window.App = (() => {
       toast(c.title, c.body, 'alert', () => go('challenges'), 8000);
     });
     // the game's readings (Locations › Game link): hull, shields, ground, oxygen, said out loud
-    const flying = FlightWatch.create((text, level, line) => { if (line) AlertVoice.say(line); });
+    // armistice zones come from the readings and from the game's log: whichever notices first, said once
+    const zone = FlightWatch.zones((id) => AlertVoice.say(id, { again: 0 }));
+    const flying = FlightWatch.create((text, level, line) => { if (line === 'armIn' || line === 'armOut') zone(line); else if (line) AlertVoice.say(line, line === 'scm' || line === 'nav' ? { again: 4000 } : {}); });
     if (!SOLO) window.orbit.on('telemetry', flying);
-    // the party and friend requests, from the game's own log. Two people in a row are both said
-    window.orbit.on('game-social', (x) => { if (x && AlertVoice.LINES[x.say]) AlertVoice.say(x.say, { again: 3000 }); });
+    // the party, invites, friend requests, shared missions and zones, from the game's own log. Two people in a row
+    // are both said; missions often come shared by the handful: once is enough
+    window.orbit.on('game-social', (x) => {
+      if (!x || !AlertVoice.LINES[x.say]) return;
+      if (x.say === 'armIn' || x.say === 'armOut') zone(x.say); else AlertVoice.say(x.say, { again: x.say === 'missionShare' ? 15000 : 3000 });
+    });
     // Star Citizen started or closed: the app draws less while it runs (Settings › Performance)
     window.orbit.on('game-running', (on) => { if (window.Perf) Perf.play(on); });
     if (window.Perf && window.orbit.ai) call('game.status').then((s) => Perf.play(!!(s && s.running))).catch(() => {});

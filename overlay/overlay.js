@@ -168,6 +168,8 @@
   function card(cls, title, note, body) { return `<div class="card ${cls}" data-id="${CARD_OF[cls] || cls}"><h4>${esc(title)}<i>${esc(note || '')}</i></h4>${body}</div>`; }
   // a card's own look: colour (left edge and title), see-through, size, compact
   const rgbOf = (h) => { const n = parseInt(h.slice(1), 16); return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`; };
+  // the size of everything: the overlay's own, times every card's (Settings › Game Overlay Look)
+  const base = () => (prefs.scale || 1) * (((prefs.style || {})['*'] || {}).size || 1);
   function lookFor(id) { const s = prefs.style || {}; return { ...(s['*'] || {}), ...(s[id] || {}) }; }
   function dress(el, id) {
     const k = lookFor(id), st = el.style;
@@ -194,14 +196,15 @@
   }
 
   // with the grid on, a card with its own spot fills whole squares, so both its sides and its middle sit on the lines
-  const square = () => OverlayGrid.cell(window.innerWidth, window.innerHeight, prefs.grid);
+  const square = () => OverlayGrid.cell(window.innerWidth, window.innerHeight, prefs.grid, base());
   const gridOn = (id) => !!(prefs.grid && prefs.snap !== false && id !== 'foot' && (prefs.layout || {})[id]);
-  // How big a card with its own spot is. base: its usual width. Resized in Settings, it is just that big: wider makes
+  // How big a card with its own spot is. wide: its usual width at 100%. Resized in Settings, it is just that big: wider makes
   // the words bigger too, and they shrink when they need more height than it has (to half; then it grows instead).
-  function fitCard(el, box, id, base) {
-    const p = (prefs.layout || {})[id] || {}, usual = gridOn(id) ? OverlayGrid.fit(base, 1, square()).w : base;
+  function fitCard(el, box, id, wide) {
+    const z = (prefs.scale || 1) * (lookFor(id).size || 1);
+    const p = (prefs.layout || {})[id] || {}, usual = gridOn(id) ? OverlayGrid.fit(wide * z, 1, square()).w : wide * z;
     const w = p.w ? p.w * window.innerWidth : usual, words = id === 'pins' ? [...el.children] : [el];
-    const s0 = (prefs.scale || 1) * (lookFor(id).size || 1) * (w / usual);
+    const s0 = z * (w / usual);
     let s = s0;
     const say = () => words.forEach((e) => e.style.setProperty('--s', s.toFixed(3)));
     el.style.minHeight = ''; el.style.boxSizing = 'border-box'; box.style.width = w + 'px';
@@ -214,14 +217,14 @@
   }
   // the heading tape and the hide key's hint, resized
   function fitTape(tape) {
-    const p = (prefs.layout || {}).guide || {}, s = prefs.scale || 1, u = gridOn('guide') ? OverlayGrid.fit(420 * s, 38 * s, square()) : { w: 420 * s, h: 38 * s };
+    const p = (prefs.layout || {}).guide || {}, s = base(), u = gridOn('guide') ? OverlayGrid.fit(420 * s, 38 * s, square()) : { w: 420 * s, h: 38 * s };
     const w = p.w ? p.w * window.innerWidth : u.w, h = p.h ? p.h * window.innerHeight : u.h;
     tape.style.boxSizing = 'border-box'; tape.style.width = w + 'px'; tape.style.height = h + 'px';
     if (p.w || p.h) tape.style.setProperty('--s', (s * Math.min(w / u.w, h / u.h)).toFixed(3));
   }
   function fitHint(el) {
     const p = (prefs.layout || {}).foot || {}, now = el.offsetWidth;
-    if (p.w && now) el.style.setProperty('--s', ((prefs.scale || 1) * p.w * window.innerWidth / now).toFixed(3));
+    if (p.w && now) el.style.setProperty('--s', (base() * p.w * window.innerWidth / now).toFixed(3));
   }
 
   // cards being moved from Settings: the picked one is outlined, and every card with nothing to say now shows as an
@@ -383,7 +386,7 @@
     for (const el of [...cards.querySelectorAll('.card[data-id], .foot')]) {
       const id = el.dataset.id;
       if (id !== 'foot') dress(el, id);
-      if ((prefs.layout || {})[id]) { const w = document.createElement('div'); w.className = id === 'foot' ? 'free-card fit' : 'free-card'; free.appendChild(w); w.appendChild(el); placeAt(w, id); if (id === 'foot') fitHint(el); else fitCard(el, w, id, 290 * (prefs.scale || 1) * (lookFor(id).size || 1)); keepIn(w); }
+      if ((prefs.layout || {})[id]) { const w = document.createElement('div'); w.className = id === 'foot' ? 'free-card fit' : 'free-card'; free.appendChild(w); w.appendChild(el); placeAt(w, id); if (id === 'foot') fitHint(el); else fitCard(el, w, id, 290); keepIn(w); }
     }
 
     // pinned rows (Mining › Cheat sheet, shift+click in the app): always up on the right side
@@ -392,16 +395,19 @@
       pins.hidden = false;
       pins.innerHTML = list.map((p) => `<div class="card pin"><h4>${esc(p.title)}<i>${esc(p.note || '')}</i></h4>${p.cols && p.cols.length ? `<div class="pin-cols" style="--n:${p.cols.length}">${p.cols.map(([k, v]) => `<span><small>${esc(k)}</small>${esc(v)}</span>`).join('')}</div>` : ''}${p.text ? `<div class="dim">${esc(p.text)}</div>` : ''}</div>`).join('');
       // halfway down; with the cards on the right too, just under them so they never overlap
-      pins.style.top = ''; pins.style.transform = '';
+      pins.style.top = pins.style.left = pins.style.right = pins.style.bottom = pins.style.transform = pins.style.width = '';
+      pins.style.setProperty('--s', (prefs.scale || 1) * (lookFor('pins').size || 1));
       if (/right/.test(prefs.corner || 'top-right')) {
         const cb = cards.getBoundingClientRect(), pb = pins.getBoundingClientRect(), gap = 10;
-        if (cards.children.length && cb.bottom + gap > pb.top && !/bottom/.test(prefs.corner)) { pins.style.top = (cb.bottom + gap) + 'px'; pins.style.transform = 'none'; }
+        if (cards.children.length && cb.bottom + gap > pb.top && !/bottom/.test(prefs.corner)) {
+          // under a stack that fills the window there is no room: beside it then
+          if (cb.bottom + gap + pb.height > window.innerHeight) pins.style.right = window.innerWidth - cb.left + gap + 'px';
+          else { pins.style.top = (cb.bottom + gap) + 'px'; pins.style.transform = 'none'; }
+        }
         if (cards.children.length && /bottom/.test(prefs.corner) && pb.bottom + gap > cb.top) { pins.style.top = Math.max(8, cb.top - gap - pb.height) + 'px'; pins.style.transform = 'none'; }
       }
-      pins.style.left = ''; pins.style.right = '';
       pins.querySelectorAll('.card').forEach((el) => dress(el, 'pins'));
-      pins.style.width = '';
-      if (placeAt(pins, 'pins')) { fitCard(pins, pins, 'pins', 360 * (prefs.scale || 1)); keepIn(pins); }
+      if (placeAt(pins, 'pins')) { fitCard(pins, pins, 'pins', 360); keepIn(pins); }
     } else { pins.hidden = true; pins.innerHTML = ''; }
   }
 
@@ -456,7 +462,7 @@
     const R = ((tb && tb.r) || 1000) * 1000;
     const drop = (r.altitude != null ? r.altitude : 0) - (d.targetAlt || 0) * 1000 + (dist * dist) / (2 * R); // metres below a level line
     const elev = -Math.atan2(drop, dist);
-    const m = 46 * (prefs.scale || 1);                                  // keep clear of the edges
+    const m = 46 * base();                                  // keep clear of the edges
     let x, y, off = '';
     if (Math.abs(t) < hf * 1.02) x = W / 2 + (Math.tan(t) / Math.tan(hf)) * (W / 2);
     else { x = t > 0 ? W - m : m; off = t > 0 ? 'right' : 'left'; }
@@ -506,13 +512,13 @@
     if (moving) movingT = setTimeout(() => { moving = null; soon(); }, m.ms || 6000);
     soon();
   });
-  o.on('overlay', (p) => { prefs = p || prefs; document.body.style.setProperty('--s', prefs.scale || 1); soon(); });
+  o.on('overlay', (p) => { prefs = p || prefs; document.body.style.setProperty('--s', base()); soon(); });
   o.call('game.status').then((s) => {
     if (!s) return;
     status = s;
     target = s.target || null;
     if (s.location) fix(s.location);
-    if (s.overlay && s.overlay.prefs) { prefs = s.overlay.prefs; document.body.style.setProperty('--s', prefs.scale || 1); }
+    if (s.overlay && s.overlay.prefs) { prefs = s.overlay.prefs; document.body.style.setProperty('--s', base()); }
     draw();
   }).catch(() => {});
   setInterval(draw, 5000); // the clock and "x min ago"

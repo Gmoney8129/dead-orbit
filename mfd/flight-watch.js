@@ -43,7 +43,7 @@
       if (now.eta > 0 && now.eta <= 10 && p.eta > 10) logEvent('Quantum exit in 10 s', '', 'quantum10');
       if (now.landed != null && p.landed != null && now.landed !== p.landed) logEvent(now.landed ? 'Landed' : 'Took off', '');
       if (now.gear && p.gear && now.gear !== p.gear && (now.gear === 'DEPLOYED' || now.gear === 'RETRACTED')) logEvent('Gear ' + words(now.gear), '');
-      if (now.mode && p.mode && now.mode !== p.mode) logEvent(words(now.mode).toUpperCase() + ' mode', '');
+      if (now.mode && p.mode && now.mode !== p.mode) logEvent(words(now.mode).toUpperCase() + ' mode', '', now.ship === p.ship ? { SCM: 'scm', NAVIGATION: 'nav' }[now.mode] : '');
       if (now.hull != null && p.hull != null) {
         if (now.hull < 0.25 && p.hull >= 0.25) logEvent('Hull critical: ' + pct(now.hull), 'bad', 'hull');
         else if (now.hull < 0.5 && p.hull >= 0.5) logEvent('Hull damaged: ' + pct(now.hull), 'warn');
@@ -53,7 +53,7 @@
         else if (now.sh < 0.3 && p.sh >= 0.3) logEvent('Shields low: ' + pct(now.sh), 'warn');
       }
       if (now.where && p.where && now.where !== p.where) logEvent('Now at ' + now.where, '');
-      if (now.arm != null && p.arm != null && now.arm !== p.arm) logEvent(now.arm ? 'Entered an armistice zone' : 'Left the armistice zone', now.arm ? 'ok' : 'warn');
+      if (now.arm != null && p.arm != null && now.arm !== p.arm) logEvent(now.arm ? 'Entered an armistice zone' : 'Left the armistice zone', now.arm ? 'ok' : 'warn', now.arm ? 'armIn' : 'armOut');
       if (now.title && now.title !== p.title) logEvent('Tracking: ' + now.title, '');
       else if (now.obj && p.obj && now.obj !== p.obj) logEvent('New objective: ' + now.obj, '');
       if (now.done != null && p.done != null && now.done > p.done && now.title === p.title) logEvent(`Objective done (${now.done})`, 'ok');
@@ -66,5 +66,18 @@
       if (now.warn && now.warn !== p.warn) logEvent(now.warn, 'bad', { 'PULL UP': 'pull', 'SINK RATE': 'sink', 'TOO LOW': 'low' }[now.warn]);
     };
   }
-  root.FlightWatch = { create };
+  // Armistice zones for the voice: say('armIn' | 'armOut'). On the edge of one the game reports in, out and in again
+  // within a second, and its log leaves some out: wait for it to settle, and don't repeat what was just said.
+  function zones(say, settle = 1500) {
+    let last = '', at = 0, next = '', seen = new Set(), t = 0;
+    return (id) => {
+      next = id; seen.add(id); clearTimeout(t);
+      t = setTimeout(() => {
+        const edge = seen.size > 1; seen = new Set();
+        if (next === last && (edge || Date.now() - at < 60000)) return;
+        last = next; at = Date.now(); say(next);
+      }, settle);
+    };
+  }
+  root.FlightWatch = { create, zones };
 })(typeof window === 'object' ? window : globalThis);
