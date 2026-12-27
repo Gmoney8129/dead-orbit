@@ -84,6 +84,75 @@ window.PlanetView = (() => {
     return t;
   }
 
+  // ---- the graphics card draws the surface: every dot on the screen once, however far in the view is zoomed.
+  // One small WebGL picture for all views, copied under the grid and the pins. draw() gives null without WebGL ----
+  const Gpu = (() => {
+    const FRAG = `#version 300 es
+precision highp float; uniform sampler2D tex; uniform vec2 box, look, sun; uniform float dpr, size, dark; uniform bool globe; out vec4 col;
+const float PI = 3.14159265358979;
+void main() {
+  vec2 p = vec2(gl_FragCoord.x - box.x * .5, gl_FragCoord.y - box.y * .5) / dpr / size; // from the middle, up is up: radii (globe) or degrees (map)
+  float lat, lon, edge = 1., f = 1.;
+  if (globe) {
+    float rr = dot(p, p), r = sqrt(rr); edge = clamp((1. - r) * size * dpr + .5, 0., 1.);
+    if (r > 1.) p /= r;
+    float z = sqrt(max(0., 1. - rr)), sp = clamp(z * sin(look.y) + p.y * cos(look.y), -1., 1.);
+    lat = asin(sp); lon = look.x + atan(p.x, z * cos(look.y) - p.y * sin(look.y)); f = .5 + .5 * pow(z, .6);
+  } else { lat = look.y + radians(p.y); lon = look.x + radians(p.x); edge = clamp((PI * .5 - abs(lat)) * degrees(size) * dpr + .5, 0., 1.); }
+  vec2 uv = vec2(lon / (2. * PI) + .5, .5 - lat / PI), dx = dFdx(uv), dy = dFdy(uv);
+  dx.x -= round(dx.x); dy.x -= round(dy.x); // no seam where the map meets itself
+  vec3 c = textureGrad(tex, uv, dx, dy).rgb;
+  float alt = degrees(asin(clamp(sin(lat) * sin(sun.y) + cos(lat) * cos(sun.y) * cos(lon - sun.x), -1., 1.))), n = clamp((.5 - alt) / 9., 0., 1.) * dark;
+  if (globe) { f *= 1. - n; c = c * f + vec3(0., 0., (1. - f) * 10. / 255.); } else c = mix(c, vec3(3., 6., 18.) / 255., n);
+  col = vec4(c * edge, edge);
+}`;
+    const VERT = '#version 300 es\nvoid main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1., 0., 1.); }';
+    let cv = null, gl = null, at = null, off = false, lost = false; const kept = new Map(); // surface -> its texture
+    function setup() {
+      const pr = gl.createProgram();
+      for (const [t, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) { const sh = gl.createShader(t); gl.shaderSource(sh, src); gl.compileShader(sh); gl.attachShader(pr, sh); }
+      gl.linkProgram(pr);
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error('planet shader: ' + gl.getProgramInfoLog(pr));
+      gl.useProgram(pr); gl.bindVertexArray(gl.createVertexArray()); gl.disable(gl.BLEND); kept.clear();
+      at = Object.fromEntries(['box', 'look', 'sun', 'dpr', 'size', 'dark', 'globe'].map((n) => [n, gl.getUniformLocation(pr, n)]));
+    }
+    function ok() {
+      if (off || lost) return false;
+      if (gl) return true;
+      try {
+        cv = document.createElement('canvas');
+        gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'low-power' });
+        if (!gl) { off = true; return false; }
+        cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; });
+        cv.addEventListener('webglcontextrestored', () => { try { setup(); lost = false; } catch { off = true; } });
+        setup(); return true;
+      } catch (e) { console.warn(e.message); off = true; return false; }
+    }
+    function surface(tx) {
+      let t = kept.get(tx);
+      if (t) { kept.delete(tx); kept.set(tx, t); gl.bindTexture(gl.TEXTURE_2D, t); return; }
+      t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tx.W, tx.H, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(tx.px.buffer, tx.px.byteOffset, tx.px.byteLength));
+      gl.generateMipmap(gl.TEXTURE_2D);
+      const P = (k, v) => gl.texParameteri(gl.TEXTURE_2D, k, v), fine = gl.getExtension('EXT_texture_filter_anisotropic');
+      P(gl.TEXTURE_WRAP_S, gl.REPEAT); P(gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); P(gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); P(gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      if (fine) P(fine.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(fine.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      kept.set(tx, t);
+      if (kept.size > 3) { const [k, v] = kept.entries().next().value; gl.deleteTexture(v); kept.delete(k); }
+    }
+    function draw(tx, o) {
+      if (!ok()) return null;
+      const w = Math.round(o.w * o.dpr), h = Math.round(o.h * o.dpr);
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      gl.viewport(0, 0, w, h); surface(tx);
+      gl.uniform2f(at.box, w, h); gl.uniform2f(at.look, o.lon * RAD, o.lat * RAD); gl.uniform1f(at.dpr, o.dpr); gl.uniform1f(at.size, o.size); gl.uniform1i(at.globe, o.globe ? 1 : 0);
+      gl.uniform2f(at.sun, o.sub ? o.sub.lon * RAD : 0, o.sub ? o.sub.lat * RAD : 0); gl.uniform1f(at.dark, o.sub ? o.max : 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      return gl.isContextLost() ? null : cv;
+    }
+    return { ok, draw, off(v) { off = v; } }; // off: the tests look at the other way of drawing
+  })();
+
   function mount(host, opt) {
     const N = window.NavTime;
     host.innerHTML = `<div class="pv"><div class="pv-top"></div><div class="pv-stage"><canvas data-noshoot></canvas>
@@ -115,9 +184,12 @@ window.PlanetView = (() => {
     function mapXY(lat, lon) { const k = kpd(); return [S.w / 2 + wrap(lon - S.cLon) * k, S.h / 2 - (lat - S.cLat) * k]; }
     function mapLL(x, y) { const k = kpd(); if (!(k > 0)) return null; const lat = S.cLat + (S.h / 2 - y) / k; return Math.abs(lat) > 90 ? null : { lat, lon: wrap(S.cLon + (x - S.w / 2) / k) }; }
     function fixMap() { const half = S.h / 2 / kpd(); S.cLat = half >= 90 ? 0 : clamp(S.cLat, -90 + half, 90 - half); S.cLon = wrap(S.cLon); }
-    function drawMap(sub) {
+    function drawMap(sub, dpr) {
       const tx = texture(S.b), k = kpd(), top = S.h / 2 - (90 - S.cLat) * k;
-      for (const add of [-360, 0, 360]) {
+      const lit = Gpu.draw(tx, { w: S.w, h: S.h, dpr, globe: false, lon: S.cLon, lat: S.cLat, size: k, sub, max: maxShade() });
+      if (lit) ctx.drawImage(lit, 0, 0, S.w, S.h);
+      else if (sub && maxShade()) paintShade(sub);
+      if (!lit) for (const add of [-360, 0, 360]) {
         const x = S.w / 2 + (-180 - S.cLon + add) * k;
         if (x > S.w || x + 360 * k < 0) continue;
         ctx.imageSmoothingQuality = 'high';
@@ -131,7 +203,10 @@ window.PlanetView = (() => {
       for (let lat = -90 + step; lat < 90; lat += step) { const [, y] = mapXY(lat, 0); ctx.strokeStyle = lat === 0 ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.09)'; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(S.w, y); ctx.stroke(); }
       if (sub) star(...mapXY(sub.lat, sub.lon));
     }
+    let shaded = '';
     function paintShade(sub) {
+      const key = [sub.lat.toFixed(1), sub.lon.toFixed(1), S.shadow].join(); // it moves slowly: made again only when it did
+      if (key === shaded) return; shaded = key;
       const sc = shade.getContext('2d'), im = sc.createImageData(360, 180), d = im.data, max = maxShade();
       for (let j = 0; j < 180; j++) for (let i = 0; i < 360; i++) {
         const a = NIGHT(N.starAlt(sub, 89.5 - j, i - 179.5), max), o = (j * 360 + i) * 4;
@@ -153,17 +228,19 @@ window.PlanetView = (() => {
       const z = Math.sqrt(1 - rr), p0 = S.gLat * RAD;
       return { lat: Math.asin(z * Math.sin(p0) + y * Math.cos(p0)) * DEG, lon: wrap(S.gLon + Math.atan2(x, z * Math.cos(p0) - y * Math.sin(p0)) * DEG) };
     }
-    function drawGlobe(sub, dpr) {
-      const tx = texture(S.b), R = gR(), cx = S.w / 2, cy = S.h / 2;
-      const q = S.fast ? 0.5 : Math.min(dpr, 2), n = Math.max(2, Math.round(2 * R * q));
-      off.width = n; off.height = n;
-      const oc = off.getContext('2d'), im = oc.createImageData(n, n), d = im.data, px = tx.px, TW = tx.W, TH = tx.H;
+    // No graphics card to draw with: the same picture worked out here, only the part that is on the screen,
+    // coarser while it moves and never more than about a million dots.
+    function globeByHand(tx, sub, dpr, R, cx, cy) {
+      const x0 = Math.max(0, cx - R), y0 = Math.max(0, cy - R), w = Math.min(S.w, cx + R) - x0, h = Math.min(S.h, cy + R) - y0;
+      const q = Math.min(S.fast ? 0.5 : dpr, Math.sqrt((S.fast ? 2.5e5 : 1.2e6) / (w * h))), nw = Math.max(2, Math.round(w * q)), nh = Math.max(2, Math.round(h * q));
+      off.width = nw; off.height = nh;
+      const oc = off.getContext('2d'), im = oc.createImageData(nw, nh), d = im.data, px = tx.px, TW = tx.W, TH = tx.H;
       const p0 = S.gLat * RAD, sp0 = Math.sin(p0), cp0 = Math.cos(p0), max = maxShade();
       const sd = sub ? Math.sin(sub.lat * RAD) : 0, cd = sub ? Math.cos(sub.lat * RAD) : 0;
-      for (let j = 0; j < n; j++) {
-        const y = 1 - (2 * (j + 0.5)) / n;
-        for (let i = 0; i < n; i++) {
-          const x = (2 * (i + 0.5)) / n - 1, rr = x * x + y * y;
+      for (let j = 0; j < nh; j++) {
+        const y = (cy - y0 - ((j + 0.5) * h) / nh) / R;
+        for (let i = 0; i < nw; i++) {
+          const x = (x0 + ((i + 0.5) * w) / nw - cx) / R, rr = x * x + y * y;
           if (rr > 1) continue;
           const z = Math.sqrt(1 - rr), sp = z * sp0 + y * cp0, lat = Math.asin(sp);
           const lon = S.gLon * RAD + Math.atan2(x, z * cp0 - y * sp0);
@@ -175,7 +252,7 @@ window.PlanetView = (() => {
           const t = (v0 * TW + u0) * 4, t2 = (v0 * TW + u1) * 4, t3 = (v1 * TW + u0) * 4, t4 = (v1 * TW + u1) * 4;
           let f = 0.5 + 0.5 * Math.pow(z, 0.6); // a little darker towards the edge
           if (sub && max) { const alt = Math.asin(clamp(sp * sd + Math.cos(lat) * cd * Math.cos(lon - sub.lon * RAD), -1, 1)) * DEG; f *= 1 - NIGHT(alt, max); }
-          const o = (j * n + i) * 4;
+          const o = (j * nw + i) * 4;
           if (S.fast) { d[o] = px[t] * f; d[o + 1] = px[t + 1] * f; d[o + 2] = px[t + 2] * f + (1 - f) * 10; }
           else {
             const a = (1 - du) * (1 - dv), bq = du * (1 - dv), c = (1 - du) * dv, e = du * dv;
@@ -187,13 +264,18 @@ window.PlanetView = (() => {
         }
       }
       oc.putImageData(im, 0, 0);
+      return [x0, y0, w, h];
+    }
+    function drawGlobe(sub, dpr) {
+      const tx = texture(S.b), R = gR(), cx = S.w / 2, cy = S.h / 2;
+      const lit = Gpu.draw(tx, { w: S.w, h: S.h, dpr, globe: true, lon: S.gLon, lat: S.gLat, size: R, sub, max: maxShade() });
       // atmosphere glow
       const col = S.b.col || [150, 170, 200];
       const g = ctx.createRadialGradient(cx, cy, R * 0.96, cx, cy, R * 1.12);
       g.addColorStop(0, `rgba(${col.join(',')},${S.b.r > 5000 ? 0.45 : S.b.hab ? 0.32 : 0.16})`); g.addColorStop(1, `rgba(${col.join(',')},0)`);
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R * 1.12, 0, Math.PI * 2); ctx.fill();
       ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(off, cx - R, cy - R, 2 * R, 2 * R);
+      if (lit) ctx.drawImage(lit, 0, 0, S.w, S.h); else ctx.drawImage(off, ...globeByHand(tx, sub, dpr, R, cx, cy));
       // grid
       ctx.lineWidth = 1;
       const line = (pts, strong) => {
@@ -219,8 +301,12 @@ window.PlanetView = (() => {
     }
 
     // ---- pins and names ----
+    let list = null, listAt = 0;
+    const wide = new Map(), widthOf = (n) => { let w = wide.get(n); if (w == null) wide.set(n, w = ctx.measureText(n).width); return w; };
     function drawPins() {
-      const list = opt.places ? opt.places() : [], sel = opt.selected ? opt.selected() : '';
+      // moving the view doesn't change the places: they are asked for again when the page says so, or after a second
+      if (!list || Date.now() - listAt > 1000) { list = opt.places ? opt.places() : []; listAt = Date.now(); }
+      const sel = opt.selected ? opt.selected() : '';
       const placed = [], pins = [];
       const globe = S.mode === 'globe';
       for (const p of list) {
@@ -241,7 +327,7 @@ window.PlanetView = (() => {
         ctx.beginPath(); ctx.arc(x, y, big ? 5.5 : 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         if (on) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.stroke(); }
         if (!S.labels && !big) continue;
-        const tw = ctx.measureText(p.n).width, bx = x + 7, by = y - 8, box = [bx, by, bx + tw + 8, by + 16];
+        const tw = widthOf(p.n), bx = x + 7, by = y - 8, box = [bx, by, bx + tw + 8, by + 16];
         if (!big && placed.some((r) => box[0] < r[2] && box[2] > r[0] && box[1] < r[3] && box[3] > r[1])) continue;
         if (box[2] > S.w && !big) continue;
         placed.push(box);
@@ -280,12 +366,16 @@ window.PlanetView = (() => {
       ctx.clearRect(0, 0, S.w, S.h);
       const sub = N.subStar(S.b, T());
       if (S.mode === 'globe') drawGlobe(sub, dpr);
-      else { fixMap(); if (sub && maxShade()) paintShade(sub); drawMap(sub); }
+      else { fixMap(); drawMap(sub, dpr); }
       drawPins();
       wrapEl.querySelector('[data-pv="labels"]').classList.toggle('on', S.labels);
     }
     let raf = 0;
     const soon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
+    const again = () => { list = null; wide.clear(); soon(); }; // asked for by the page: its places may have changed
+    // zooming without a graphics card: coarse while it moves, sharp a moment later
+    let calm = 0;
+    const moving = () => { S.fast = true; clearTimeout(calm); calm = setTimeout(() => { if (!drag) { S.fast = false; soon(); } }, 180); };
     const onTex = (n) => { if (S.b && S.b.n === n) soon(); }; // the sharp surface arrived
     redraws.add(onTex);
 
@@ -328,7 +418,7 @@ window.PlanetView = (() => {
     });
     cv.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.25 : 0.8, ...at(e)); }, { passive: false });
     function zoomBy(f, x = S.w / 2, y = S.h / 2) {
-      if (S.mode === 'globe') { S.gZoom = clamp(S.gZoom * f, 0.6, 6); soon(); return; }
+      if (S.mode === 'globe') { S.gZoom = clamp(S.gZoom * f, 0.6, 6); if (!Gpu.ok()) moving(); soon(); return; }
       const before = mapLL(x, y);
       S.zoom = clamp(S.zoom * f, 1, 12);
       if (before && kpd() > 0) { const k = kpd(); S.cLon = before.lon - (x - S.w / 2) / k; S.cLat = before.lat + (y - S.h / 2) / k; }
@@ -359,23 +449,23 @@ window.PlanetView = (() => {
         b = N.body(b);
         if (!b) return;
         if (!S.b || S.b.n !== b.n) { if (!keepView) { S.zoom = 1; S.cLon = 0; S.cLat = 0; S.gZoom = 1; S.gLat = 15; S.gLon = 0; } S.spot = null; }
-        S.b = b; soon();
+        S.b = b; again();
       },
       // centre on a spot (lat, lon) and mark it
       focus(lat, lon, mark) {
         if (S.mode === 'globe') { S.gLon = lon; S.gLat = clamp(lat, -89, 89); } else { S.cLon = lon; S.cLat = lat; if (S.zoom < 2) S.zoom = 2; }
-        S.spot = mark ? { lat, lon } : null; soon();
+        S.spot = mark ? { lat, lon } : null; again();
       },
       set(o) {
         // switching between map and globe keeps looking at the same spot
         if (o.mode && o.mode !== S.mode) { if (o.mode === 'globe') { S.gLon = S.cLon; S.gLat = clamp(S.cLat, -89, 89); } else { S.cLon = S.gLon; S.cLat = S.gLat; } }
-        Object.assign(S, o); soon();
+        Object.assign(S, o); again();
       },
       get: () => ({ mode: S.mode, shadow: S.shadow, labels: S.labels, spot: S.spot }),
-      draw: soon,
-      destroy() { redraws.delete(onTex); ro.disconnect(); document.removeEventListener('keydown', onKey, true); document.body.classList.remove('pv-open'); },
+      draw: again,
+      destroy() { clearTimeout(calm); redraws.delete(onTex); ro.disconnect(); document.removeEventListener('keydown', onKey, true); document.body.classList.remove('pv-open'); },
     };
   }
 
-  return { mount, texture, hasPic };
+  return { mount, texture, hasPic, gpu: Gpu };
 })();
