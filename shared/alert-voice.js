@@ -46,6 +46,8 @@
     social: ['partyJoin', 'partyLeft', 'partyGone', 'partyInvite', 'friendAsk', 'missionShare'], timers: ['refinery', 'hangarSoon', 'hangarOpen'],
   };
   const URGENT = new Set(['pull', 'sink', 'hull', 'shields', 'sos', 'oxygen', 'quantum10']); // these cut in; the rest wait their turn
+  // still true a few seconds later: a warning that cuts in doesn't lose these, they are said after it
+  const KEEP = new Set(['social', 'messages', 'timers', 'needs']);
   // alerts with more than one line. With rude on (someone who donated, unless they switched it off) it is always the last one
   const TURNS = { health: [['health', 'health2'], 'healthRude'], water: [['water', 'water2'], 'water'], food: [['food', 'food2'], 'foodRude'], scm: [['scm'], 'scmRude'] }, turn = {};
   const pick = (id, rude) => { const t = TURNS[id]; if (!t) return id; if (rude) return t[1]; turn[id] = ((turn[id] == null ? -1 : turn[id]) + 1) % t[0].length; return t[0][turn[id]]; };
@@ -78,9 +80,14 @@
     const t = Date.now();
     if (!force && said.has(id) && t - said.get(id) < again) return false;
     said.set(id, t);
-    if (force || URGENT.has(id)) { queue = queue.filter((q) => URGENT.has(q.id)); if (now && (force || !URGENT.has(now.id))) now.stop(); }
-    queue.push({ id: pick(id, set.rude), who: who || set.who, vol: Math.max(0, Math.min(1, set.vol)) });
-    while (queue.length > 4) queue.splice(Math.max(0, queue.findIndex((q) => !URGENT.has(q.id))), 1); // old news
+    const job = { id: pick(id, set.rude), who: who || set.who, vol: Math.max(0, Math.min(1, set.vol)) };
+    if (force) { queue = queue.filter((q) => URGENT.has(q.id)); if (now) now.stop(); queue.push(job); }
+    else if (URGENT.has(id)) {
+      const cut = now && !URGENT.has(now.id) ? now : null; if (cut) cut.stop();
+      const wait = [...(cut ? [{ id: cut.id, who: cut.who, vol: cut.vol }] : []), ...queue.filter((q) => !URGENT.has(q.id))].filter((q) => KEEP.has(kindOf[q.id]));
+      queue = [...queue.filter((q) => URGENT.has(q.id)), job, ...wait];
+    } else queue.push(job);
+    while (queue.length > 6) queue.splice(Math.max(0, queue.findIndex((q) => !URGENT.has(q.id))), 1); // old news
     next(); return true;
   }
   root.AlertVoice = {

@@ -694,11 +694,11 @@ window.App = (() => {
     const zone = FlightWatch.zones((id) => AlertVoice.say(id, { again: 0 }));
     const flying = FlightWatch.create((text, level, line) => { if (line === 'armIn' || line === 'armOut') zone(line); else if (line) AlertVoice.say(line, line === 'scm' || line === 'nav' ? { again: 4000 } : {}); });
     if (!SOLO) window.orbit.on('telemetry', flying);
-    // the party, invites, friend requests, shared missions and zones, from the game's own log. Two people in a row
-    // are both said; missions often come shared by the handful: once is enough
+    // the party, invites, friend requests, shared missions and zones, from the game's own log. Each one is said,
+    // one after the other; only the same line within 3 seconds is said once (a handful of missions at a time)
     window.orbit.on('game-social', (x) => {
       if (!x || !AlertVoice.LINES[x.say]) return;
-      if (x.say === 'armIn' || x.say === 'armOut') zone(x.say); else AlertVoice.say(x.say, { again: x.say === 'missionShare' ? 15000 : 3000 });
+      if (x.say === 'armIn' || x.say === 'armOut') zone(x.say); else AlertVoice.say(x.say, { again: 3000 });
     });
     // Star Citizen started or closed: the app draws less while it runs (Settings › Performance)
     window.orbit.on('game-running', (on) => { if (window.Perf) Perf.play(on); });
