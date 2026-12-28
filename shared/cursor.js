@@ -101,7 +101,7 @@ window.ShipCursor = (() => {
     wake();
   }, { passive: true });
   document.documentElement.addEventListener('mouseleave', () => { inside = false; stopAuto(); wake(); });
-  addEventListener('blur', stopAuto);
+  addEventListener('blur', () => { stopAuto(); if (window.Perf && Perf.game && foes.length) { foes.length = bolts.length = 0; wake(); } }); // back to Star Citizen: nothing left to draw
 
   addEventListener('pointerdown', (e) => {
     if (!on || e.pointerType === 'touch') return;
@@ -594,7 +594,7 @@ window.ShipCursor = (() => {
   // Now and then a raider (one, sometimes a pair) flies in from an edge, weaves about
   // for a few seconds taking pot shots at your ship (harmless: they splash on its
   // shield) and leaves. Three laser hits destroy it. Only while the window is in use
-  // and animations are on; Settings → "Enemy ships" turns them off. The kill count is
+  // and animations are on; the button in the top bar turns them on and off. The kill count is
   // kept in localStorage 'enemy.kills'.
   const foes = [], bolts = [], texts = [], rings = [];
   const ES = 1.75, FOE_R = 27;
@@ -620,14 +620,15 @@ window.ShipCursor = (() => {
     const t = Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l2));
     return Math.hypot(px - (x0 + dx * t), py - (y0 + dy * t));
   }
-  const canSpawn = () => on && enemiesOn && document.hasFocus() && !document.hidden && lively() && !(window.Perf && Perf.game) && !document.body.classList.contains('launching');
-  function planSpawn(first) {
+  const canSpawn = () => on && enemiesOn && document.hasFocus() && !document.hidden && lively() && !document.body.classList.contains('launching');
+  function planSpawn(first, soon) { // soon: in this many seconds
     clearTimeout(spawnT);
     if (!on || !enemiesOn) return;
     // how many come: Settings › Style Studio › Starship
     const often = { few: 2.6, many: 0.45, swarm: 0.22 }[sty.foes] || 1, most = { few: 2, many: 5, swarm: 9 }[sty.foes] || 3;
-    const wait = (first ? 12 + Math.random() * 20 : 25 + Math.random() * 45) * often;
+    const wait = soon || (first ? 12 + Math.random() * 20 : 25 + Math.random() * 45) * often;
     spawnT = setTimeout(() => {
+      if (!canSpawn()) return planSpawn(first, 4); // you are elsewhere: their turn waits until you are back
       if (canSpawn() && !first && !foes.some((f) => f.boss) && Math.random() < 0.1) spawnBoss();
       else if (canSpawn() && foes.length < most) {
         spawnFoe();
@@ -1676,6 +1677,7 @@ window.ShipCursor = (() => {
     get on() { return on; },
     // Settings → Enemy ships.
     enemies(want) { const v = want !== false; if (v === enemiesOn) return; enemiesOn = v; if (!v) { clearTimeout(spawnT); foes.length = bolts.length = 0; } else planSpawn(true); },
+    comeNow() { planSpawn(true, 1.2); }, // just switched on: the first one right away
     spawn() { if (on) spawnFoe(); }, // for tests and screenshots
     spawnBoss() { if (on && !foes.some((f) => f.boss)) spawnBoss(); },
     get foes() { return foes; },

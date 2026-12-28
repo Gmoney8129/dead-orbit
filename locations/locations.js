@@ -90,6 +90,7 @@ Views.locations = (() => {
     root.addEventListener('click', onClick);
     root.addEventListener('input', onInput);
     root.addEventListener('change', onInput);
+    root.addEventListener('keydown', onKey);
     paintAll();
     clearInterval(timer);
     timer = setInterval(tick, 5000);
@@ -224,7 +225,15 @@ Views.locations = (() => {
   }
 
   // What's at the spot clicked on the planet (or the place picked): local time, day or night, nearest places.
-  function paintSpot() {
+  // Drawing a card again keeps the box you are typing in: the cursor stays where it was.
+  function keepTyping(sel, paint) {
+    const i = root.querySelector(sel), had = i && document.activeElement === i, at = had ? [i.selectionStart, i.selectionEnd] : null;
+    paint();
+    const j = had && root.querySelector(sel);
+    if (j) { j.focus({ preventScroll: true }); j.setSelectionRange(...at); }
+  }
+  function paintSpot() { keepTyping('[data-spotname]', drawSpot); }
+  function drawSpot() {
     if (!pv) return;
     const el = pv.bottom, b = N.body(st.body);
     if (!pick || !b) { el.innerHTML = ''; return; }
@@ -240,7 +249,7 @@ Views.locations = (() => {
       <div class="nv-spot-b"><div class="nv-time big" data-spottime>${a && !a.inSpace ? `<b class="nv-clock">${N.clock(a.local)}</b><span class="nv-ph ${PHASE_CLASS(a.phase)}">${esc(a.phase)}</span>` : '<span class="nv-ph space">In space</span>'}</div>
       <div class="nv-kv">${rows.map(([k, v]) => `<small>${esc(k)}</small><span>${esc(v)}</span>`).join('')}</div></div>
       ${nearHtml(b, pos, p, 5)}
-      <div class="nv-acts">${p ? '' : `<input data-spotname placeholder="Name this spot"/><button class="btn-secondary" data-savespot>Save spot</button>`}<button class="btn-secondary" data-spotcoords>Use as coordinates</button><button class="btn-secondary" data-navpick>Directions over the game</button>${p ? `<button class="btn-secondary" data-from="${esc(p.n)}">Distance from here</button>` : ''}</div>
+      <div class="nv-acts">${p ? '' : `<input data-spotname placeholder="Name this spot" maxlength="60" value="${esc(pick.name || '')}"/><button class="btn-secondary" data-savespot>Save spot</button>`}<button class="btn-secondary" data-spotcoords>Use as coordinates</button><button class="btn-secondary" data-navpick>Directions over the game</button>${p ? `<button class="btn-secondary" data-from="${esc(p.n)}">Distance from here</button>` : ''}</div>
     </div>`;
   }
   const paintFlat = () => { if (pv) pv.draw(); };
@@ -251,7 +260,7 @@ Views.locations = (() => {
     if (!el) return;
     root.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === st.tool));
     if (st.tool === 'coords') el.innerHTML = coordsHtml();
-    else if (st.tool === 'saved') el.innerHTML = savedHtml();
+    else if (st.tool === 'saved') keepTyping('[data-rename]', () => { el.innerHTML = savedHtml(); });
     else if (st.tool === 'crew') el.innerHTML = crewToolHtml();
     else if (st.tool === 'route') el.innerHTML = routeHtml();
     else if (st.tool === 'game') el.innerHTML = gameHtml();
@@ -370,6 +379,13 @@ Views.locations = (() => {
   }
 
   // ---- saved spots ----
+  let renaming = null; // { id, name }: the spot whose name is being changed
+  function rename() {
+    const s = renaming && spots.find((x) => x.id === renaming.id), name = renaming ? renaming.name.trim().slice(0, 60) : '';
+    renaming = null;
+    if (s && name && name !== s.name) { s.name = name; saveSpots(); paintFlat(); }
+    paintTool();
+  }
   // ---- spots shared with the crew (src/logic/shares): everyone sees them, under Saved spots and on the map ----
   let crew = [], crewCan = false, crewLoaded = false;
   // where crew members are: their shared /showlocation (kind "live"), and whether you share yours
@@ -500,8 +516,9 @@ Views.locations = (() => {
       const p = s.place ? N.place(s.place) : null;
       return `<div class="nv-row"><div class="nv-main" ${p ? `data-open="${esc(p.n)}"` : ''}>
         <i class="nv-k" style="background:${p ? COLOR[kindOf(p)] : '#fff'}"></i>
-        <div class="nv-name"><b>${esc(s.name)}</b><small>${p ? esc(p.t) + ' · ' : 'Your spot · '}${bodyLine(s.body)}</small></div>
+        <div class="nv-name">${renaming && renaming.id === s.id ? `<input data-rename="${esc(s.id)}" maxlength="60" value="${esc(renaming.name)}" aria-label="New name"/>` : `<b>${esc(s.name)}</b>`}<small>${p ? esc(p.t) + ' · ' : 'Your spot · '}${bodyLine(s.body)}</small></div>
         <div class="nv-time" data-stime="${esc(s.id)}">${p ? timeCell(p) : timeCell(s.body, s.p)}</div>
+        ${p ? '' : `<button class="nv-star" data-renspot="${esc(s.id)}" title="${renaming && renaming.id === s.id ? 'Save the name' : 'Rename'}">${renaming && renaming.id === s.id ? '✓' : '✎'}</button>`}
         ${(p ? navable(p) : s.p && N.body(s.body)) ? `<button class="nv-star" data-navspot="${esc(s.id)}" title="Directions over the game">➤</button>` : ''}
         ${crewCan && s.p && s.body ? `<button class="nv-star" data-sharespot="${esc(s.id)}" title="Share with the crew">⇪</button>` : ''}
         <button class="nv-star on" data-unsave="${esc(s.id)}" title="Remove">✕</button></div></div>`;
@@ -727,7 +744,7 @@ Views.locations = (() => {
 
   // ---- events ----
   function onClick(e) {
-    const t = e.target.closest('[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords],[data-navto],[data-navspot],[data-navpick],[data-navclear],[data-gpastego],[data-gshow],[data-gme],[data-gsave],[data-ocard],[data-cockpit],[data-gamelinkset],[data-sharespot],[data-navshare],[data-saveshare],[data-unshare],[data-liveshare],[data-liveauto],[data-livemap],[data-livego],[data-livesave],[data-sos],[data-sosgo],[data-sosmap],[data-routego],[data-routesend],[data-follow]');
+    const t = e.target.closest('[data-renspot],[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords],[data-navto],[data-navspot],[data-navpick],[data-navclear],[data-gpastego],[data-gshow],[data-gme],[data-gsave],[data-ocard],[data-cockpit],[data-gamelinkset],[data-sharespot],[data-navshare],[data-saveshare],[data-unshare],[data-liveshare],[data-liveauto],[data-livemap],[data-livego],[data-livesave],[data-sos],[data-sosgo],[data-sosmap],[data-routego],[data-routesend],[data-follow]');
     if (!t) return;
     const d = t.dataset;
     if (d.save != null) {
@@ -795,7 +812,7 @@ Views.locations = (() => {
       if (!b || !pick) return;
       const pos = p ? p.p : N.fromLatLon(b, pick.lat, pick.lon, 0), ll = N.latLon(b, pos);
       if (d.savespot != null) {
-        const nm = (root.querySelector('[data-spotname]') || {}).value || '';
+        const nm = (root.querySelector('[data-spotname]') || {}).value || pick.name || '';
         spots.push({ id: 'c' + Date.now().toString(36), name: nm.trim() || `Spot on ${b.n} (${ll.lat.toFixed(1)}°, ${ll.lon.toFixed(1)}°)`, body: b.n, p: pos.map((v) => Math.round(v * 1000) / 1000) });
         saveSpots(); UI.toast('Spot saved', `${spots[spots.length - 1].name} is in Saved spots.`); if (pv) pv.set({ spot: null }); pick = null; paintSpot(); paintFlat(); if (st.tool === 'saved') paintTool();
       } else { Object.assign(coords, { body: b.n, mode: 'll', lat: ll.lat.toFixed(4), lon: ll.lon.toFixed(4), alt: Math.max(0, ll.alt).toFixed(3), name: p ? p.n + ' (copy)' : '' }); st.tool = 'coords'; paintTool(); }
@@ -835,6 +852,13 @@ Views.locations = (() => {
     else if (d.url) App.call('app.openUrl', d.url).catch(() => {});
     else if (d.find) App.go('finder', { q: d.find });
     else if (d.here != null && here && here.body) { const b = N.body(here.body); if (b) { st.sys = b.sys; st.body = b.n; root.querySelectorAll('[data-sys]').forEach((x) => x.classList.toggle('on', x.dataset.sys === st.sys)); paintAll(); } }
+    if (d.renspot) {
+      if (renaming && renaming.id === d.renspot) { rename(); return; }
+      const s = spots.find((x) => x.id === d.renspot); if (!s) return;
+      renaming = { id: s.id, name: s.name }; paintTool();
+      const i = root.querySelector('[data-rename]'); if (i) { i.focus(); i.select(); }
+      return;
+    }
     if (d.unsave) { spots = spots.filter((s) => s.id !== d.unsave); saveSpots(); paintTool(); paintFlat(); }
     if (d.sharespot) {
       e.stopPropagation();
@@ -934,6 +958,8 @@ Views.locations = (() => {
       paintSub(); paintTool();
       return;
     }
+    if (t.dataset.spotname != null) { if (pick) pick.name = t.value; return; } // the card is drawn again every few seconds
+    if (t.dataset.rename) { if (renaming) renaming.name = t.value; return; }
     if (t.dataset.c) {
       coords[t.dataset.c] = t.value;
       if (t.dataset.c === 'body' && e.type === 'change') { paintTool(); return; }
@@ -944,6 +970,14 @@ Views.locations = (() => {
       if (t.dataset.r === 'qd') { st.qd = t.value; saveOpt(); } else route[t.dataset.r] = t.value;
       paintRoute();
     }
+  }
+
+  // Enter saves the name you typed, Esc leaves a rename
+  function onKey(e) {
+    const t = e.target, d = t.dataset || {};
+    if (e.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return;
+    if (d.rename) { e.preventDefault(); e.stopPropagation(); if (e.key === 'Enter') rename(); else { renaming = null; paintTool(); } }
+    else if (e.key === 'Enter' && (d.spotname != null || d.c === 'name')) { e.preventDefault(); const b = root.querySelector(d.c ? '[data-savecoords]' : '[data-savespot]'); if (b) b.click(); }
   }
 
   // ---- bookmarks from the game (main.js cardKey): Ctrl+Shift+B saves where you are, Ctrl+Shift+G

@@ -181,6 +181,23 @@ window.App = (() => {
   async function muteVoice() {
     try { S.prefs = await call('prefs.set', { voice: { ...(S.prefs.voice || {}), muted: !(S.prefs.voice || {}).muted } }); applyPrefs(); if (!S.prefs.voice.muted) AlertVoice.say('on', { force: true }); } catch (e) { toast('Voice alerts', e.message, 'error'); }
   }
+  // the raider in the top bar: enemy ships on or off (they come to the starship cursor, so with a mouse only)
+  const foesOn = () => S.prefs.enemies !== false && S.prefs.shipCursor !== false && S.prefs.motion !== false;
+  function paintFoes() {
+    const b = document.getElementById('foe-btn'), on = foesOn(); if (!b) return;
+    b.hidden = !window.ShipCursor || !matchMedia('(pointer: fine)').matches; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+    b.title = on ? 'Enemy ships are on: click to turn them off' : 'Enemy ships are off: click to turn them on'; b.setAttribute('aria-label', 'Enemy ships');
+    b.innerHTML = `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.4 7.2 6.1 4.3v4.5l-5.2-2.6L12 20.5l-3.3-3.6-5.2 2.6V15l6.1-4.3z"/>${on ? '' : '<path d="M3.5 3.5l17 17"/>'}</svg>`;
+    const t = document.querySelector('#p-foes'); if (t) t.checked = S.prefs.enemies !== false; // the same switch in Settings
+  }
+  async function switchFoes() {
+    try {
+      const want = !foesOn();
+      S.prefs = await call('prefs.set', { enemies: want }); applyPrefs();
+      if (want && foesOn()) ShipCursor.comeNow();
+      else if (want) UI.toast('Enemy ships', `They also need ${S.prefs.shipCursor === false ? 'the starship cursor' : 'Animations'}: turn ${S.prefs.shipCursor === false ? 'it' : 'them'} on in Settings › Display & Controls.`);
+    } catch (e) { UI.toast('Enemy ships', e.message, 'error'); }
+  }
   // Settings › Style Studio: a class on <body> per choice (style-studio.css); the stars, clicks,
   // sounds and the starship get theirs handed over. Donor choices only for donors.
   function applyStyle(o) {
@@ -218,6 +235,7 @@ window.App = (() => {
     if (FX.setCues) FX.setCues(p.sounds || {});
     AlertVoice.set({ on: false, muted: false, who: 'emma', vol: 0.9, off: [], ...(p.voice || {}), rude: LookOptions.levelOf(S.me) > 0 && !(p.voice || {}).clean });
     paintVoice();
+    paintFoes();
     paintPicture(p);
     if (window.Perf) { Perf.set(p.perf || 'auto'); Perf.play(null, p.easy !== false); }
     FX.setMotion(p.motion !== false);
@@ -625,6 +643,7 @@ window.App = (() => {
     const AlertVoice = SOLO ? { ...window.AlertVoice, say: () => {} } : window.AlertVoice;
     window.orbit.on('changed', scheduleReload);
     { const b = document.getElementById('va-btn'); if (b) b.onclick = muteVoice; }
+    { const b = document.getElementById('foe-btn'); if (b) b.onclick = switchFoes; }
     // muted or changed with the in-game key
     window.orbit.on('voice', (v) => { if (!v || !S.prefs) return; S.prefs = { ...S.prefs, voice: v }; AlertVoice.set(v); paintVoice(); window.dispatchEvent(new CustomEvent('voice-prefs')); });
     window.orbit.on('alert', (a) => {

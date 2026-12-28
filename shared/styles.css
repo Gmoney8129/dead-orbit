@@ -138,6 +138,11 @@ body.win .topbar { padding-right: 150px; }
 .discord-btn svg { width: 17px; height: 17px; }
 .discord-btn:hover { background: rgba(88, 101, 242, 0.32); box-shadow: 0 0 14px rgba(88, 101, 242, 0.4); }
 .discord-btn + .presence-btn { margin-left: -12px; }
+/* enemy ships on or off, beside the music player: red while they come */
+.foe-btn { margin-left: -8px; color: var(--muted); background: rgba(255, 255, 255, 0.04); border-color: rgba(242, 242, 242, 0.25); }
+.foe-btn[hidden] { display: none; }
+.foe-btn.on { color: #ff7b82; background: rgba(255, 60, 70, 0.14); border-color: rgba(255, 60, 70, 0.6); }
+.foe-btn:hover { background: rgba(255, 60, 70, 0.28); box-shadow: 0 0 14px rgba(255, 60, 70, 0.35); }
 .presence-btn:hover { background: rgba(46, 230, 140, 0.16); }
 .pres-dot, .on-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: #2ee68c; box-shadow: 0 0 8px #2ee68c; }
 .pres-n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: grid; place-items: center; font-size: 10.5px; letter-spacing: 0; background: rgba(255, 255, 255, 0.08); color: var(--muted); }

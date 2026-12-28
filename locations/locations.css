@@ -42,6 +42,7 @@
 .nv-name { flex: 1; min-width: 0; }
 .nv-name b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nv-name small { color: var(--muted); font-size: 11.5px; }
+.nv-name input { width: 100%; box-sizing: border-box; padding: 4px 8px; border-radius: 7px; border: 1px solid rgba(var(--accent-rgb), 0.45); background: rgba(0, 0, 0, 0.35); color: var(--text); font: inherit; }
 .nv-time { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; min-width: 108px; }
 .nv-time small { font-size: 10.5px; color: var(--muted); }
 .nv-time.big { align-items: flex-start; text-align: left; margin-bottom: 10px; }

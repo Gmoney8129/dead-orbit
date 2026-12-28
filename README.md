@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.79.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.80.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.80](#whats-new-in-180): an enemy ship button, saved spots keep their names and can be renamed
 - [What's new in 1.79](#whats-new-in-179): no "Too low" warnings on bikes and ground vehicles
 - [What's new in 1.78](#whats-new-in-178): voice alerts for armistice zones, SCM and NAV, party invites and shared missions; overlay size sliders
 - [What's new in 1.77](#whats-new-in-177): smooth zooming on planets
@@ -98,6 +99,13 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.80
+
+- **Enemy ships have a button at the top,** beside the music player: red while they come, crossed out when they're off. Switched on, the first one is there in about a second.
+- **Enemy ships and the alien capital ship are back while Star Citizen runs.** They come while you use the app and are gone when you go back to the game.
+- **Fixed: a saved spot lost the name you typed.** In Locations, the name box was emptied every 5 seconds. It keeps your text now, and Enter saves it.
+- **Rename a saved spot** with the ✎ button in Saved spots.
 
 ## What's new in 1.79
 
@@ -636,7 +644,7 @@ Dead Orbit 1.13 and later on Windows update themselves to 1.48. No crew server S
 
 - **Locations tab (new).** Every planet, moon and place in Stanton, Pyro and Nyx (630+ places) with its **local time right now** and whether it's day or night (night, dawn, starrise, morning, noon, afternoon, evening, starset, dusk), the next starrise and starset in your own time, services (refuel, repair, shops, trade, clinic, habitation, food, refinery, armistice, landing pad, quantum marker), coordinates and the nearest places. Filter by kind, **Daytime now** or **Night now**, and search.
 - **Planet view** for each planet and moon: a flat **Map** or a **Globe** you drag to turn and scroll to zoom, with labelled place pins and the star overhead. **Shadow** shows the night side (off, soft or dark), layer buttons turn cities, stations, outposts, bunkers, other places and your spots on and off, and it goes full screen. **Day / night at** shows day and night for any date and time.
-- **Click anywhere on a planet** for that spot's local time, next starrise and starset, daylight, coordinates and nearest places, then **Save spot** or **Use as coordinates**.
+- **Click anywhere on a planet** for that spot's local time, next starrise and starset, daylight, coordinates and nearest places, then **Save spot** or **Use as coordinates**. **✎** on a saved spot changes its name.
 - **Coordinates**: type a latitude and longitude (or x, y, z) for the local time there. **Saved spots** (★) keeps places and your own spots. **Distance** between two places, with the quantum travel time for the drive you pick and where to refuel. On Windows the 📍 button jumps to where the Game Log last saw you.
 - Search (Ctrl+K) finds places, planets and moons, and the AI answers questions like "what time is it in Lorville", "is it night at Orison" or "how far is Area18 from New Babbage". **Update data** on the tab gets fresh place data after a patch.
 - Place and planet data: the Murphy Exploration Group (as published by VerseTime); services: UEX; lore: the Star Citizen Wiki. Nyx has no positions yet.
@@ -970,7 +978,7 @@ The full guide is in [docs/Internet_Setup.md](docs/Internet_Setup.md).
 
 ### The starship cursor and enemy ships
 
-With the starship cursor on, the mouse is a small fighter. **Click** fires twin lasers, holding still fires faster, and a double-click does a barrel roll. With enemy ships on, a red raider flies in every minute or so. Three laser hits destroy it, or **right-click** to fire a missile that locks onto the nearest enemy and kills it in one hit. Shots never click anything on the page underneath, and the text cursor still shows in text boxes.
+With the starship cursor on, the mouse is a small fighter. **Click** fires twin lasers, holding still fires faster, and a double-click does a barrel roll. With enemy ships on (the ship button at the top turns them on and off), a red raider flies in every minute or so. Three laser hits destroy it, or **right-click** to fire a missile that locks onto the nearest enemy and kills it in one hit. Shots never click anything on the page underneath, and the text cursor still shows in text boxes.
 
 ---
 
@@ -1138,7 +1146,7 @@ Fact-check (2026-12-06): crafting, commodities, components and ships were compar
 
 ### Performance
 
-While Star Citizen runs the app goes to its lightest level by itself (Settings › Display & Controls › **Go easy while Star Citizen runs**, on by default): the background, the small moving parts and Rainbow RGB stand still, no glows, simpler 3D ships, no enemy ships. It goes back when the game closes.
+While Star Citizen runs the app goes to its lightest level by itself (Settings › Display & Controls › **Go easy while Star Citizen runs**, on by default): the background, the small moving parts and Rainbow RGB stand still, no glows, simpler 3D ships. Enemy ships still come while you use the app and are gone when you go back to the game. It goes back when the game closes.
 
 The starfield redraws at most 30 times a second (60 in Launch Mode warp) and stops when the window is hidden or Animations is off; endless CSS loops move in the same redraw, and pause while another window is active. The starship cursor draws on a small canvas that follows it, and on the whole window only while there is shooting; at most 120 redraws a second, none once it has parked. Overlay cards are written at most four times a second and only when they change. The AI model loads with the first question that needs it and leaves the memory after 10 quiet minutes. Panels use no backdrop blur. Dev bench: `DEADORBIT_CAPTURE=<dir> DEADORBIT_BENCH=6 DEADORBIT_REAL=1 [DEADORBIT_FOCUS=1] DEADORBIT_SIZE=3440x1400` runs a real GPU window off screen and writes per-screen CPU use to `bench.txt`. `DEADORBIT_COST=<steps.js>` does the same for a row of situations with every process apart, graphics card use and memory (`scripts/cost.js`).
 
