@@ -154,10 +154,18 @@
     return { ...out, state: 'route', faster, refix, km: rt.km, bearing: rt.bearing, compass: compass(rt.bearing), turn, eta: gs > 5 ? (rt.km * 1000) / gs : null, arrived: rt.km < 0.25 && !refix };
   }
 
-  // Ground warnings from the readings: the most urgent one, or ''.
+  // Hover bikes, cars and tanks belong on the ground. The game says what kind it is; the bikes are known by name too,
+  // in case it calls one a spaceship.
+  const BIKES = /(^|[\s_])(nox|dragonfly|hoverquad|x1|pulse)([\s_]|$)/i;
+  function onGround(f) {
+    const v = (f && f.vehicle && f.vehicle.state) || {};
+    return /^(GROUND|GRAVLEV|BOAT)$/.test(v.type || '') || BIKES.test(v.name || '') || BIKES.test(v.class_name || '');
+  }
+
+  // Ground warnings from the readings: the most urgent one, or ''. Only for ships.
   function warning(f) {
     const r = readings(f);
-    if (!r.inVehicle || r.landed || r.ground == null) return '';
+    if (!r.inVehicle || onGround(f) || r.landed || r.ground == null) return '';
     const down = -r.vs;
     if (down > 2 && r.ground / down < 6 && r.ground < 1500) return 'PULL UP';
     if (down > 40 && r.ground < 1000) return 'SINK RATE';
