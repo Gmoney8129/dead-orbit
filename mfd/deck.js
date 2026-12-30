@@ -8,15 +8,17 @@ window.MfdDeck = (() => {
     ['flight', 'Flight', ['flightready', 'power', 'gear', 'lights', 'cruise', 'decoupled', 'vtol', 'mastermode', 'quantummode', 'speedlimit', 'esp', 'transform', 'nightvision', 'camera', 'starmap', 'doors']],
     ['combat', 'Combat', ['decoy', 'noise', 'ping', 'gunsmode', 'missilemode', 'scanmode', 'tgt_hostile', 'tgt_attacker', 'tgt_sub', 'gimbal', 'aimmode', 'autotarget', 'shd_up', 'shd_down', 'tgt_unlock', 'missile_more', 'missile_reset', 'bombpoint']],
     ['landing', 'Landing', ['atc', 'gear', 'autoland', 'docking', 'vtol', 'lights', 'doors', 'doorlocks', 'portlocks', 'proxassist', 'camera', 'power']],
-    ['power', 'Power', ['wpn_up', 'eng_up', 'shd_up', 'wpn_down', 'eng_down', 'shd_down', 'pw_weapons', 'pw_thrusters', 'pw_shields', 'wpn_max', 'eng_max', 'shd_max', 'thr_down', 'pw_reset', 'thr_up', 'power']],
+    ['power', 'Power', ['wpn_up', 'eng_up', 'shd_up', 'wpn_down', 'eng_down', 'shd_down', 'pw_weapons', 'pw_thrusters', 'pw_shields', 'wpn_max', 'eng_max', 'shd_max', 'thr_down', 'pw_reset', 'thr_up', 'power', 'shf_front', 'shf_back', 'shf_left', 'shf_right', 'shf_reset', 'cool_up', 'cool_down']],
     ['mining', 'Mining', ['miningmode', 'scanmode', 'ping', 'mine_one', 'mine_two', 'mine_three', 'mine_module', 'lights', 'gear', 'atc', 'cruise', 'power']],
     ['salvage', 'Salvage', ['miningmode', 'scanmode', 'ping', 'salv_left', 'salv_fracture', 'salv_right', 'salv_break', 'salv_gimbal', 'salv_center', 'salv_aimleft', 'salv_aimfrac', 'salv_aimright', 'salv_all', 'salv_closer', 'salv_wider', 'lights', 'gear', 'atc']],
-    ['foot', 'On foot', ['helmet', 'flashlight', 'inventory', 'mobiglas', 'starmap', 'visor']],
+    ['foot', 'On foot', ['helmet', 'flashlight', 'gun_one', 'gun_two', 'gun_side', 'holster', 'meds', 'inventory', 'mobiglas', 'starmap', 'visor']],
+    ['emotes', 'Emotes', ['emo_cs_forward', 'emo_cs_stop', 'emo_cs_left', 'emo_cs_right', 'emo_cs_yes', 'emo_cs_no', 'emo_wave', 'emo_greet', 'emo_salute', 'emo_agree', 'emo_disagree', 'emo_point', 'emo_come', 'emo_wait', 'emo_cheer', 'emo_clap', 'emo_dance', 'emo_sit', 'emo_laugh', 'emo_bow', 'emo_flex', 'emo_attention', 'emo_atease', 'emo_whistle', 'emo_taunt', 'emo_chicken']],
     ['all', 'All', []],
   ];
   const START = ['gear', 'lights', 'atc', 'flightready', 'mobiglas', 'starmap', 'helmet', 'flashlight', 'visor']; // Favorites until you pick your own
   // line icons, 24 x 24, drawn for this deck
   const I = {
+    gun: '<path d="M2 9h15l1-2h2v2h2v3h-8l-2 2H9l-2 5H3l2-6H2z"/>', hand: '<path d="M7 12V6a1.500 1.500 0 0 1 3 0v5V4a1.500 1.500 0 0 1 3 0v7V5a1.500 1.500 0 0 1 3 0v7V8a1.500 1.500 0 0 1 3 0v6a7 7 0 0 1-7 7c-3 0-4.500-1.500-6-4l-2.500-4a1.500 1.500 0 0 1 2.500-1.500z"/>',
     check: '<path d="M4 12.5l5 5L20 6.5"/>', power: '<path d="M12 3v8"/><path d="M7 6.5a7.5 7.5 0 1 0 10 0"/>', gear: '<path d="M12 3v9M8 6h8M7 21h10"/><circle cx="12" cy="16" r="4"/>',
     light: '<path d="M10 6a6 6 0 0 0 0 12h1V6zM15 8l5-2M15 12h6M15 16l5 2"/>', gauge: '<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-6"/>', drift: '<path d="M4 18c6 0 4-12 10-12h6M17 3l3 3-3 3"/>',
     up: '<path d="M12 21V8M6 13l6-6 6 6M5 3h14"/>', modes: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', star4: '<path d="M12 2.5l2.6 6.9 6.9 2.6-6.9 2.6L12 21.5l-2.6-6.9L2.5 12l6.9-2.6z"/>',
@@ -35,7 +37,9 @@ window.MfdDeck = (() => {
     decoy: 'flare', noise: 'noise', ping: 'radar', gunsmode: 'aim', missilemode: 'missile', scanmode: 'scan', tgt_hostile: 'next', tgt_attacker: 'next', tgt_sub: 'next', tgt_unlock: 'off', gimbal: 'lock', aimmode: 'aim', autotarget: 'aim', missile_more: 'missile', missile_reset: 'reset', bombpoint: 'burst',
     shd_up: 'shieldp', shd_down: 'shieldm', wpn_up: 'plus', wpn_down: 'minus', eng_up: 'plus', eng_down: 'minus', pw_weapons: 'aim', pw_thrusters: 'gauge', pw_shields: 'shield', wpn_max: 'max', eng_max: 'max', shd_max: 'max', wpn_min: 'min', eng_min: 'min', shd_min: 'min', thr_up: 'plus', thr_down: 'minus', thr_max: 'max', thr_min: 'min', pw_reset: 'reset',
     atc: 'call', autoland: 'land', docking: 'dock', proxassist: 'near', miningmode: 'pick', mine_one: 'vial', mine_two: 'vial', mine_three: 'vial', mine_module: 'chip',
-    salv_left: 'beaml', salv_right: 'beamr', salv_fracture: 'crack', salv_break: 'burst', salv_gimbal: 'modes', salv_center: 'reset', salv_all: 'aim', salv_aimleft: 'beaml', salv_aimright: 'beamr', salv_aimfrac: 'crack', salv_wider: 'wide', salv_closer: 'close', helmet: 'helmet', flashlight: 'torch', inventory: 'bag', mobiglas: 'glas', visor: 'visor' };
+    salv_left: 'beaml', salv_right: 'beamr', salv_fracture: 'crack', salv_break: 'burst', salv_gimbal: 'modes', salv_center: 'reset', salv_all: 'aim', salv_aimleft: 'beaml', salv_aimright: 'beamr', salv_aimfrac: 'crack', salv_wider: 'wide', salv_closer: 'close', shf_front: 'shield', shf_back: 'shield', shf_left: 'shield', shf_right: 'shield', shf_reset: 'shield', cool_up: 'plus', cool_down: 'minus', helmet: 'helmet', flashlight: 'torch', inventory: 'bag', mobiglas: 'glas', visor: 'visor',
+    gravcomp: 'land', windcomp: 'noise', stability: 'aim', ifcscore: 'chip', stagger: 'burst', pip_lines: 'aim', pip_fade: 'eye', pip_single: 'aim', pip_lag: 'next', gun_one: 'gun', gun_two: 'gun', gun_side: 'gun', holster: 'lock', meds: 'vial',
+    emo_cs_forward: 'hand', emo_cs_stop: 'hand', emo_cs_left: 'hand', emo_cs_right: 'hand', emo_cs_yes: 'hand', emo_cs_no: 'hand', emo_wave: 'hand', emo_greet: 'hand', emo_salute: 'hand', emo_agree: 'hand', emo_disagree: 'hand', emo_point: 'hand', emo_come: 'hand', emo_wait: 'hand', emo_cheer: 'hand', emo_clap: 'hand', emo_dance: 'hand', emo_sit: 'hand', emo_laugh: 'hand', emo_bow: 'hand', emo_flex: 'hand', emo_attention: 'hand', emo_atease: 'hand', emo_whistle: 'hand', emo_taunt: 'hand', emo_chicken: 'hand' };
   const svg = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n] || I.modes}</svg>`;
 
   // which buttons light up, from what the game says is on
@@ -44,9 +48,11 @@ window.MfdDeck = (() => {
     const on = (a) => !!(a && a.enabled && a.active), open = (x) => x === 'DEPLOYED' || x === 'DEPLOYING';
     const op = (frame && frame.actor && frame.actor.state && frame.actor.state.operator_mode) || '';
     if (v) {
-      Object.assign(out, { gear: open(st.gear), lights: !!v.lights_on, vtol: open(st.vtol), transform: open(st.transformation), decoupled: se.coupled ? !on(se.coupled) : false, cruise: on(se.cruise_mode), speedlimit: on(se.speed_limiter), esp: on(se.esp), proxassist: on(se.proximity_assist), nightvision: !!se.light_amplification,
+      Object.assign(out, { gear: open(st.gear), lights: !!v.lights_on, vtol: open(st.vtol), transform: open(st.transformation), decoupled: se.coupled ? !on(se.coupled) : false, cruise: on(se.cruise_mode), speedlimit: on(se.speed_limiter), gravcomp: on(se.gravity_compensation), windcomp: on(se.wind_compensation), stability: on(se.stability), ifcscore: on(se.core), esp: on(se.esp), proxassist: on(se.proximity_assist), nightvision: !!se.light_amplification,
         gunsmode: op === 'COMBAT', missilemode: op === 'MISSILE', scanmode: op === 'SCANNING', miningmode: op === 'MINING' || op === 'SALVAGE', quantummode: op === 'QUANTUM_NAVIGATION', doors: !!(v.doors && /^OPEN/.test(v.doors.open_state || '')), doorlocks: !!(v.doors && v.doors.lock_state === 'LOCKED') });
     }
+    const ws = v && frame && frame.weapons && frame.weapons.settings;
+    if (ws) Object.assign(out, { gimbal: !!ws.gimbals_locked, stagger: !!ws.staggered_fire, pip_lines: !!ws.precision_lines, pip_fade: !!ws.fading_pips, pip_single: !!ws.single_pips, pip_lag: !!ws.lag_pips });
     if (p) Object.assign(out, { power: !!p.powerplants, pw_thrusters: !!p.engines, pw_shields: !!p.shield_generators, pw_weapons: !!p.weapons });
     return out;
   }

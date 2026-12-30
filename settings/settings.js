@@ -98,6 +98,8 @@ Views.settings = (() => {
 
           ${window.LookPanels ? LookPanels.fontSoundPanel(p) : ''}
 
+          ${HotkeysUI.html()}
+
           ${web ? '' : GameLink.html()}
           ${!web && ['win32', 'linux'].includes(App.S.boot.platform) && window.OverlayLook ? OverlayLook.html() : ''}
 
@@ -117,7 +119,7 @@ Views.settings = (() => {
             <div class="panel-title">In-game Helper<span class="grow"></span><span class="count" id="hp-state"></span></div>
             <p class="hint">A small window with the AI and search that pops up over your game with a hotkey, then hides again. It is only a window of this app: it never reads or touches the game, so Easy Anti-Cheat has nothing to object to. Set the game to <b>Borderless</b> or <b>Windowed</b>; nothing can show over exclusive full screen.</p>
             ${tog('hp-on', p.helper !== false, 'Hotkey on')}
-            <div class="field" style="margin-top:12px"><span class="label">Hotkey</span><div id="hp-key"></div></div>
+            <div class="field" style="margin-top:12px"><span class="label">Hotkey</span>${HotkeysUI.button('helper')}</div>
             <div class="sl-list">${slider('hp-op', 'Window opacity', p.helperOpacity ?? 1, 0.35, 1, 0.05, pctLabel)}</div>
             <div class="tog-list">${tog('hp-auto', p.helperAutoHide !== false, 'Hide when I click back into the game')}${tog('hp-soft', false, 'Draw without the graphics card')}</div>
             <p class="hint">Helper shows up black? Keep opacity at 100%, or turn on <b>Draw without the graphics card</b> and restart Dead Orbit.</p>
@@ -342,7 +344,7 @@ Views.settings = (() => {
     if (!web) { wireHelper(savePrefs); wireDiscord(); }
     if (window.OverlayLook) OverlayLook.wire(root);
     GameFolder.wire(root);
-    if (!web) GameLink.wire(root);
+    if (!web) HotkeysUI.wire(root); GameLink.wire(root);
     // App.go('settings', { panel: 'gamelink' }): straight to that panel, once
     const want = App.S.params && App.S.params.panel && root.querySelector('#' + CSS.escape(App.S.params.panel));
     if (want) { App.S.params = {}; for (const ms of [60, 400]) setTimeout(() => want.isConnected && want.scrollIntoView({ block: 'start' }), ms); } // again once the panels above have loaded
@@ -418,16 +420,14 @@ Views.settings = (() => {
     onSync();
   }
 
-  // In-game Helper panel. The keys match HELPER_KEYS in src/core/api.js.
-  const HELPER_KEYS = [['Control+Shift+Space', 'Ctrl + Shift + Space'], ['Alt+Shift+Space', 'Alt + Shift + Space'], ['Control+Shift+H', 'Ctrl + Shift + H'],
-    ['Alt+Shift+D', 'Alt + Shift + D'], ['Control+Shift+F1', 'Ctrl + Shift + F1'], ['Capslock', 'Caps Lock'], ['Shift+Capslock', 'Shift + Caps Lock']];
+  // In-game Helper panel (its key is one of Settings › Hotkeys)
   async function paintHelper() {
     const el = root && root.querySelector('#hp-state');
     if (!el) return;
     let s = null;
     try { s = await App.call('helper.status'); } catch {}
     if (!s || !s.available) { el.textContent = ''; return; }
-    const label = (HELPER_KEYS.find(([k]) => k === s.key) || [0, s.key])[1];
+    const label = Keys.label(s.key, 'no key');
     el.textContent = !s.on ? 'Off' : s.registered ? `Ready · ${label}` : 'Key unavailable';
     el.classList.toggle('bad', s.on && !s.registered);
     if (s.on && s.error) el.title = s.error; else el.removeAttribute('title');
@@ -479,15 +479,7 @@ Views.settings = (() => {
       await App.call('helper.softDraw', soft.checked).catch(() => {});
       UI.toast('Restart Dead Orbit', soft.checked ? 'It draws without the graphics card after a restart.' : 'It uses the graphics card again after a restart.');
     });
-    UI.holoSelect(root.querySelector('#hp-key'), {
-      options: HELPER_KEYS.map(([value, label]) => ({ value, label })),
-      value: p.helperKey || HELPER_KEYS[0][0],
-      onChange: async (v) => {
-        await save({ helperKey: v });
-        const s = await App.call('helper.status').catch(() => null);
-        if (s && s.on && !s.registered) UI.toast('Hotkey taken', s.error || 'Another program uses that key. Pick a different one.', 'error');
-      },
-    });
+    if (!paintHelper.on) { paintHelper.on = true; window.orbit.on('hotkeys', () => paintHelper()); }
     const op = root.querySelector('#hp-op');
     op.addEventListener('input', () => { root.querySelector('#hp-op-v').textContent = pctLabel(+op.value); });
     op.addEventListener('change', () => save({ helperOpacity: +op.value }));

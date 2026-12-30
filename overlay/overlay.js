@@ -338,7 +338,7 @@
     if (c.nav !== false && !target && (status.state === 'connected' || spot)) {
       const hk = String(prefs.helperKey || '').replace(/Control/g, 'Ctrl').replace(/CapsLock|Capslock/g, 'Caps Lock');
       out.push(card('hint', 'Directions', 'no destination',
-        `<div>${hk ? `Press <b>${esc(hk)}</b> for Dead Orbit's helper and say` : "Ask Dead Orbit's AI (Ctrl+J in the app)"} <b>"take me to …"</b> a place on a planet or moon.</div>` +
+        `<div>${hk ? `Press <b>${esc(hk)}</b> for Dead Orbit's helper and say` : "Ask Dead Orbit's AI (in its AI chat)"} <b>"take me to …"</b> a place on a planet or moon.</div>` +
         (spot ? '' : '<div class="dim">Then type /showlocation in chat so it knows where you are.</div>')));
     }
     // quantum travel
@@ -504,7 +504,7 @@
     el.textContent = (n && n.text) || '';
     el.hidden = !el.textContent;
     clearTimeout(noteT);
-    noteT = setTimeout(() => { el.hidden = true; }, 2200);
+    noteT = setTimeout(() => { el.hidden = true; }, Math.min(20000, (n && n.ms) || 2200));
   });
   o.on('overlay-adjust', (m) => {
     moving = m && m.id ? m : null;

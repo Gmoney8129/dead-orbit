@@ -162,7 +162,7 @@ window.OverlayLook = (() => {
         <input class="holo" id="ol-pname" maxlength="24" placeholder="Name your own, e.g. Night raid" value="${esc(draft)}">
         <button class="btn-secondary" id="ol-psave">Save as a profile</button>
         ${ready.length ? `<span class="hint">Ready-made:</span>${ready.map(([id, n]) => `<button class="mn-chip nv-sm" data-olpreset="${id}">+ ${n}</button>`).join('')}` : ''}
-        <label class="field ol-corner"><span class="label">Next profile key</span><select class="holo" id="ol-pkey">${(P.cardKeyChoices || []).map((c) => `<option value="${esc(c)}" ${(P.cardKeys || {}).profile === c ? 'selected' : ''}>${esc(keyName(c))}</option>`).join('')}</select></label>
+        <label class="field ol-corner"><span class="label">Next profile key</span>${HotkeysUI.button('profile')}</label>
       </div>
       <p class="hint">To make your own: switch on the cards you want above, type a name and save. Saving with the same name again updates that profile.</p>`;
     if (held) { const n = body.querySelector(held); if (n) n.focus({ preventScroll: true }); }
@@ -367,7 +367,6 @@ window.OverlayLook = (() => {
       else if (t.id === 'ol-size') save(lookPatch({ size: +t.value }), true);
       else if (t.id === 'ol-compact') save(lookPatch({ compact: t.checked }), true);
       else if (t.id === 'ol-corner') save({ corner: t.value }, true);
-      else if (t.id === 'ol-pkey') save({ cardKeys: { profile: t.value } });
     });
   }
 

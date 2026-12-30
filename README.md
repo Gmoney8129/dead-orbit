@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.81.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.82.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.82](#whats-new-in-182): talk to the AI while you play, any key for every hotkey, a 3D map and crew page in the cockpit
 - [What's new in 1.81](#whats-new-in-181): voice alerts no longer skip a shared mission or someone joining
 - [What's new in 1.80](#whats-new-in-180): an enemy ship button, saved spots keep their names and can be renamed
 - [What's new in 1.79](#whats-new-in-179): no "Too low" warnings on bikes and ground vehicles
@@ -100,6 +101,17 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.82
+
+- **Talk to the AI while you play.** Press **Ctrl+Shift+A**, wait for the beep and ask your question. It answers out loud and shows the answer on the overlay for a moment, with the game still in front. Press it again to stop it talking.
+- **Set any hotkey to any key.** **Settings › Hotkeys** lists them all: click one and press the key you want, alone or with Ctrl, Alt or Shift, or a side button of your mouse (Windows). A letter or number on its own only counts while Star Citizen is in front.
+- **Cockpit: a 3D Map.** Stanton, Pyro and Nyx with your ship and your crew's ships as holograms, moving as they fly, and your jump drawn on it. It also shows contract stops in the shortest order, the nearest fuel, repair and clinic, where you last died, and warnings about pirates or quantum snares that the crew sees for an hour. Any spot has a short code you can paste to someone.
+- **Cockpit: a Crew page.** Squads, everyone's ship in 3D with hull and shields, and beacons: ask for medical help, backup or a group, and accept or decline who offers. Sharing your ship is off until you press **Show the crew my ship**, and only your crew sees it.
+- **Cockpit: On foot, Screens and Power pages.** Your character in the armor you wear with health, injuries and whether the air is breathable; a page of ship screens; and power pips, components and shield sides you change from the app. Shield sides need keys set in the game's own Keybindings first.
+- **Damage shows on your ship.** Systems the game reports as damaged or failing glow amber or red on the 3D ship.
+- **Voice alerts for injuries** (how bad and where), and for beacons, offers and warnings from the crew.
+- **Linux: Deck buttons on KDE Wayland.** They can now find the game's window there; install `kdotool` for it. Not tested on every desktop: tell us if it still says Star Citizen isn't in front.
 
 ## What's new in 1.81
 
@@ -776,7 +788,7 @@ Unpack `DeadOrbit-linux-x64.tar.gz`, open a terminal in the `DeadOrbit` folder a
   - Fedora: `sudo dnf install xprop xwininfo xdotool`
   - Arch: `sudo pacman -S xorg-xprop xorg-xwininfo xdotool`
   - openSUSE: `sudo zypper install xprop xwininfo xdotool`
-- **KDE Plasma on Wayland:** also install **`kdotool`** (Arch / CachyOS: `paru -S kdotool`), so the game is found when it runs on Wine's own Wayland driver.
+- **KDE Plasma on Wayland:** also install **`kdotool`** (Arch / CachyOS: `paru -S kdotool`), so the game is found when it runs on Wine's own Wayland driver. The second screen's buttons need it there too.
 - **The game in Borderless or Windowed mode.**
 - **Game not found?** Open **Settings › Star Citizen Folder** and choose your Wine prefix (the folder with `drive_c` in it) or the game's `LIVE` folder. (1.55 and later.)
 - If a tool is missing, **Settings › Game link** says which one. `README-LINUX.txt` in the download has the same instructions.
@@ -870,7 +882,7 @@ The AI runs entirely on your computer with no internet. A small built-in model (
 
 ### In-game helper (Ctrl+Shift+Space)
 
-Ctrl+Shift+Space, even while in a game, pops up a small always-on-top window with the AI and search. The same key, Esc, or clicking back into the game hides it. Change it in **Settings → In-game Helper**: on or off, the hotkey (including Caps Lock), opacity, and whether it hides when you click away.
+Ctrl+Shift+Space, even while in a game, pops up a small always-on-top window with the AI and search. The same key, Esc, or clicking back into the game hides it. Change it in **Settings → In-game Helper**: on or off, the hotkey (any key, see Settings → Hotkeys), opacity, and whether it hides when you click away.
 
 - It is an ordinary window of this app. It never reads, injects into or draws inside a game, so Easy Anti-Cheat has nothing to see.
 - It shows over games in **Borderless** or **Windowed** mode. Nothing can show over exclusive full screen.
@@ -1019,7 +1031,8 @@ Dead Orbit is an unofficial Star Citizen fan app, not affiliated with the Cloud 
 | Ctrl+K | Search everything |
 | Ctrl+J | Open or close Dead Orbit AI |
 | Ctrl+M | Ask the AI out loud (in the AI panel) |
-| Ctrl+Shift+Space | Show or hide the in-game helper (changeable) |
+| Ctrl+Shift+Space | Show or hide the in-game helper |
+| Ctrl+Shift+A | Talk to the AI, also in the game |
 | Ctrl+N | New mission |
 | Ctrl+F | Search the Game Log |
 | F11 | Launch Mode (full-screen countdown) |

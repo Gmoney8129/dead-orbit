@@ -238,7 +238,7 @@ window.Search = (() => {
     box.innerHTML = `<div class="srch-panel" role="dialog" aria-label="Search">
         <div class="srch-bar">${UI.icons.search || ''}<input type="search" placeholder="Search or ask: “where do I sell laranite?”, “how do I craft a P4-AR?”, a ship, part, ore…" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>
         <div class="srch-list"></div>
-        <div class="srch-foot"><span><kbd>↑</kbd><kbd>↓</kbd> pick</span><span><kbd>Enter</kbd> open</span><span><kbd>Ctrl</kbd><kbd>K</kbd> search from anywhere</span><span class="grow"></span><button class="srch-alt srch-askai" type="button">Ask the AI · Ctrl+J</button></div>
+        <div class="srch-foot"><span><kbd>↑</kbd><kbd>↓</kbd> pick</span><span><kbd>Enter</kbd> open</span><span><kbd>${Keys.text('search')}</kbd> search from anywhere</span><span class="grow"></span><button class="srch-alt srch-askai" type="button">Ask the AI · ${Keys.text('chat')}</button></div>
       </div>`;
     document.body.appendChild(box);
     const input = box.querySelector('input');
@@ -345,7 +345,7 @@ window.Search = (() => {
   }
 
   document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); box ? close() : open(); }
+    if (Keys.hit(e, 'search')) { e.preventDefault(); box ? close() : open(); }
   });
 
   // Every name the app knows (ships, parts, ores, commodities, blueprints…), for voice to correct what it heard.

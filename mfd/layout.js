@@ -14,6 +14,7 @@
     ['ship3d', 'ship', '3D ship and shields', 9, 8], ['hull', 'ship', 'Hull', 4, 4], ['shields', 'ship', 'Shields', 4, 4], ['lights', 'ship', 'Warning lights', 8, 3], ['systems', 'ship', 'Systems on and off', 6, 8],
     ['weapons', 'fight', 'Weapons', 7, 7], ['preset', 'fight', 'Weapons preset', 5, 3], ['mode', 'fight', 'Master mode', 4, 3], ['counter', 'fight', 'Countermeasures', 5, 4],
     ['health', 'you', 'Health', 4, 4], ['oxygen', 'you', 'Oxygen', 4, 4], ['food', 'you', 'Food', 4, 4], ['water', 'you', 'Water', 4, 4], ['temp', 'you', 'Body temperature', 4, 4], ['heart', 'you', 'Heart rate', 4, 4], ['outside', 'you', 'Outside', 4, 4], ['rad', 'you', 'Radiation', 4, 4], ['auec', 'you', 'aUEC', 5, 3], ['crime', 'you', 'Crime stat', 4, 3], ['where', 'you', 'Where', 7, 3],
+    ['suit3d', 'you', 'Suit hologram', 6, 11], ['carry', 'you', 'Weapons on you', 7, 7], ['wear', 'you', 'What you wear', 7, 7], ['injuries', 'you', 'Injuries', 7, 5],
     ['clock', 'app', 'Clock', 4, 3], ['status', 'app', 'Status', 6, 5], ['log', 'app', 'Event log', 7, 7],
   ];
   const GROUPS = [['hud', 'From the HUD'], ['fly', 'Flying'], ['ship', 'Ship'], ['fight', 'Combat'], ['you', 'You'], ['app', 'Dead Orbit'], ['key', 'Game buttons']];
@@ -143,6 +144,7 @@
         const left = k.ends_at ? (k.ends_at - Date.now()) / 1000 : 0;
         return `<div class="my-name">${esc(k.title || 'Contract')}</div><div class="sub">${esc((k.objective && k.objective.text) || '')}</div>` + row('Progress', `${k.done || 0} / ${k.total || 0}`) + (left > 0 ? row('Time left', time(left)) : '');
       },
+      suit3d: () => h.foot.parts.suit(c.gear, c.frame && c.frame.actor), carry: () => h.foot.parts.carry(c.gear), wear: () => h.foot.parts.wear(c.gear), injuries: () => h.foot.parts.injuries(c.gear),
       ship3d: () => (c.v ? h.holo(c.v) : none('Not in a ship')),
       counter: () => { const l = (c.frame && c.frame.weapons && c.frame.weapons.countermeasures) || []; return l.map((x) => row(esc(words(x.type) || 'Countermeasure'), n0(x.amount || 0))).join('') || none('None reported'); },
     };
@@ -156,7 +158,7 @@
     function fit(e) {
       const sig = e.box.clientWidth + 'x' + e.box.clientHeight + '|' + e.html.replace(/[\d.,:%]+/g, '0').length;
       if (e.sig === sig || !e.box.clientHeight) return; e.sig = sig;
-      if (e.id === 'ship3d' || isKey(e.id)) { e.inn.style.zoom = ''; return; }
+      if (e.id === 'ship3d' || e.id === 'suit3d' || isKey(e.id)) { e.inn.style.zoom = ''; return; }
       const ok = (z) => { e.inn.style.zoom = z; return e.inn.getBoundingClientRect().height <= e.box.clientHeight + 1 && e.inn.scrollWidth <= e.inn.clientWidth + 1; };
       if (narrow()) { e.inn.style.zoom = ''; return; }
       const best = () => { let a = 0.5, b = 2.8; for (let k = 0; k < 6; k++) { const m = (a + b) / 2; if (ok(m)) a = m; else b = m; } return a; };
@@ -182,6 +184,7 @@
         fit(e);
       });
       if (els.has('ship3d') && c.v) h.show3d(els.get('ship3d').inn, 'my', c.v);
+      if (els.has('suit3d')) h.foot.show(els.get('suit3d').inn, 'my', c.gear);
       const hint = grid.querySelector('.my-empty');
       if (items.length || editing) { if (hint) hint.remove(); } else if (!hint) grid.insertAdjacentHTML('beforeend', `<div class="my-empty"><b>Your own page</b><p>Put anything the HUD shows on it, every reading, the 3D ship and the game’s buttons, wherever you want. Start from one of these or from nothing.</p>${presetBtns()}<button type="button" data-my="edit">Start empty</button></div>`);
     }

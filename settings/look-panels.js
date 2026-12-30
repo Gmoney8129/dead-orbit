@@ -68,13 +68,13 @@ window.LookPanels = (() => {
   }
 
   // Spoken alerts (src/ui/shared/alert-voice.js)
-  const VOICE_KINDS = [['flight', 'Flight warnings', 'pull up, hull, shields, oxygen, quantum exit in 10 s, arrived (needs the Game link)'], ['modes', 'SCM and NAV mode', 'when you switch between them (needs the Game link)'], ['zones', 'Armistice zones', 'when you enter and leave one'], ['needs', 'Health, food and water', 'health under 30%, food or water down to 25% (needs the Game link)'], ['missions', 'Mission countdowns', 'and ten to one in Launch mode'], ['sos', 'SOS calls', ''], ['messages', 'Crew messages', 'announcements, requests and challenges too'], ['social', 'Party and friends', 'joins, leaves and invites, friend requests, shared missions'], ['timers', 'Refinery and Executive Hangar', '']];
+  const VOICE_KINDS = [['flight', 'Flight warnings', 'pull up, hull, shields, oxygen, quantum exit in 10 s, arrived (needs the Game link)'], ['modes', 'SCM and NAV mode', 'when you switch between them (needs the Game link)'], ['zones', 'Armistice zones', 'when you enter and leave one'], ['needs', 'Health, food and water', 'health under 30%, food or water down to 25% (needs the Game link)'], ['injuries', 'Injuries', 'the tier and where: "Tier two injury. Left arm."'], ['missions', 'Mission countdowns', 'and ten to one in Launch mode'], ['sos', 'SOS calls', ''], ['messages', 'Crew messages', 'announcements, requests and challenges too'], ['social', 'Party and friends', 'joins, leaves and invites, friend requests, shared missions, beacons and warnings from the crew'], ['timers', 'Refinery and Executive Hangar', '']];
   const VOICE_SETS = [['Ship AI', 'Ship AI', 'm'], ['American men', 'American', 'm'], ['British men', 'British', 'm'], ['American women', 'American', 'f'], ['British women', 'British', 'f']].map(([label, accent, sex]) => [label, (x) => x[2] === accent && x[3] === sex]);
   const myVoice = () => ({ on: false, muted: false, who: 'emma', vol: 0.9, off: [], ...(App.S.prefs.voice || {}) });
   function voiceRows(p) {
     const v = { on: false, who: 'emma', vol: 0.9, off: [], ...(p.voice || {}) }, web = App.S.boot.platform === 'web', donor = LookOptions.levelOf(App.S.me) > 0;
     const tick = '<span class="box"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span>';
-    const key = web ? '' : ' or Ctrl+Shift+M in game';
+    const key = web ? '' : ` or ${Keys.text('mute')} in game`;
     return `<div class="label" style="margin:16px 0 8px">Voice alerts</div>
       <label class="chk"><input type="checkbox" id="va-on" ${v.on ? 'checked' : ''}>${tick}Say alerts out loud</label>
       <p class="hint" style="margin:4px 0 0 28px">To mute them for a while: the speaker in the top bar${key}.</p>

@@ -30,7 +30,7 @@ window.QuickBar = (() => {
     if (!box) return;
     const ids = list();
     box.hidden = !ids.length;
-    box.innerHTML = ids.map((id) => { const [l, ic, tip] = ACTIONS[id]; const on = (id === 'sos' && state.sos) || (id === 'share' && state.share); return `<button class="qb-btn qb-${id} ${on ? 'on' : ''}" data-qb="${id}" title="${esc(tip)}"><i>${ic}</i><span>${esc(l)}</span></button>`; }).join('');
+    box.innerHTML = ids.map((id) => { const [l, ic, tip] = ACTIONS[id]; const on = (id === 'sos' && state.sos) || (id === 'share' && state.share); return `<button class="qb-btn qb-${id} ${on ? 'on' : ''}" data-qb="${id}" title="${esc(Keys.fill(tip))}"><i>${ic}</i><span>${esc(l)}</span></button>`; }).join('');
   }
   function paint() { paintButtons(); refreshState(); }
 

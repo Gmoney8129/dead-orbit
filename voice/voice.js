@@ -52,7 +52,8 @@ window.Voice = (() => {
 
   // Record until `stop()` or a quiet moment after speech. Resolves with 16 kHz samples.
   // onLevel(0..1) is called while recording, for a level meter.
-  async function listen({ onLevel = () => {}, maxMs = 15000, quietMs = 1300 } = {}) {
+  // beep: a short rising tone when it starts and a falling one when it stops (nobody looks at this window).
+  async function listen({ onLevel = () => {}, maxMs = 15000, quietMs = 1300, beep = false } = {}) {
     if (rec) throw new Error('Already listening.');
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -71,14 +72,17 @@ window.Voice = (() => {
       const rms = Math.sqrt(sum / d.length);
       onLevel(Math.min(1, rms * 12));
       const now = performance.now();
+      if (beep && now - started < 350) return; // that is our own tone in the microphone
       if (rms > 0.02) { heard = true; quietSince = 0; } else if (heard && !quietSince) quietSince = now;
       if ((heard && quietSince && now - quietSince > quietMs) || now - started > maxMs || (!heard && now - started > 7000)) done();
     };
     src.connect(node);
     node.connect(ctx.destination);
     rec = { stop: () => done() };
+    if (beep) tone(ctx, 620, 930);
     await finished;
     node.disconnect(); src.disconnect();
+    if (beep) { tone(ctx, 780, 520); await new Promise((r) => setTimeout(r, 170)); }
     stream.getTracks().forEach((tr) => tr.stop());
     const rate = ctx.sampleRate;
     ctx.close().catch(() => {});
@@ -87,6 +91,14 @@ window.Voice = (() => {
     let o = 0;
     for (const c of chunks) { all.set(c, o); o += c.length; }
     return { samples: rate === RATE ? all : await resample(all, rate), heard };
+  }
+  function tone(ctx, from, to) {
+    try {
+      const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.setValueAtTime(from, t); o.frequency.linearRampToValueAtTime(to, t + 0.12);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.12, t + 0.02); g.gain.linearRampToValueAtTime(0, t + 0.15);
+      o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.16);
+    } catch {}
   }
   const stop = () => rec && rec.stop();
   const listening = () => !!rec;

@@ -496,7 +496,7 @@ window.App = (() => {
   const SHORT = { '@search': 'Search', '@ai': 'AI', crew: 'Crew', setup: 'New', launch: 'Launch', challenges: 'Duels', gamelog: 'Log', bugs: 'Bugs' };
   const shortName = (id) => SHORT[id] || (TABS.find(([t]) => t === id) || [0, id])[1];
   function paintRail() {
-    $('#rail').innerHTML = RAIL.filter((r) => !r || shown(r[0])).map((r) =>
+    $('#rail').innerHTML = RAIL.map((r) => r && [r[0], Keys.fill(r[1]), r[2]]).filter((r) => !r || shown(r[0])).map((r) =>
       !r ? '<div class="spacer"></div>'
         : r[0][0] === '@' ? `<button class="rail-btn rail-${r[0].slice(1)}">${r[2]}<span class="tip">${r[1]}</span><span class="rl">${shortName(r[0])}</span></button>`
         : `<button class="rail-btn" data-go="${r[0]}">${r[2]}<span class="tip">${r[1]}</span><span class="rl">${shortName(r[0])}</span></button>`
@@ -763,11 +763,14 @@ window.App = (() => {
     // Someone's heartbeat arrived (or ours changed): refresh the dots, not the whole screen.
     window.orbit.on('presence', refreshPresence);
     setInterval(refreshPresence, 30e3); // others drop to offline when their heartbeat goes stale
+    // the hotkeys set on this PC (Settings › Hotkeys), here and in every tooltip
+    const gotKeys = (l) => { Keys.use(l); paintRail(); };
+    call('game.hotkeys').then(gotKeys).catch(() => {}); window.orbit.on('hotkeys', gotKeys);
     document.addEventListener('keydown', (e) => {
       if (e.target.matches('input, textarea')) return;
       if (e.key === 'Escape' && Launch.isOpen()) Launch.close();
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') { e.preventDefault(); go('setup'); }
-      if (e.key === 'F11') { e.preventDefault(); go('launch'); }
+      if (Keys.hit(e, 'setup')) { e.preventDefault(); go('setup'); }
+      if (Keys.hit(e, 'launch')) { e.preventDefault(); go('launch'); }
     });
   }
 

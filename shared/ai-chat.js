@@ -50,7 +50,7 @@ window.AIChat = (() => {
       <div class="aic-vnote" aria-live="polite" hidden></div>
       <form class="aic-form">
         <textarea rows="1" placeholder="${V() && V().supported() ? 'Ask a question or tap the mic…' : 'Ask about a ship, part, ore, blueprint, commodity or Wikelo…'}" spellcheck="false"></textarea>
-        ${V() && V().supported() ? `<button type="button" class="aic-mic" data-act="mic" title="Ask with your voice (Ctrl+M)" aria-label="Ask with your voice">${MIC}</button>` : ''}
+        ${V() && V().supported() ? `<button type="button" class="aic-mic" data-act="mic" title="Ask with your voice (${Keys.text('mic')})" aria-label="Ask with your voice">${MIC}</button>` : ''}
         <button type="submit" class="aic-send" title="Ask (Enter)">${UI.icons.send || '➤'}</button>
       </form>`;
     document.body.appendChild(panel);
@@ -58,7 +58,7 @@ window.AIChat = (() => {
     panel.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); send(input.value); });
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input.value); }
-      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'm') { e.preventDefault(); mic(); }
+      else if (Keys.hit(e, 'mic')) { e.preventDefault(); mic(); }
       else if (e.key === 'Escape') { e.preventDefault(); close(); }
       else if (e.key === 'ArrowUp' && !input.value) { const mine = msgs.filter((m) => m.who === 'me'); if (mine.length) { e.preventDefault(); input.value = mine[mine.length - 1].text; } }
     });
@@ -117,33 +117,39 @@ window.AIChat = (() => {
 
   // Ask with the voice: record until a moment of quiet (or a second click), turn it into
   // text on this device, then ask it like a typed question.
-  async function mic() {
-    const v = V(), btn = panel && panel.querySelector('.aic-mic');
-    if (!v || !btn) return;
+  // tell(state, text): asked with the talk key from inside the game (talk()): beeps, and says how it goes.
+  async function mic(tell) {
+    const v = V(), btn = panel && panel.querySelector('.aic-mic'), hot = typeof tell === 'function', on = hot ? tell : () => {};
+    if (!v || !btn) return on('error', 'There is no microphone here.');
     if (v.listening()) { v.stop(); return; }
     if (busy || btn.classList.contains('busy')) return;
+    if (hot && saying >= 0) { v.hush(); return on('quiet'); } // the key while it talks: enough heard
     v.hush();
     v.load().catch(() => {}); // get the model ready while you talk
     if (speakOn()) v.warm();
     btn.classList.add('on');
     note('Listening… ask your question (it stops when you stop talking).', true);
+    on('listening');
     try {
-      const { samples, heard } = await v.listen({ onLevel: (l) => btn.style.setProperty('--lvl', l.toFixed(2)) });
+      const { samples, heard } = await v.listen({ beep: hot, onLevel: (l) => btn.style.setProperty('--lvl', l.toFixed(2)) });
       btn.classList.remove('on');
       btn.style.removeProperty('--lvl');
-      if (!heard) { note('I didn’t hear anything. Check your microphone and try again.'); return; }
+      if (!heard) { note('I didn’t hear anything. Check your microphone and try again.'); return on('error', 'I didn’t hear anything'); }
+      on('thinking');
       btn.classList.add('busy');
       note('Working out what you said…', true);
       const heardText = await v.transcribe(samples, (s) => note(s, true));
       const text = v.fix(heardText, window.Search && Search.names ? Search.names() : []);
-      if (!text) { note('I couldn’t make that out. Try again, a little closer to the mic.'); return; }
+      if (!text) { note('I couldn’t make that out. Try again, a little closer to the mic.'); return on('error', 'I couldn’t make that out: try again'); }
+      on('asked', text);
       note('');
-      ask(text, null, null, true);
+      ask(text, null, null, true, on);
     } catch (e) {
       const blocked = e && /NotAllowed|Permission|denied/i.test(e.name + ' ' + e.message);
       const none = e && /NotFound|DevicesNotFound/i.test(e.name);
-      note(blocked ? (document.body.classList.contains('web') ? 'The microphone is blocked. Allow it for this app in your browser or phone settings.' : 'The microphone is blocked. Allow desktop apps to use it in Windows Settings → Privacy & security → Microphone.')
-        : none ? 'No microphone found.' : 'Voice didn’t work: ' + ((e && e.message) || e));
+      const why = blocked ? (document.body.classList.contains('web') ? 'The microphone is blocked. Allow it for this app in your browser or phone settings.' : 'The microphone is blocked. Allow desktop apps to use it in Windows Settings → Privacy & security → Microphone.')
+        : none ? 'No microphone found.' : 'Voice didn’t work: ' + ((e && e.message) || e);
+      note(why); on('error', why);
     } finally {
       btn.classList.remove('on', 'busy');
       btn.style.removeProperty('--lvl');
@@ -166,7 +172,7 @@ window.AIChat = (() => {
   }
 
   // forced: a result picked from "also matched", asked about with the last question's intent.
-  async function ask(q, forced, intent, spoken) {
+  async function ask(q, forced, intent, spoken, on) {
     busy = true;
     msgs.push({ who: 'me', text: q });
     msgs.push({ who: 'ai', wait: true });
@@ -181,6 +187,7 @@ window.AIChat = (() => {
     if (a.hit) last = a.base || a.hit;
     busy = false;
     paint();
+    if (on && V()) on('answer', V().toSpeech(a.html));
     if (spoken && speakOn() && V()) V().say(a.html, sayState(msgs.length - 1));
   }
 
@@ -193,7 +200,7 @@ window.AIChat = (() => {
       log.innerHTML = `<div class="aic-hello">
           <div class="aic-big">${UI.icons.ai || ''}</div>
           <p>${Assistant.HELP}</p>
-          ${panel.querySelector('.aic-mic') ? `<p class="aic-vhelp">${MIC} Tap the mic${document.body.classList.contains('web') ? '' : ' (or Ctrl+M)'} and ask out loud: it stops when you stop talking, and reads the answer back. Your voice is turned into text on this device and never sent anywhere.</p>` : ''}
+          ${panel.querySelector('.aic-mic') ? `<p class="aic-vhelp">${MIC} Tap the mic${document.body.classList.contains('web') ? '' : ` (or ${Keys.text('mic')})`} and ask out loud: it stops when you stop talking, and reads the answer back. Your voice is turned into text on this device and never sent anywhere.</p>` : ''}
           <div class="aic-sugs">${SUGGEST.map((s) => `<button class="aic-sug" data-ask="${esc(s)}">${esc(s)}</button>`).join('')}</div>
         </div>`;
       return;
@@ -230,9 +237,9 @@ window.AIChat = (() => {
   }
 
   document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') { e.preventDefault(); toggle(); }
+    if (Keys.hit(e, 'chat')) { e.preventDefault(); toggle(); }
     else if (e.key === 'Escape' && panel && panel.classList.contains('in') && !document.querySelector('.srch')) close();
   });
 
-  return { open, close, toggle };
+  return { open, close, toggle, talk: (tell) => mic(tell) };
 })();

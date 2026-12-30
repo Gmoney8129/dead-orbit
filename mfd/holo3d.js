@@ -14,12 +14,15 @@ ${body}`;
 precision highp float;
 in vec3 vPos, vAt; out vec4 o; uniform vec3 uCol, uHull; uniform float uTime, uLine, uPulse, uSolid, uNew, uBlow, uGrain;
 uniform int uMarks; uniform vec4 uMark[24]; uniform float uHeat[24]; // where it was hit: place and size, how hot it still is
+uniform int uIlls; uniform vec4 uIll[40]; uniform vec4 uIllCol[40]; // systems in trouble: place and size, color and strength
+vec4 ill() { vec4 a = vec4(0.0); for (int i = 0; i < uIlls; i++) { float d = distance(vAt, uIll[i].xyz) / uIll[i].w; if (d < 1.0) { float k = (1.0 - d * d) * uIllCol[i].w; if (k > a.w) a = vec4(uIllCol[i].rgb, k); } } return a; }
 float h3(vec3 p) { return fract(sin(dot(floor(p), vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 void main() {
   float burn = 0.0;
   if (uBlow > 0.0) { float n = h3(vAt * uGrain) * 0.6 + h3(vAt * uGrain * 3.1) * 0.4, cut = uBlow * 1.12; if (n < cut) discard; burn = 1.0 - smoothstep(0.0, 0.16, n - cut); } // blowing up: it burns away
   float scan = 0.86 + 0.14 * sin(gl_FragCoord.y * 1.3 - uTime * 4.0);
-  if (uLine > 0.0) { o = vec4(mix(uCol, vec3(1.0), 0.35) * uLine * scan * uPulse, uLine); return; }
+  vec4 sick = uIlls > 0 ? ill() : vec4(0.0);
+  if (uLine > 0.0) { o = vec4(mix(mix(uCol, vec3(1.0), 0.35), sick.rgb, min(1.0, sick.a * 1.6)) * uLine * scan * uPulse, uLine); return; }
   vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
   float rim = 1.0 - abs(n.z), light = max(0.0, dot(n, normalize(vec3(-0.35, 0.8, 0.5))));
   if (uSolid > 0.0) { // the close-up view: plainer light, so shapes and panels read clearly
@@ -27,10 +30,11 @@ void main() {
     float shine = pow(max(0.0, dot(n, normalize(vec3(-0.25, 0.42, 0.87)))), 40.0);
     vec3 c = mix(uHull, uCol, uNew * 0.75) * (0.08 + 0.62 * key + 0.16 * fill + 0.36 * abs(n.z)) + uCol * (0.05 + 0.10 * low + 0.34 * pow(rim, 3.0)) + vec3(0.16) * shine + uCol * uNew * 0.35;
     for (int i = 0; i < uMarks; i++) { float d = distance(vAt, uMark[i].xyz) / uMark[i].w; if (d < 1.0) { float k = 1.0 - d; c = mix(c, vec3(0.02, 0.02, 0.025), smoothstep(0.0, 0.55, k) * 0.86) + vec3(1.0, 0.42, 0.10) * k * k * uHeat[i] * 1.7; } }
+    c = mix(c, sick.rgb * (0.35 + 0.75 * key + 0.35 * abs(n.z)), min(0.92, sick.a * 1.3));
     o = vec4(c + vec3(1.0, 0.45, 0.12) * burn * 1.6, 1.0); return;
   }
   float s = (0.10 + 0.34 * light + 0.75 * pow(rim, 2.4)) * scan * uPulse;
-  o = vec4(uCol * s + vec3(pow(rim, 5.0) * 0.25), 0.88);
+  o = vec4(mix(uCol, sick.rgb, min(1.0, sick.a * 1.5)) * (s + sick.a * 0.35) + vec3(pow(rim, 5.0) * 0.25), 0.88);
 }`;
   const SHIELD_V = VS('layout(location=0) in vec3 aDir; layout(location=1) in vec3 aBary; out vec3 vDir, vBary, vN; void main() { vDir = aDir; vBary = aBary; vN = normalize(uRot * (aDir / uSize)); gl_Position = place(aDir * uSize); }', 'uniform vec3 uSize;');
   const SHIELD_F = `#version 300 es
@@ -187,7 +191,7 @@ void main() {
     const poke = (ms = 0) => { dirty = true; if (ms) busyTill = Math.max(busyTill, performance.now() + ms); clearTimeout(nap); nap = 0; if (!raf && !lost) raf = requestAnimationFrame(draw); };
     // turning by itself: it sleeps until the next frame is due, instead of asking for every one the monitor has
     const later = (ms) => { if (ms < 9) { raf = requestAnimationFrame(draw); return; } clearTimeout(nap); nap = setTimeout(() => { nap = 0; if (!raf) raf = requestAnimationFrame(draw); }, ms - 7); };
-    let marks = [], blow = 0, aiming = false, hotDoor = null, seen = null, hull0 = null;
+    let ills = [], marks = [], blow = 0, aiming = false, hotDoor = null, seen = null, hull0 = null;
     const YAW = opts.above ? 0 : -0.7, PITCH = opts.above ? 1.12 : 0.38;
     let yaw = YAW, pitch = PITCH, zoom = 1, zoomTo = 1, move = [0, 0], spin = true, shield = true, partsOn = true, freeUntil = 0;
     const fingers = new Map(); let pinch = null, elsewhere = 0;
@@ -316,7 +320,11 @@ void main() {
         }
       };
       common(a); gl.uniform3fv(a.u.uCol, c);
-      gl.uniform1f(a.u.uBlow, blow); gl.uniform1f(a.u.uGrain, 26 / wide); gl.uniform1i(a.u.uMarks, marks.length);
+      gl.uniform1f(a.u.uBlow, blow); gl.uniform1f(a.u.uGrain, 26 / wide); gl.uniform1i(a.u.uMarks, marks.length); gl.uniform1i(a.u.uIlls, ills.length);
+      if (ills.length) { // amber steady, red beating
+        gl.uniform4fv(a.u.uIll, ills.flatMap((k) => [k.p[0] - ship.mid[0], k.p[1] - ship.mid[1], k.p[2] - ship.mid[2], wide * 0.13]));
+        gl.uniform4fv(a.u.uIllCol, ills.flatMap((k) => [...((S.col && S.col[k.bad ? 2 : 1]) || (k.bad ? [1, 0.3, 0.3] : [1, 0.7, 0.2])), k.bad && !still ? 0.75 + 0.25 * Math.sin(t * 6) : 0.85]));
+      }
       if (marks.length) { gl.uniform4fv(a.u.uMark, marks.flatMap((k) => [...k.p, k.r])); gl.uniform1fv(a.u.uHeat, marks.map((k) => k.heat)); }
       gl.uniform1f(a.u.uPulse, hull != null && hull < 0.25 && !still ? 0.75 + 0.25 * Math.sin(t * 7) : 1); gl.uniform1f(a.u.uLine, 0); gl.uniform1f(a.u.uSolid, opts.solid || opts.clear ? 1 : 0);
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1); gl.disable(gl.BLEND); each((x) => { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, x.tb); gl.drawElements(gl.TRIANGLES, x.idx.length, gl.UNSIGNED_INT, 0); }); gl.disable(gl.POLYGON_OFFSET_FILL);
@@ -387,13 +395,15 @@ void main() {
       document.addEventListener('visibilitychange', () => poke());
     }
     const api = {
-      load(buf) { raw = buf ? unpack(buf) : null; S.faces = []; fitted = []; doors.clear(); marks = []; blow = 0; hotDoor = null; if (raw && ready) upload(raw); else if (!raw) ship = null; },
+      load(buf) { raw = buf ? unpack(buf) : null; S.faces = []; fitted = []; doors.clear(); marks = []; ills = []; blow = 0; hotDoor = null; if (raw && ready) upload(raw); else if (!raw) ship = null; },
       // faces: 1 (a bubble), 2 (front, back) or 4 (front, back, left, right) levels 0..1; any other count: one bubble
       set({ faces = [], level = null, hull = null, colors = null }) {
         const f = [0, 1, 2, 4].includes(faces.length) ? faces.slice() : level != null ? [level] : [];
         if (f.length === S.faces.length) f.forEach((x, i) => { if (S.faces[i] - x > 0.02) S.hit[i] = 1; });
         S.faces = f; S.hull = hull; if (colors) S.col = colors;
       },
+      // systems in trouble: [{ p: [x, y, z] in the ship's metres, bad: red, not amber }]
+      ills(list) { ills = (list || []).slice(0, 40); },
       zoomBy(f) { zoomAt(f); }, reset,
       // ---- parts on the ship. has(key): is its shape here; shape(key, buf | null): give it; put([{ key, m, fresh }]): where they go
       has: (key) => models.has(key),

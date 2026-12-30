@@ -4,7 +4,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const key = new URLSearchParams(location.search).get('k') || '';
   const NG = window.NavGuide, NT = window.NavTime;
-  const PAGES = [['deck', 'Deck'], ['flight', 'Flight'], ['power', 'Power'], ['ship', 'Ship'], ['combat', 'Combat'], ['vitals', 'On foot'], ['route', 'GPS'], ['pins', 'Mining'], ['contract', 'Contract'], ['crew', 'Crew']];
+  const PAGES = [['deck', 'Deck'], ['screens', 'Screens'], ['map', 'Map'], ['crew', 'Crew'], ['flight', 'Flight'], ['power', 'Power'], ['ship', 'Ship'], ['combat', 'Combat'], ['vitals', 'On foot'], ['route', 'GPS'], ['pins', 'Mining'], ['contract', 'Contract']];
   // a window opened for one page (right-click a tab, or Dead Orbit's cockpit window) starts on it
   const askedPage = new URLSearchParams(location.search).get('page');
   const isMy = (p) => /^my[1-4]$/.test(p); // the pages you put together (layout.js)
@@ -14,6 +14,8 @@
   let frame = null, status = {}, target = null, conn = false;
   let buttons = null; // the buttons, when they're on in Dead Orbit
   let favorites = null; // the Deck's own group, the same on every screen (null: never picked)
+  let gear = null; // what you wear and carry, and your injuries (Game.log)
+  let keyNote = ['', false], keyNoteT = null; // why a press did nothing, on the pages with buttons
   let pins = []; // minerals pinned in Dead Orbit (Mining › Cheat sheet), the same as over the game
   const track = NG.tracker();
 
@@ -42,7 +44,7 @@
   const ICON_OF = [[/speed/i, 'speed'], [/heading|head$|compass|turn/i, 'compass'], [/ground|altitude/i, 'alt'], [/vertical/i, 'vs'], [/^g$/i, 'g'], [/boost/i, 'bolt'], [/hydrogen/i, 'drop'],
     [/quantum/i, 'star'], [/^shields?$/i, 'shields'], [/hull/i, 'shield'], [/power|systems/i, 'power'], [/weapon|preset|decoy|noise|countermeasure|master|operator/i, 'aim'], [/health|heart/i, 'heart'],
     [/oxygen/i, 'air'], [/food/i, 'food'], [/water/i, 'drop'], [/temperature|outside/i, 'temp'], [/radiation|warning|crime/i, 'warn'], [/auec/i, 'money'], [/where|spot/i, 'pin'], [/distance|directions|eta/i, 'route'],
-    [/contract|objective|progress/i, 'doc'], [/time/i, 'clock'], [/crew|sos/i, 'crew'], [/log/i, 'log'], [/^ship$/i, 'ship'], [/modes/i, 'modes'], [/status/i, 'status'], [/timer/i, 'clock']];
+    [/contract|objective|progress/i, 'doc'], [/time/i, 'clock'], [/crew|sos/i, 'crew'], [/log/i, 'log'], [/^ship$/i, 'ship'], [/modes/i, 'modes'], [/status/i, 'status'], [/timer/i, 'clock'], [/^vitals$|injur/i, 'heart'], [/around you/i, 'temp'], [/wearing/i, 'shield'], [/emote/i, 'crew']];
   const icon = (title) => { const m = ICON_OF.find(([re]) => re.test(title)); return m ? `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[m[1]]}</svg>` : ''; };
   const tile = (title, body, cls = '') => `<div class="tile ${cls}"><h3>${icon(title)}${esc(title)}</h3>${body}</div>`;
   const bar = (f) => (f == null ? '' : `<div class="bar ${f < 0.15 ? 'bad' : f < 0.35 ? 'warn' : ''}"><b style="width:${Math.max(0, Math.min(1, f)) * 100}%"></b></div>`);
@@ -91,7 +93,12 @@
     const m = model = { id, buf: null, faces: 0 };
     fetch(`ship-model?k=${encodeURIComponent(key)}&cls=${encodeURIComponent(v.class_name || '')}&name=${encodeURIComponent(v.name || '')}`)
       .then((r) => { m.faces = +(r.headers && r.headers.get('X-Shield-Faces')) || 0; return r.status === 200 ? r.arrayBuffer() : null; })
-      .then((b) => { if (b && model === m) { Holo3D.unpack(b); m.buf = b; draw(); } })
+      .then((b) => {
+        if (!b && model === m) { m.none = true; soon(); }
+        if (!b || model !== m) return null;
+        Holo3D.unpack(b); m.buf = b; draw();
+        return fetch(`ship-places?k=${encodeURIComponent(key)}&cls=${encodeURIComponent(v.class_name || '')}&name=${encodeURIComponent(v.name || '')}`).then((r) => (r.ok ? r.json() : null)).then((p) => { m.places = p; }).catch(() => {});
+      })
       .catch(() => { setTimeout(() => { if (model === m && !m.buf) model = { id: '', buf: null, faces: 0 }; }, 30000); }); // asked again later
   }
   // The shield's levels, side by side the way this ship's shield is built: most ships have one bubble, big
@@ -126,13 +133,17 @@
       if (!h) { views.off = true; return draw(); } // no WebGL here: the picture
       w = views[where] = { c, h, id: '' };
     }
-    if (w.c.parentNode !== at) at.append(w.c);
-    if (w.id !== model.id) { w.id = model.id; w.h.load(model.buf); }
+    if (w.c.parentNode !== at) at.replaceChildren(w.c);
+    if (w.id !== model.id) { w.id = model.id; w.ill = ''; w.h.load(model.buf); }
+    const l = v.lights || {}, sick = MfdPower.TROUBLE.map(([k]) => [k, MfdPower.trouble(l[k])]).filter(([, t]) => t), ill = sick.join() + (model.places ? 1 : 0);
+    if (w.ill !== ill) { w.ill = ill; w.h.ills(sick.flatMap(([k, t]) => ((model.places && model.places[k]) || []).map((p) => ({ p, bad: t === 'bad' })))); }
     w.h.set({ faces: shieldFaces(v), level: shieldLevel(v), hull: v.health, colors: lookColors() });
   }
   // changes only what differs, so the 3D view stays in place (and can be turned by hand) between readings
+  const PRESSED = ['busy', 'done', 'fail'];
   function patch(old, now) {
     for (const a of [...old.attributes]) if (!now.hasAttribute(a.name)) old.removeAttribute(a.name);
+    for (const c of PRESSED) if (old.classList.contains(c) && (old.dataset.key || old.dataset.pips)) now.classList.add(c); // a press being shown stays shown
     for (const a of now.attributes) if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value);
     if (old.classList.contains('gl')) return;
     patchIn(old, now);
@@ -173,15 +184,15 @@
     if (three()) {
       return `<div class="holo three ${small ? 'small' : ''}"><div class="gl"></div>
       <div class="hv"><b>${pct(hull)}</b><small>hull</small></div>
-      ${faces.length ? `<div class="hs"><b>${pct(shieldLevel(v))}</b><small>shields</small></div>` : ''}
+      ${faces.length ? `<div class="hs"><b>${pct(shieldLevel(v))}</b><small>shields</small></div>` : ''}${MfdPower.illHtml(v)}
       ${small ? '' : '<i class="credit">Ship shape from your game files · © Cloud Imperium</i>'}
     </div>`;
     }
     return `<div class="holo ${small ? 'small' : ''} ${hull != null && hull < 0.25 ? 'crit' : hull != null && hull < 0.5 ? 'hurt' : ''}">
       <svg class="bubble" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" class="glass"/>${arcs}</svg>
-      <div class="stage">${p ? `<img src="ship-pics/${esc(p[0])}" alt="" draggable="false">` : `<svg class="noship" viewBox="0 0 24 24">${ICONS.ship}</svg>`}</div>
+      <div class="stage">${p ? `<img src="ship-pics/${esc(p[0])}" alt="" draggable="false">` : model.none || !window.Holo3D || views.off ? `<svg class="noship" viewBox="0 0 24 24">${ICONS.ship}</svg>` : '<small class="hload">Reading your ship from the game…</small>'}</div>
       <div class="hv"><b>${pct(hull)}</b><small>hull</small></div>
-      ${faces.length ? `<div class="hs"><b>${pct(shieldLevel(v))}</b><small>shields</small></div>` : ''}
+      ${faces.length ? `<div class="hs"><b>${pct(shieldLevel(v))}</b><small>shields</small></div>` : ''}${MfdPower.illHtml(v)}
       ${p && !small ? '<i class="credit">Picture: Star Citizen Wiki · © Cloud Imperium</i>' : ''}
     </div>`;
   }
@@ -261,41 +272,13 @@
 
   // ---- buttons that press a key in the game (through Dead Orbit, only while the game is the window
   // in front): on the Deck (deck.js) and the Power page. Drawn once; only their state changes.
-  const WHY = { notfront: 'Star Citizen isn\'t the window in front.', nokey: 'This button has no keyboard key. Set one in Dead Orbit.', off: 'Buttons are off in Dead Orbit (Settings › Game link).', busy: 'One at a time.', watcher: 'Dead Orbit\'s key helper isn\'t running.', timeout: 'No answer from Dead Orbit.', windows: 'Buttons need Dead Orbit on Windows or Linux.', xdotool: 'On Linux the buttons need xdotool (sudo apt install xdotool, or your distro\'s package).', linux: 'Dead Orbit couldn\'t start its Linux key helper.', key: 'This link is old. Open the new one from Dead Orbit.', id: 'Unknown button.' };
+  const WHY = { notfront: 'Star Citizen isn\'t the window in front.', kdotool: 'Dead Orbit can\'t see Star Citizen\'s window. On KDE with Wayland it needs kdotool: install it, then press again.', unseen: 'Dead Orbit can\'t see Star Citizen\'s window on this desktop, so it presses nothing.', nokey: 'This button has no keyboard key. Set one in Dead Orbit.', off: 'Buttons are off in Dead Orbit (Settings › Game link).', busy: 'One at a time.', watcher: 'Dead Orbit\'s key helper isn\'t running.', timeout: 'No answer from Dead Orbit.', windows: 'Buttons need Dead Orbit on Windows or Linux.', xdotool: 'On Linux the buttons need xdotool (sudo apt install xdotool, or your distro\'s package).', linux: 'Dead Orbit couldn\'t start its Linux key helper.', key: 'This link is old. Open the new one from Dead Orbit.', id: 'Unknown button.' };
   const btn = (id) => (buttons || []).find((b) => b.id === id);
   // one key button; greyed out when buttons are off in Dead Orbit or the button has no key
   const kb = (id, text, cls = '') => {
     const b = btn(id);
     return `<button class="key ${cls}" data-key="${esc(id)}" ${!b || b.problem ? 'disabled' : ''}><b>${esc(text || (b ? b.label : id))}</b><small>${esc(!b ? '' : b.problem ? 'no key' : b.keyLabel)}</small></button>`;
   };
-  // ---- Power: the weapons / engines / shields pips, the power plant and every system's switch.
-  // The game says which systems are on, not how many pips each has: watch those in the cockpit.
-  const PIPS = [['Weapons', 'wpn', 'pw_weapons', 'weapons'], ['Engines', 'eng', 'pw_thrusters', 'engines'], ['Shields', 'shd', 'pw_shields', 'shield_generators']];
-  const SYSTEMS = [['powerplants', 'Power plants'], ['engines', 'Engines'], ['weapons', 'Weapons'], ['shield_generators', 'Shield generators'], ['shield_emitters', 'Shield emitters'], ['coolers', 'Coolers'], ['sensors', 'Sensors'], ['life_support', 'Life support'], ['gravity_generators', 'Gravity']];
-  function powerHtml() {
-    return tile('Power pips', `<div class="pips">${PIPS.map(([name, k, sw, sys]) => `<div class="pipcol">
-        <div class="pipname">${name}</div><div class="pipstate" data-pstate="${sys}">—</div>
-        ${kb(k + '_max', 'Max')}${kb(k + '_up', '+', 'plus')}${kb(k + '_down', '−', 'minus')}${kb(k + '_min', 'Min')}${kb(sw, 'On / off')}
-      </div>`).join('')}</div>`, 'wide') +
-      tile('Power plant', `<div class="pips" style="grid-template-columns:auto 1fr;align-items:center;margin-bottom:10px"><div class="pipname">Main power</div><div class="pipstate" data-pstate="powerplants">—</div></div>
-        <div class="row-keys">${kb('power', 'Power on / off')}${kb('flightready')}${kb('pw_reset')}${kb('thr_down', 'Throttle −')}${kb('thr_up', 'Throttle +')}${kb('thr_min')}${kb('thr_max')}</div>`, 'wide') +
-      tile('Systems', `<div class="list">${SYSTEMS.map(([k, n]) => `<div><span>${n}</span><b data-psys="${k}" class="dim">—</b></div>`).join('')}</div>`, 'wide') +
-      `<div class="keynote" id="keynote">${buttons ? 'Tap + or − to move a pip; Max and Min send them all. The game shares which systems are on, not the pip count: check the pips in your cockpit.' : 'Buttons are off: switch them on in Dead Orbit › Settings › Game link to move pips from here.'}</div>`;
-  }
-  function powerState(v) {
-    const p = (v && v.power) || null;
-    for (const el of document.querySelectorAll('[data-pstate]')) {
-      const on = p ? !!p[el.dataset.pstate] : null;
-      el.textContent = on == null ? '—' : on ? 'On' : 'Off';
-      el.classList.toggle('on', on === true);
-      el.classList.toggle('off', on === false);
-    }
-    for (const el of document.querySelectorAll('[data-psys]')) {
-      const on = p ? !!p[el.dataset.psys] : null;
-      el.textContent = on == null ? '—' : on ? 'On' : 'Off';
-      el.className = on == null ? 'dim' : on ? 'ok' : 'off';
-    }
-  }
   function controlsState(v) {
     const on = MfdDeck.lit(v, frame);
     for (const el of document.querySelectorAll('[data-key]')) el.classList.toggle('lit', !!on[el.dataset.key]);
@@ -303,12 +286,16 @@
   async function pressButton(el) {
     if (el.classList.contains('busy')) return;
     el.classList.add('busy');
+    const set = el.dataset.pips ? el.dataset.pips.split(':') : null; // a height on a pip bar
     let r = { ok: false, why: 'timeout' };
-    try { r = await (await fetch('/press?k=' + encodeURIComponent(key), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Dead-Orbit': '1' }, body: JSON.stringify({ id: el.dataset.key }) })).json(); } catch {}
+    try { r = await (await fetch('/press?k=' + encodeURIComponent(key), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Dead-Orbit': '1' }, body: JSON.stringify(set ? { id: set[0], pips: +set[1] } : { id: el.dataset.key }) })).json(); } catch {}
+    if (set) powerDeck.pressed(set[0], r, +set[1]); else powerDeck.pressed(el.dataset.key, r);
     el.classList.remove('busy');
     el.classList.add(r.ok ? 'done' : 'fail');
     setTimeout(() => el.classList.remove('done', 'fail'), 700);
     if (page === 'deck') deck.say(r.ok ? '' : WHY[r.why] || 'That didn\'t work.', !r.ok);
+    clearTimeout(keyNoteT); keyNote = r.ok ? ['', false] : [WHY[r.why] || 'That didn\'t work.', true]; if (!r.ok) keyNoteT = setTimeout(() => { keyNote = ['', false]; soon(); }, 6000);
+    if (page === 'screens' || page === 'vitals' || page === 'power') soon();
     const note = $('keynote');
     if (note) { note.textContent = r.ok ? '' : WHY[r.why] || 'That didn\'t work.'; note.classList.toggle('bad', !r.ok); }
     if (navigator.vibrate) navigator.vibrate(r.ok ? 15 : [30, 40, 30]);
@@ -317,6 +304,7 @@
   // ---- event log: what changed, worked out from the readings (kept for this browser tab) ----
   let events = []; try { events = JSON.parse(sessionStorage.getItem('mfd.events') || '[]'); } catch {}
   function logEvent(text, lvl, speak) {
+    if (text === 'You died') { const m = myself(); if (m) mapPage.death({ text: m.text || '', spot: m.spot || null, system: m.system, place: m.place, at: Date.now(), spotAt: m.at || 0 }); } // the Map page marks it
     const now = Date.now();
     if (events[0] && events[0].text === text && now - events[0].t < 15000) return;
     events.unshift({ t: now, text, lvl: lvl || '' });
@@ -397,10 +385,25 @@
     if ($('rail').dataset.h !== h) { $('rail').dataset.h = h; patchHtml($('rail'), h); }
     if (v) show3d($('rail'), 'rail', v);
   }
-  function crewPage() {
-    return tile('Crew', crewRows(10), 'wide') + (timers.length ? tile('Refinery timers', timerRows() || '<div class="none">None running</div>', 'wide') : '') +
-      tile('Status', `<div class="kvs">${statusRows(frame && frame.vehicle && frame.vehicle.state)}</div>`, 'wide') + tile('Event log', `<div class="log">${logRows(30)}</div>`, 'wide');
+  // ---- the Map and Crew pages (crewmap.js, crewpage.js)
+  let party = { people: [], beacons: [], squads: [], dangers: [], names: {}, dangerNames: {} };
+  async function crewAct(j) {
+    try { const r = await (await fetch('/crew?k=' + encodeURIComponent(key), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Dead-Orbit': '1' }, body: JSON.stringify(j) })).json(); if (r.state) { party = r.state; soon(); } return r; } catch { return { ok: false, why: 'Dead Orbit did not answer.' }; }
   }
+  const shapeAsked = new Map(); // other ships' shapes, each read once
+  const shape = (cls, name) => { const k = cls + '|' + name; if (!shapeAsked.has(k)) shapeAsked.set(k, fetch(`ship-model?k=${encodeURIComponent(key)}&cls=${encodeURIComponent(cls)}&name=${encodeURIComponent(name)}`).then((r) => (r.status === 200 ? r.arrayBuffer() : null)).then((b) => (b ? Holo3D.unpack(b) : null)).catch(() => { shapeAsked.delete(k); return null; })); return shapeAsked.get(k); };
+  // you, the way the crew gets the others (crew-live.js), but from this second's reading
+  function myself() {
+    const v = frame && frame.vehicle && frame.vehicle.state, a = frame && frame.actor; if (!frame || (!v && !a) || status.state !== 'connected') return null;
+    const st = (a && a.state) || {}, vi = (a && a.vitals) || {}, loc = (st.location && st.location.hierarchy) || [], f = (v && v.flight && v.flight.instruments) || {}, q = (v && v.quantum) || {}, l = (v && v.lights) || {}, by = (t) => MfdPower.TROUBLE.map((x) => x[0]).filter((k) => MfdPower.trouble(l[k]) === t), s = track.spot, jump = q.state === 'TRAVELING';
+    return { name: 'You', ship: v ? v.name || '' : '', cls: v ? v.class_name || '' : '', foot: !v, hp: gauge(vi.health), hull: v ? v.health || 0 : null, shields: v ? shieldLevel(v) : null, faces: v ? shieldFaces(v) : [], warn: by('warn'), bad: by('bad'),
+      ...(s && s.inSpace && s.global && !s.stale ? { text: `Coordinates: x:${s.global[0] * 1000} y:${s.global[1] * 1000} z:${s.global[2] * 1000}`, at: 1 } : { spot: s }), system: (loc[0] && loc[0].name) || (s && s.sys) || '', place: loc.map((x) => x && x.name).filter(Boolean).join(' / '),
+      hdg: f.heading, spd: null, mode: (v && v.master_mode && v.master_mode.mode) || '', dest: (q.destination && q.destination.name) || '', left: jump ? q.distance_m || 0 : null, eta: jump ? q.eta_seconds || 0 : null, updated: Date.now() };
+  }
+  const contractText = () => { const c = frame && frame.actor && frame.actor.state && frame.actor.state.contract, d = c && c.details; return d ? [d.title, d.objective && d.objective.text].filter(Boolean).join('. ') : ''; };
+  const crewApi = { esc, km, pct, ago: (t) => ago(t), patchHtml: (el, h) => patchHtml(el, h), shape, act: crewAct, colors: () => { const c = lookColors(); return { good: c[0], warn: c[1], bad: c[2] }; } };
+  const mapPage = MfdMap.create(crewApi), fleetPage = MfdCrew.create({ ...crewApi, map: (id) => { page = 'map'; draw(); mapPage.pick(id); } });
+  setInterval(() => { if ((page === 'map' || page === 'crew') && !document.hidden) soon(); }, 1000); // ships between two readings
   // the line along the bottom: the worst thing going on, or all clear
   function alerts(v) {
     const out = [];
@@ -409,14 +412,15 @@
     const vi = (frame.actor && frame.actor.vitals) || {};
     if (v && v.health != null && v.health < 0.25) out.push('HULL CRITICAL');
     if (v && v.shields && shieldLevel(v) < 0.1 && v.power && v.power.shield_generators) out.push('SHIELDS DOWN');
+    for (const [k, n] of v ? MfdPower.TROUBLE : []) if (MfdPower.trouble((v.lights || {})[k]) === 'bad') out.push(n.toUpperCase() + ' FAILING');
     const o2 = gauge(vi.oxygen); if (o2 != null && o2 < 0.25) out.push('LOW OXYGEN');
     const hp = gauge(vi.health); if (hp != null && hp < 0.3) out.push('LOW HEALTH');
     if (crew.some((x) => x.kind === 'sos')) out.push('CREW SOS');
     return out;
   }
   function foot(v) {
-    const a = alerts(v);
-    const msg = !conn ? ['', 'NO LINK TO DEAD ORBIT'] : status.state !== 'connected' ? ['wait', String(status.text || 'WAITING FOR THE GAME').toUpperCase()] : a.length ? ['bad', a.join(' · ')] : ['ok', 'ALL SYSTEMS NOMINAL'];
+    const a = alerts(v), sick = v ? MfdPower.TROUBLE.filter(([k]) => MfdPower.trouble((v.lights || {})[k])) : [];
+    const msg = !conn ? ['', 'NO LINK TO DEAD ORBIT'] : status.state !== 'connected' ? ['wait', String(status.text || 'WAITING FOR THE GAME').toUpperCase()] : a.length ? ['bad', a.join(' · ')] : sick.length ? ['wait', sick.map(([, n]) => n.toUpperCase()).join(', ') + ': WARNING'] : ['ok', 'ALL SYSTEMS NOMINAL'];
     const q = v && v.quantum && v.quantum.state === 'TRAVELING' ? `Quantum · ${time(v.quantum.eta_seconds)} · ${km((v.quantum.distance_m || 0) / 1000)}` : '';
     const h = `<span class="sys ${msg[0]}"><i class="lamp"></i>${esc(msg[1])}</span><span class="mid">${esc(q)}</span><span class="by">DEAD ORBIT // COCKPIT</span>`;
     if ($('foot').dataset.h !== h) { $('foot').dataset.h = h; $('foot').innerHTML = h; }
@@ -448,9 +452,31 @@
   };
   const deck = MfdDeck.create({ esc, pct, n0, words, holo, shieldLevel, show3d, patchHtml, NG, save: saveFavorites, redraw: () => draw() });
 
+  // the On foot page and the small screens side by side
+  const keyOf = (id) => btn(id);
+  const foot2 = MfdFoot.create({ esc, pct, n0, gauge, time, tile, kb, colors: lookColors, key, redraw: () => soon(), btns: () => buttons, note: () => keyNote, logRows: () => logRows(12) });
+  const powerDeck = MfdPower.create({ esc, pct, kb, tile, keyOf: (id) => btn(id), note: () => keyNote }), SYSTEMS = MfdPower.SYSTEMS;
+  const lampRow = (v) => { const l = (v && v.lights) || {}; return `<div class="flags">${LIGHTS.map(([k, n]) => { const x = l[k] || ''; return `<span class="flag ${/MAJOR/.test(x) ? 'major' : /MINOR/.test(x) ? 'minor' : x === 'NOMINAL' ? 'on' : ''} ${/FLASHING/.test(x) ? 'blink' : ''}">${n}</span>`; }).join('')}</div>`; };
+  const noShip = '<div class="none mid">Not in a ship.</div>', sw = (rows, set, plain) => MfdScreens.switches(rows, set, { keyOf, esc }, plain) + (buttons && rows.some((r) => r[2] && (btn(r[2]) || {}).problem) ? '<div class="none">Tap a switch with a key to flip it. The others have no key in Star Citizen: give them one in Options › Keybindings.</div>' : '');
+  const screens = MfdScreens.create({ esc, pct, n0, shieldLevel, note: () => keyNote, pages: {
+    ship: ['Ship', ({ v }) => (v ? `<b class="scr-name">${esc(v.name || v.class_name || 'Ship')}</b>${holo(v)}${lampRow(v)}` : noShip), (el, { v }) => { if (v) show3d(el, 'screens', v); }],
+    power: ['Power', ({ v }) => powerDeck.pips(v) + `<div class="row-keys">${kb('power', 'Main')}${kb('pw_reset', 'Reset')}</div>`],
+    sides: ['Shield sides', ({ v }) => (v ? powerDeck.sides(v, model.faces, (v.shields && v.shields.faces) || []) : noShip)],
+    assist: ['Flight assists', ({ v }) => (v ? sw(MfdScreens.ASSIST, v.flight && v.flight.settings) : noShip)],
+    weapons: ['Weapons', ({ v }) => { const w = frame && frame.weapons, l = (w && w.list) || []; return !v ? noShip : `<div class="kv"><span>Preset</span><b>${esc((w && w.preset_name) || '—')}</b></div>${((w && w.countermeasures) || []).map((c) => `<div class="kv"><span>${esc(words(c.type))}</span><b>${n0(c.amount || 0)}</b></div>`).join('')}<div class="list">${l.map((x) => `<div><span>${esc(x.name || 'Weapon')}</span><b class="${x.ready ? 'ok' : x.powered ? '' : 'off'}">${x.ready ? 'Ready' : x.powered ? 'Powered' : 'Off'}</b></div>`).join('')}</div>`; }],
+    aim: ['Aiming', ({ v }) => (v ? sw(MfdScreens.AIM, frame && frame.weapons && (frame.weapons.settings || {}), true) + `<div class="row-keys">${kb('decoy', 'Decoy')}${kb('noise', 'Noise')}${kb('gunsmode', 'Guns')}${kb('missilemode', 'Missiles')}</div>` : noShip)],
+    systems: ['Systems', ({ v }) => (v ? powerDeck.systems(v) : noShip)],
+    travel: ['Travel', ({ v }) => `<div class="scr-tiles">${route(v)}</div>`],
+    contract: ['Contract', () => `<div class="scr-tiles">${contract()}</div>`],
+    suit: ['Suit', () => foot2.parts.suit(gear, frame && frame.actor), (el) => foot2.show(el, 'screens', gear)],
+    carry: ['Weapons on you', () => foot2.parts.carry(gear) + foot2.parts.injuries(gear)],
+    body: ['Vitals', () => foot2.parts.body(frame && frame.actor) + foot2.parts.around(frame && frame.actor)],
+    crew: ['Crew', () => crewRows(8) + timerRows()],
+    log: ['Event log', () => `<div class="log">${logRows(20)}</div>`],
+  } });
   let boards = null, sent = 0;
   const my = MfdLayout.create({ esc, NG, NT, km, time, pct, n0, words, val, bar, flag, icon, kb, compass, holo, show3d, shieldLevel, patchHtml, pinCols, crewRows, timerRows, statusRows, logRows, SYSTEMS,
-    pages: { flight, ship, combat, vitals },
+    pages: { flight, ship, combat, vitals }, foot: foot2,
     save(list) {
       boards = list; sent++;
       fetch('/layout?k=' + encodeURIComponent(key), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Dead-Orbit': '1' }, body: JSON.stringify({ boards: list }) })
@@ -477,7 +503,7 @@
     const mine = my.names().map((nm, i) => ['my' + (i + 1), nm]), pages = [PAGES[0], ...mine, ...PAGES.slice(1)];
     if (conn && isMy(page) && !mine.some((x) => x[0] === page)) page = 'my1';
     const cur = page;
-    if (document.body.dataset.page !== cur) document.body.dataset.page = cur;
+    if (document.body.dataset.page !== cur) { document.body.dataset.page = cur; $('page').replaceChildren(); }
     const sig = pages.join('|');
     if ($('tabs').dataset.sig !== sig) { $('tabs').dataset.sig = sig; $('tabs').innerHTML = pages.map(([k, l]) => `<button data-p="${k}">${esc(l)}</button>`).join(''); }
     for (const b of $('tabs').children) { b.classList.toggle('on', b.dataset.p === cur); if (b.dataset.p === 'pins') b.dataset.n = pins.length || ''; }
@@ -486,26 +512,31 @@
     wantModel(v);
     head();
     if (!isMy(cur)) document.body.classList.remove('my-bare');
-    if (cur !== 'deck' && !isMy(cur)) rail(v); // the deck and your own pages have the whole width
+    if (cur !== 'deck' && cur !== 'vitals' && cur !== 'screens' && cur !== 'map' && cur !== 'crew' && !isMy(cur)) rail(v); // the deck and your own pages have the whole width
     foot(v);
     if (cur === 'deck' && conn) { staticSig = ''; return deck.draw($('page'), { v, frame, status, buttons, favorites }); }
+    if ((cur === 'map' || cur === 'crew') && conn) {
+      staticSig = '';
+      return (cur === 'map' ? mapPage : fleetPage).draw($('page'), { me: myself(), party, target, contract: contractText(), ready: !!frame || status.state !== 'connected' });
+    }
     if (isMy(cur) && conn) {
       staticSig = '';
-      my.draw($('page'), +cur[2] - 1, { v, frame, status, target, track, pins, crew, buttons, r: NG.readings(frame), d: NG.directions(track.spot, target, frame) });
+      my.draw($('page'), +cur[2] - 1, { v, frame, status, target, track, pins, crew, buttons, gear, r: NG.readings(frame), d: NG.directions(track.spot, target, frame) });
       return controlsState(v);
     }
-    // pages with buttons are drawn once (per set of buttons); then only their lights change
-    if (cur === 'power' && conn) {
-      const ssig = cur + JSON.stringify(buttons);
-      if (staticSig !== ssig) { staticSig = ssig; $('page').innerHTML = powerHtml(); }
-      powerState(v);
+    // kept in place and only changed where they differ: they hold 3D views and buttons
+    if ((cur === 'vitals' || cur === 'screens' || cur === 'power') && conn && (status.state === 'connected' || cur !== 'screens')) {
+      staticSig = '';
+      const d = { v, r: NG.readings(frame), a: frame && frame.actor, gear };
+      patchHtml($('page'), cur === 'vitals' ? foot2.html(d) : cur === 'power' ? powerDeck.html(v, model.faces, (v && v.shields && v.shields.faces) || []) : screens.html(d));
+      if (cur === 'vitals') foot2.show($('page'), 'page', gear); else if (cur === 'screens') screens.after($('page'), d);
       return controlsState(v);
     }
     staticSig = '';
     let h;
     if (!conn) h = '<div class="empty">Connecting to Dead Orbit…</div>';
-    else if (status.state !== 'connected' && cur !== 'route' && cur !== 'crew' && cur !== 'pins') h = `<div class="empty">${esc(status.text || 'Waiting for the game.')}<br>${esc(status.help || '')}</div>`;
-    else h = { flight, ship, combat, vitals: () => vitals(), route, contract: () => contract(), crew: () => crewPage(), pins: () => pinsPage() }[cur](v);
+    else if (status.state !== 'connected' && cur !== 'route' && cur !== 'pins') h = `<div class="empty">${esc(status.text || 'Waiting for the game.')}<br>${esc(status.help || '')}</div>`;
+    else h = { flight, ship, combat, vitals: () => vitals(), route, contract: () => contract(), pins: () => pinsPage() }[cur](v);
     if (cur === 'ship' && $('page').querySelector('.holo')) patchHtml($('page'), h); else $('page').innerHTML = h;
     if (cur === 'ship' && v) show3d($('page'), 'page', v);
   }
@@ -518,7 +549,9 @@
   $('page').addEventListener('click', (e) => {
     if (held) { held = false; return; }
     if (page === 'deck' && deck.tap(e.target)) return;
-    const b = e.target.closest('[data-key]'); if (b && !b.disabled && !(isMy(page) && my.editing())) pressButton(b);
+    if (page === 'screens' && screens.tap(e.target)) return draw();
+    const tr = e.target.closest('[data-treated]'); if (tr) return foot2.treated(tr.dataset.treated, gear);
+    const b = e.target.closest('[data-key], [data-pips]'); if (b && !b.disabled && !(isMy(page) && my.editing())) pressButton(b);
   });
   addEventListener('resize', () => soon());
   const popOut = (p) => window.open(`${location.pathname}?k=${encodeURIComponent(key)}&page=${encodeURIComponent(p)}`, '_blank', 'popup,width=1000,height=560');
@@ -540,16 +573,22 @@
   const es = new EventSource('/events?k=' + encodeURIComponent(key));
   es.addEventListener('open', () => { conn = true; soon(); });
   es.addEventListener('error', () => { conn = false; soon(); });
-  es.addEventListener('state', (e) => { const s = JSON.parse(e.data); frame = s.frame && s.frame.frames ? s.frame : null; status = s.status || {}; target = s.target; buttons = s.buttons || null; favorites = s.favorites || null; pins = s.pins || []; if (!sent) my.set(s.boards); fix(s.location); conn = true; soon(); });
+  es.addEventListener('state', (e) => { const s = JSON.parse(e.data); frame = s.frame && s.frame.frames ? s.frame : null; status = s.status || {}; target = s.target; buttons = s.buttons || null; favorites = s.favorites || null; pins = s.pins || []; gear = s.gear || null; if (!sent) my.set(s.boards); fix(s.location); conn = true; soon(); });
   es.addEventListener('buttons', (e) => { buttons = JSON.parse(e.data) || null; my.buttons(); soon(); });
   es.addEventListener('favorites', (e) => { favorites = JSON.parse(e.data) || null; soon(); });
   es.addEventListener('telemetry', (e) => { frame = JSON.parse(e.data); track.frame(frame); watch(frame); soon(); });
   es.addEventListener('crew', (e) => { const c = JSON.parse(e.data) || {}; crewSeen(c.crew || []); crew = c.crew || []; timers = c.timers || []; soon(); });
+  es.addEventListener('party', (e) => { party = JSON.parse(e.data) || party; if (page === 'map' || page === 'crew') soon(); });
   es.addEventListener('voice', (e) => { appVoice = JSON.parse(e.data) || null; useVoice(); $('head').dataset.h = ''; soon(); });
   es.addEventListener('telemetry-status', (e) => { status = JSON.parse(e.data) || {}; soon(); });
   es.addEventListener('nav-target', (e) => { target = JSON.parse(e.data); soon(); });
   es.addEventListener('layout', (e) => { if (!sent) { my.set(JSON.parse(e.data)); soon(); } });
   es.addEventListener('pins', (e) => { pins = JSON.parse(e.data) || []; soon(); });
+  es.addEventListener('gear', (e) => {
+    const was = (gear && gear.hurt) || {}; gear = JSON.parse(e.data) || null;
+    for (const [k, h] of Object.entries((gear && gear.hurt) || {})) if ((!was[k] || was[k].at !== h.at) && Date.now() - h.at < 20e3) logEvent(`Tier ${h.tier} injury: ${(MfdFoot.PARTS.find((p) => p[0] === k) || ['', k])[1].toLowerCase()}`, h.tier === 3 ? 'warn' : 'bad', 'inj' + h.tier + k);
+    soon();
+  });
   es.addEventListener('showlocation', (e) => { fix(JSON.parse(e.data)); soon(); });
   // keep the phone's screen on while it's open, where the browser allows it
   if (navigator.wakeLock) { const lock = () => navigator.wakeLock.request('screen').catch(() => {}); lock(); document.addEventListener('visibilitychange', () => { if (!document.hidden) lock(); }); }

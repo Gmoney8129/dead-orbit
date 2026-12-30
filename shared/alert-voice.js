@@ -25,6 +25,12 @@
     // the party and friends (the game's log, src/core/game-log.js)
     partyJoin: 'Someone joined your party.', partyLeft: 'Someone left your party.', partyGone: 'Your party was disbanded.', friendAsk: 'You have a new friend request.',
     partyInvite: 'You have a party invite.', missionShare: 'A mission was shared with you.',
+    // the cockpit's Crew and Map pages (src/core/crew-live.js)
+    beacon: 'A crew member put up a beacon.', offer: 'Someone offered to help you.', accepted: 'Your help was accepted.', danger: 'Danger reported by the crew.',
+    // injuries: the medical bed they need (1 is the worst) and where (the game's log)
+    inj1head: 'Tier one injury. Head.', inj1torso: 'Tier one injury. Torso.', inj1armL: 'Tier one injury. Left arm.', inj1armR: 'Tier one injury. Right arm.', inj1legL: 'Tier one injury. Left leg.', inj1legR: 'Tier one injury. Right leg.',
+    inj2head: 'Tier two injury. Head.', inj2torso: 'Tier two injury. Torso.', inj2armL: 'Tier two injury. Left arm.', inj2armR: 'Tier two injury. Right arm.', inj2legL: 'Tier two injury. Left leg.', inj2legR: 'Tier two injury. Right leg.',
+    inj3head: 'Tier three injury. Head.', inj3torso: 'Tier three injury. Torso.', inj3armL: 'Tier three injury. Left arm.', inj3armR: 'Tier three injury. Right arm.', inj3legL: 'Tier three injury. Left leg.', inj3legR: 'Tier three injury. Right leg.',
     // timers
     refinery: 'Your refinery order is ready.', hangarSoon: 'The Executive Hangar opens soon.', hangarOpen: 'The Executive Hangar is open.',
     // the switch and the settings' play button
@@ -41,13 +47,14 @@
     flight: ['pull', 'sink', 'low', 'hull', 'shields', 'oxygen', 'downed', 'quantum10', 'arrived', 'crime1', 'crime2', 'crime3', 'crime4', 'crime5'],
     modes: ['scm', 'scmRude', 'nav'], zones: ['armIn', 'armOut'],
     needs: ['health', 'health2', 'healthRude', 'water', 'water2', 'food', 'food2', 'foodRude'],
+    injuries: ['inj1head', 'inj1torso', 'inj1armL', 'inj1armR', 'inj1legL', 'inj1legR', 'inj2head', 'inj2torso', 'inj2armL', 'inj2armR', 'inj2legL', 'inj2legR', 'inj3head', 'inj3torso', 'inj3armL', 'inj3armR', 'inj3legL', 'inj3legR'],
     missions: ['t604800', 't259200', 't86400', 't43200', 't3600', 't900', 'countdown', 'launch', 'n10', 'n9', 'n8', 'n7', 'n6', 'n5', 'n4', 'n3', 'n2', 'n1', 'liftoff'],
     sos: ['sos'], messages: ['message', 'announce', 'request', 'challenge'],
-    social: ['partyJoin', 'partyLeft', 'partyGone', 'partyInvite', 'friendAsk', 'missionShare'], timers: ['refinery', 'hangarSoon', 'hangarOpen'],
+    social: ['partyJoin', 'partyLeft', 'partyGone', 'partyInvite', 'friendAsk', 'missionShare', 'beacon', 'offer', 'accepted', 'danger'], timers: ['refinery', 'hangarSoon', 'hangarOpen'],
   };
   const URGENT = new Set(['pull', 'sink', 'hull', 'shields', 'sos', 'oxygen', 'quantum10']); // these cut in; the rest wait their turn
   // still true a few seconds later: a warning that cuts in doesn't lose these, they are said after it
-  const KEEP = new Set(['social', 'messages', 'timers', 'needs']);
+  const KEEP = new Set(['social', 'messages', 'timers', 'needs', 'injuries']);
   // alerts with more than one line. With rude on (someone who donated, unless they switched it off) it is always the last one
   const TURNS = { health: [['health', 'health2'], 'healthRude'], water: [['water', 'water2'], 'water'], food: [['food', 'food2'], 'foodRude'], scm: [['scm'], 'scmRude'] }, turn = {};
   const pick = (id, rude) => { const t = TURNS[id]; if (!t) return id; if (rude) return t[1]; turn[id] = ((turn[id] == null ? -1 : turn[id]) + 1) % t[0].length; return t[0][turn[id]]; };
