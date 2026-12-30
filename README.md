@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.83.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.84.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.84](#whats-new-in-184): the AI sets a course on the game's star map, and answers out loud sooner
 - [What's new in 1.83](#whats-new-in-183): the app always closes fully
 - [What's new in 1.82](#whats-new-in-182): talk to the AI while you play, any key for every hotkey, a 3D map and crew page in the cockpit
 - [What's new in 1.81](#whats-new-in-181): voice alerts no longer skip a shared mission or someone joining
@@ -102,6 +103,15 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.84
+
+- **The AI sets your course in the game (Windows).** Press **Ctrl+Shift+A** in your ship and say "set a course for Lorville", or type it to the AI. It opens the star map, looks the place up and plans the quantum route, then tells you how it went. Leave the mouse alone for the few seconds it takes; pressing Ctrl+Shift+A again stops it.
+  - A place with no quantum marker of its own gets a course to the closest marker, and one in another system to the gateway there.
+  - It only clicks and types while Star Citizen is in front and it can see the map's search box, and it says "course set" only once the game's own log confirms the route.
+  - This one is brand new: if it stops partway, finish on the map by hand and tell us in **Bug Reports** what it said.
+  - "Take me to Lorville" still only shows directions on the overlay.
+- **Spoken answers start much sooner while you play.** The first words took over 10 seconds with Star Citizen open; now it is about 1 to 2.
 
 ## What's new in 1.83
 
@@ -1062,10 +1072,11 @@ npm start
 
 `scripts/vendor-voice.js` copies the voice engine and model into `src/ui/voice` (git-ignored), so they ship inside the exe and the phone app. Run it before any build. It needs the model in `models\whisper-tiny.en` (see The built-in AI below).
 
-Windows portable exe (output `dist\DeadOrbit.exe`). Build the helper's key watcher first; it uses the C# compiler that ships with Windows:
+Windows portable exe (output `dist\DeadOrbit.exe`). Build the two small helpers first; they use the C# compiler that ships with Windows (the second also needs the Windows SDK):
 
 ```powershell
 node scripts/build-keywatch.js
+node scripts/build-maphand.js
 npm run dist
 ```
 
@@ -1100,6 +1111,7 @@ On Linux itself: `linux/setup.sh`, `linux/dev.sh` and `linux/build.sh` (see [LIN
 | `src/ui/shared/ship-pics/` | A picture of every ship; who made each one and its licence are in `ship-pics.js` beside it, and `ship-pic.js` shows them |
 | `src/assets/logo/` | The emblem: `icon.ico` (exe and window), `icon.png`, `emblem-128.png` (top bar) |
 | `native/keywatch.cs` | The helper's key watcher (built to `keywatch.exe`) |
+| `native/maphand.cs` | Sets a course on the game's star map when you ask the AI to (built to `maphand.exe`) |
 | `scripts/` | Builds, data updaters, the capture tool |
 | `docs/` | `Internet_Setup.md`, `supabase_schema.sql`, requirements, branding and mockups |
 | `tests/` | Tests |

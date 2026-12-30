@@ -1241,7 +1241,7 @@ window.Assistant = (function AssistantModule() {
     }
     // "can the ai navigate", "can you give me directions": yes, say "take me to …"
     if ((aiWord || /^ *(can|could|will|would|do|does) you\b/.test(t) || /\b(how do i|how to|can i) (get|ask for|have) (the ai|you|it) (to )?(navigate|give|guide|take|set|show)/.test(t)) && /\b(navigat\w*|directions?|guide me|take me|route|waypoints?|way ?finding|get me (to|places)|show me the way|set (a )?course|plot (a )?course)\b/.test(t) && !/\b(take me to|navigate to|directions to|guide me to)\s+\w/.test(t))
-      return say('locations', 'Yes: tell me where to go, like “take me to Lorville”, “navigate to Jumptown” or “set a course for New Babbage”. I give the route (quantum markers, the jump point if it’s in another system, and the heading and distance for the last stretch) and, in the desktop app, turn on <b>directions over the game</b>: the overlay shows the distance, which way to turn and the ETA while you fly. Type <b>/showlocation</b> in the game’s chat first so I know where you are. “How do I get to …” gives the route without setting it, and “clear directions” stops them.');
+      return say('locations', 'Yes: tell me where to go, like “take me to Lorville”, “navigate to Jumptown” or “set a course for New Babbage”. I give the route (quantum markers, the jump point if it’s in another system, and the heading and distance for the last stretch) and, in the desktop app, turn on <b>directions over the game</b>: the overlay shows the distance, which way to turn and the ETA while you fly. Type <b>/showlocation</b> in the game’s chat first so I know where you are. On Windows, “set a course for …” also sets it on the game’s own <b>star map</b>: I open the map, look the place up and plan the route, so leave the mouse alone for a few seconds (the talk key stops me). “How do I get to …” gives the route without setting it, and “clear directions” stops them.');
     // where the overlay's cards sit: dragging and small moves
     if (/\b(move|nudge|adjust\w*|micro|fine.?tun\w*|reposition|position|shift|drag|place|grid|snap|align|line up|straight|tidy|resize|bigger|smaller|larger|size|wider|taller)\b/.test(t) && /\b(hud|overlay)\b/.test(t) && !/\b(helper|second screen|cockpit|layout|directions?|screen to)\b/.test(t))
       return say('settings', 'In <b>Settings › Game Overlay Look</b>, drag a card to about where you want it, then use the <b>arrow buttons</b> under the little screen or your keyboard’s <b>arrow keys</b> for small moves: 1, 5 or 20 pixels a press, 10 times as far with Shift held. The overlay stays up over the game while you do it, so you see the card move. The <b>Grid</b> (Off, Small, Medium, Large) and <b>Snap into line</b> put a dragged card in line with the grid and the other cards (hold Alt to drag freely), and <b>Line up my cards</b> straightens them all in one go. To <b>resize</b> a card, drag its bottom right corner, or press <b>Resize</b> and use the arrows; its words grow and shrink with it, and <b>Usual size</b> undoes it. <b>Put … back in the corner</b> undoes it, and profiles keep each layout.');
@@ -2551,7 +2551,9 @@ window.Assistant = (function AssistantModule() {
 
   // ---- "take me to Lorville": the route there, and directions over the game (desktop) ----
   const NAV_LEAD = '(?:(?:please|pls|can you|could you|would you|will you|hey|ok|okay|ai|orbit) )*';
-  const NAV_GO = new RegExp('^' + NAV_LEAD + '(?:take me|navigate(?: me)?|guide me|lead me|bring me|fly me|route me|direct me|get me|show me the way|show me how to get|give me (?:the )?(?:directions|route|way)|get (?:me )?directions|directions|direction|set (?:a |my |the |up )?(?:course|route|waypoint|destination|directions?|nav(?:igation)?(?: target)?)|plot (?:a |the )?(?:course|route)|i (?:want|wanna|need|would like|d like) to (?:go|get|fly|travel)|let s go|lets go|head|how do i get|how do you get|how to get|how can i get|how would i get|how do i go|how do i fly|how do i travel|what s the (?:best |fastest )?way|whats the (?:best |fastest )?way|what is the (?:best |fastest )?way|which way is it|which way)\\s*(?:to|for|towards?|toward|as|over to|on over to)?\\s+(?:the )?(.+?)(?: please| pls| now| for me| from here| thanks)*$');
+  const NAV_GO = new RegExp('^' + NAV_LEAD + '(?:take me|navigate(?: me)?|guide me|lead me|bring me|fly me|route me|direct me|get me|show me the way|show me how to get|give me (?:the )?(?:directions|route|way)|get (?:me )?directions|directions|direction|(?:set|plot|enter|make|lay|punch|put)(?: in)? (?:a |my |the |up |me a |us a )*(?:(?:quantum|jump|qt|nav) )?(?:course|route|waypoint|destination|directions?|jump|nav(?:igation)?(?: target)?)|i (?:want|wanna|need|would like|d like) to (?:go|get|fly|travel)|let s go|lets go|head|how do i get|how do you get|how to get|how can i get|how would i get|how do i go|how do i fly|how do i travel|what s the (?:best |fastest )?way|whats the (?:best |fastest )?way|what is the (?:best |fastest )?way|which way is it|which way)\\s*(?:to|for|towards?|toward|as|over to|on over to)?\\s+(?:the )?(.+?)(?: please| pls| now| for me| from here| thanks| (?:in|on) (?:the |my )?(?:game|star ?map|map|star citizen))*$');
+  // told to set it, not just asked the way: this one is set on the game's own star map too (src/core/map-course.js)
+  const NAV_SET = new RegExp('^' + NAV_LEAD + '(?:set|plot|put|enter|make|lay|punch)(?: in)? (?:a |my |the |up |me a |us a )*(?:(?:quantum|jump|qt|nav) )?(?:course|route|waypoint|destination|nav(?:igation)?(?: target)?|jump)\\b|\\b(?:in|on) (?:the |my )?(?:game|star ?map)$');
   const NAV_CLEAR = new RegExp('^' + NAV_LEAD + '(?:(?:clear|cancel|stop|remove|turn off|end|delete|reset|drop|get rid of|hide|close)(?: the| my| this| that)? (?:directions?|navigation|navigating|nav|route|routing|waypoints?|course|destination|nav target|overlay directions|marker|diamond|way ?point)(?: please| now| thanks)*|(?:i|we) (?:made it|m here|m there|re here|re there|arrived|got there|am here|am there)|(?:i|we) (?:made it|got) (?:to|there)(?: .+)?)$');
   // "I scanned 7770", "what is a 3170 signature", "ping says 12,000": the radar signature
   // number of a ping is one kind of rock or gem times how many (src/ui/shared/scan-match.js).
@@ -2754,6 +2756,7 @@ window.Assistant = (function AssistantModule() {
       if (l && l.text) { try { here = N.fromGame(l.text, l.at, l.system || undefined); } catch { here = null; } }
     }
     const steps = [];
+    let marker = p ? p.n : b.n; // what the game's own map can take you to
     const hereSys = here && here.sys, hereBody = here && !here.inSpace ? here.body : null;
     if (hereSys && sys && hereSys !== sys) {
       const out = SC_NAV.places.find((x) => x.n === `${sys} Gateway (${hereSys})`), inn = SC_NAV.places.find((x) => x.n === `${hereSys} Gateway (${sys})`);
@@ -2772,6 +2775,7 @@ window.Assistant = (function AssistantModule() {
       else if (qtOk(p)) steps.push(`Quantum straight to <b>${esc(p.n)}</b> on ${esc(b.n)}: it’s a quantum marker.`);
       else {
         const qm = N.qtNear(b, p.p, p.n);
+        marker = qm ? qm.p.n : b.n;
         const ql = qm && N.latLon(b, qm.p.p), r2 = ql && leg(b.r, ql.lat, ql.lon, ll.lat, ll.lon);
         steps.push(qm && r2 ? `Quantum to <b>${esc(qm.p.n)}</b> on ${esc(b.n)}, then fly <b>${kmT(r2.km)}</b> heading <b>${deg(r2.bearing)} (${R.compass(r2.bearing)})</b> to ${esc(p.n)}.`
           : `Quantum to <b>${esc(b.n)}</b>, then fly down to ${esc(p.n)}.`);
@@ -2803,7 +2807,15 @@ window.Assistant = (function AssistantModule() {
     else if (ground) html += '<br>In the desktop app I can put these directions over the game.';
     else if (!p && desk) html += `<br>Name a place on ${esc(b.n)} and I’ll put directions to it over the game.`;
     else if (p && desk) html += '<br>Directions over the game are for places on a planet or moon; for this one, follow the game’s own quantum marker.';
-    return done(html, [here ? 'Worked out from your last /showlocation and the Locations tab’s positions.' : 'From the Locations tab’s positions (Murphy Exploration Group data, as used by VerseTime).'], page(p ? { place: p.n } : { q: b.n }), 'about');
+    const a = done(html, [here ? 'Worked out from your last /showlocation and the Locations tab’s positions.' : 'From the Locations tab’s positions (Murphy Exploration Group data, as used by VerseTime).'], page(p ? { place: p.n } : { q: b.n }), 'about');
+    // The chat starts it once the question is really asked: the search box asks again at every letter.
+    if (desk && !asking && NAV_SET.test(plain(q0)) && !/Linux|Mac/i.test((window.navigator && navigator.platform) || '')) {
+      const near = marker !== (p ? p.n : b.n) ? `Setting a course for ${marker} in the game, the closest quantum marker to ${name}.` : `Setting a course for ${marker} in the game.`;
+      a.course = { names: [marker, `${sys} Gateway`], label: marker };
+      a.say = near;
+      a.html = `<b>${esc(near)}</b> Leave the mouse alone for a few seconds.<br>${html}`;
+    }
+    return a;
   }
 
   // ---- Wikelo: which trades give ships, vehicles, armor or weapons ----

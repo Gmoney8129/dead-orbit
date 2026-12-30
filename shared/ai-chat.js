@@ -187,8 +187,20 @@ window.AIChat = (() => {
     if (a.hit) last = a.base || a.hit;
     busy = false;
     paint();
-    if (on && V()) on('answer', V().toSpeech(a.html));
-    if (spoken && speakOn() && V()) V().say(a.html, sayState(msgs.length - 1));
+    const aloud = spoken && speakOn() && V();
+    if (on && V()) on('answer', a.say || V().toSpeech(a.html));
+    if (aloud) V().say(a.say ? esc(a.say) : a.html, sayState(msgs.length - 1));
+    if (a.course) course(a.course, aloud);
+  }
+
+  // "Set a course for …": the app does it on the game's star map, then says how it went.
+  async function course(c, aloud) {
+    let r;
+    try { r = await App.call('game.setCourse', c); } catch (e) { r = { ok: false, text: (e && e.message) || 'Setting the course didn’t work.' }; }
+    if (!r || !r.text) return;
+    msgs.push({ who: 'ai', a: { html: `${r.ok ? '✓' : '✕'} ${esc(r.text)}` } });
+    paint();
+    if (aloud && r.why !== 'stopped') V().say(esc(r.text), sayState(msgs.length - 1));
   }
 
   const OPEN = { Ship: 'Open in Ships', Component: 'Open in Parts', Commodity: 'Open in Trade', Ore: 'Open in Mining', 'Mining spot': 'Open in Mining', Blueprint: 'Open in Crafting', Resource: 'Open in Crafting', 'Wikelo trade': 'Open in Wikelo', 'Wikelo item': 'Open in Wikelo', Page: 'Open', Mission: 'Open mission' };
