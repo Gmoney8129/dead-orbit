@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.82.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.83.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.83](#whats-new-in-183): the app always closes fully
 - [What's new in 1.82](#whats-new-in-182): talk to the AI while you play, any key for every hotkey, a 3D map and crew page in the cockpit
 - [What's new in 1.81](#whats-new-in-181): voice alerts no longer skip a shared mission or someone joining
 - [What's new in 1.80](#whats-new-in-180): an enemy ship button, saved spots keep their names and can be renamed
@@ -101,6 +102,11 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.83
+
+- **Dead Orbit always closes fully.** Now and then it could stay stuck in the background after you closed it, with no window, which also kept its file locked so it couldn't be replaced or updated. If an older version is stuck like that, end `DeadOrbit.exe` in Task Manager under Details.
+- **No more black `ping` window while Dead Orbit updates itself.** It can show one last time while an older version updates to this one.
 
 ## What's new in 1.82
 
