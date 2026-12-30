@@ -15,7 +15,7 @@
   function fix(l) {
     if (!l || !l.text) return;
     fixText = l;
-    track.fix(NT.fromGame(l.text, l.at, l.system || undefined));
+    track.fix(NT.fromGame(l.text, l.at, l.system || undefined), l.jump || '');
   }
 
   // ---- crew locations (Locations › Crew in the app): who is sharing, how far and which way ----
@@ -286,12 +286,12 @@
     // where you are
     if (c.location !== false && spot) {
       if (spot.inSpace) {
-        out.push(card('', 'Your spot', '/showlocation', `<div class="big">In space</div>${spot.near ? `<div class="dim">${km(spot.near.km)} from ${esc(spot.near.name)}</div>` : ''}`));
+        out.push(card('', 'Your spot', spot.jump ? 'after your jump' : '/showlocation', `<div class="big">In space</div>${spot.near ? `<div class="dim">${km(spot.near.km)} from ${esc(spot.near.name)}</div>` : ''}`));
       } else {
         const lt = NT.at(spot.body, Date.now(), NT.fromLatLon(spot.body, spot.lat, spot.lon, Math.max(0, spot.alt || 0)));
         const near = NT.nearest(spot.body, NT.fromLatLon(spot.body, spot.lat, spot.lon, 0), 1)[0];
         const age = Math.round((Date.now() - spot.fixAt) / 60000);
-        const est = spot.stale ? 'before your quantum travel' : track.moved > 0.05 ? `estimated, ${km(track.moved)} flown since` : age ? `${age} min ago` : 'just now';
+        const est = spot.stale ? 'before your quantum travel' : spot.jump && track.moved <= 0.05 ? 'after your jump' : track.moved > 0.05 ? `estimated, ${km(track.moved)} flown since` : age ? `${age} min ago` : 'just now';
         out.push(card('', spot.body, est,
           `<div class="row"><span>${deg(spot.lat, 'N', 'S')}</span><span>${deg(spot.lon, 'E', 'W')}</span></div>` +
           `<div class="row dim"><span>${lt && lt.local != null ? 'Local ' + NT.clock(lt.local) + ' · ' + esc(lt.phase) : ''}</span><span>${r.ground != null ? Math.round(r.ground).toLocaleString() + ' m AGL' : ''}</span></div>` +
@@ -321,7 +321,7 @@
           `<div class="row"><span>Head ${Math.round(d.bearing)}° ${d.compass}</span><span>${esc(turn)}</span></div>` +
           `<div class="row dim"><span>${esc(target.name)}</span><span>${d.eta != null ? 'ETA ' + time(d.eta) : ''}</span></div>` +
           (d.faster ? `<div class="step qtm">Faster: quantum to <b>⌖ ${esc(d.faster.name)}</b>${d.faster.self ? '' : `, ${km(d.faster.km)} from it`}</div>` : '') +
-          (d.refix ? `<div class="step fix">Close, but this is an estimate after ${km(spot.moved)} of flying. Type <b>/showlocation</b> again for the exact way.</div>` : '') +
+          (d.refix ? `<div class="step fix">Close, but this is an estimate${spot.jump ? ' since your quantum jump' : ` after ${km(spot.moved)} of flying`}. Type <b>/showlocation</b> again for the exact way.</div>` : '') +
           // on foot the game sends no heading: say how to follow it with the visor's compass
           (!r.inVehicle ? `<div class="dim">On foot: face <b>${Math.round(d.bearing)}° ${d.compass}</b> on your visor's compass. Type /showlocation again to update the distance.</div>` : '');
       }

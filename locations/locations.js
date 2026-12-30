@@ -336,7 +336,7 @@ Views.locations = (() => {
         <button class="btn-secondary" data-from="${esc(p.n)}">Distance from here</button>
         <button class="btn-secondary" data-to="${esc(p.n)}">Distance to here</button>
         ${p.p && b && b.r ? `<button class="btn-secondary" data-usecoords="${esc(p.n)}">Use as coordinates</button>` : ''}
-        ${navable(p) ? `<button class="btn-secondary" data-navto="${esc(p.n)}">Directions over the game</button>` : ''}
+        ${p.p && desktop() || navable(p) ? `<button class="btn-secondary" data-navto="${esc(p.n)}">Directions over the game</button>` : ''}
         <button class="btn-secondary" data-find="${esc(p.n)}">Shops here (Find It)</button>
         ${p.wiki ? `<button class="btn-secondary" data-url="${esc(p.wiki)}">Wiki page</button>` : ''}
       </div></div>`;
@@ -609,7 +609,7 @@ Views.locations = (() => {
   function fixFrom(l) {
     game.loc = l ? N.fromGame(l.text, l.at, l.system || undefined) : null;
     game.at = (l && l.system) || '';
-    if (track) track.fix(game.loc);
+    if (track) track.fix(game.loc, (l && l.jump) || '');
     paintHere();
   }
   function listenGame() {
@@ -633,7 +633,7 @@ Views.locations = (() => {
       if (liveOn) setTimeout(loadCrew, 400); // the main process just sent it to the crew
       if (!root || !root.isConnected) return;
       const sp = game.loc;
-      UI.toast('Your spot', sp && !sp.inSpace ? `${sp.body}: ${sp.lat.toFixed(3)}°, ${sp.lon.toFixed(3)}°` : 'In space' + (sp && sp.near ? ' near ' + sp.near.name : ''));
+      UI.toast(l.jump ? 'Your spot, after your jump' : 'Your spot', sp && !sp.inSpace ? `${sp.body}: ${sp.lat.toFixed(3)}°, ${sp.lon.toFixed(3)}°` : 'In space' + (sp && sp.near ? ' near ' + sp.near.name : ''));
       // show the system the spot is in (a /showlocation in Nyx while the page shows Stanton)
       if (sp && sp.sys && sp.sys !== st.sys && D().systems.some((s) => s.n === sp.sys)) {
         st.sys = sp.sys; st.body = sp.body || ''; st.q = ''; open = ''; more = 0;
@@ -791,7 +791,7 @@ Views.locations = (() => {
       if (!b) return;
       if (d.gsave != null) {
         const sv = BM ? BM.add(l) : null;
-        if (sv) { refreshSpots(); UI.toast('Bookmark saved', `${sv.name} is in Saved spots.`); }
+        if (sv) { refreshSpots(); UI.toast('Bookmark saved', `${sv.name} is in Saved spots.${l.jump ? ' It’s a rough spot from your quantum jump: type /showlocation and save again for the exact one.' : ''}`); }
       } else {
         st.sys = b.sys; st.body = b.n; root.querySelectorAll('[data-sys]').forEach((x) => x.classList.toggle('on', x.dataset.sys === st.sys));
         paintSub(); paintSysMap(); paintBody();
@@ -1006,7 +1006,7 @@ Views.locations = (() => {
       if (!s) return note('That spot could not be saved.');
       refreshSpots();
       UI.toast('Bookmark saved', `${s.name} is in Locations › Saved spots.`);
-      return note(`★ Bookmarked: ${s.name}${track && track.moved > 1 ? ' (estimated: type /showlocation first for the exact spot)' : ''}${keys.goto ? `. ${kn(keys.goto)} gives directions to it.` : ''}`);
+      return note(`★ Bookmarked: ${s.name}${track && (track.moved > 1 || (track.spot && track.spot.jump)) ? ' (estimated: type /showlocation first for the exact spot)' : ''}${keys.goto ? `. ${kn(keys.goto)} gives directions to it.` : ''}`);
     }
     let cur = null;
     try { cur = ((await App.call('game.status')) || {}).target; } catch {}

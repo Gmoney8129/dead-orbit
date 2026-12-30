@@ -567,7 +567,7 @@
   $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b) { page = b.dataset.p; if (!askedPage) localStorage.setItem('mfd.page', page); draw(); } });
   let drawT = null;
   const soon = () => { if (!drawT) drawT = setTimeout(() => { drawT = null; draw(); }, 80); };
-  const fix = (l) => { if (l && l.text) { const w = NT.fromGame(l.text, l.at, l.system || undefined); track.fix(w); if (w && l.at && l.at !== lastFixAt) { lastFixAt = l.at; logEvent(w.inSpace ? 'Position fixed in space' : 'Position fixed on ' + w.body, ''); } } };
+  const fix = (l) => { if (l && l.text) { const w = NT.fromGame(l.text, l.at, l.system || undefined); track.fix(w, l.jump || ''); if (w && l.at && l.at !== lastFixAt) { lastFixAt = l.at; logEvent(w.inSpace ? 'Position fixed in space' : 'Position fixed on ' + w.body, ''); } } };
   let lastFixAt = 0;
 
   const es = new EventSource('/events?k=' + encodeURIComponent(key));

@@ -1241,7 +1241,7 @@ window.Assistant = (function AssistantModule() {
     }
     // "can the ai navigate", "can you give me directions": yes, say "take me to …"
     if ((aiWord || /^ *(can|could|will|would|do|does) you\b/.test(t) || /\b(how do i|how to|can i) (get|ask for|have) (the ai|you|it) (to )?(navigate|give|guide|take|set|show)/.test(t)) && /\b(navigat\w*|directions?|guide me|take me|route|waypoints?|way ?finding|get me (to|places)|show me the way|set (a )?course|plot (a )?course)\b/.test(t) && !/\b(take me to|navigate to|directions to|guide me to)\s+\w/.test(t))
-      return say('locations', 'Yes: tell me where to go, like “take me to Lorville”, “navigate to Jumptown” or “set a course for New Babbage”. I give the route (quantum markers, the jump point if it’s in another system, and the heading and distance for the last stretch) and, in the desktop app, turn on <b>directions over the game</b>: the overlay shows the distance, which way to turn and the ETA while you fly. Type <b>/showlocation</b> in the game’s chat first so I know where you are. On Windows, “set a course for …” also sets it on the game’s own <b>star map</b>: I open the map, look the place up and plan the route, so leave the mouse alone for a few seconds (the talk key stops me). “How do I get to …” gives the route without setting it, and “clear directions” stops them.');
+      return say('locations', 'Yes: tell me where to go, like “take me to Lorville”, “navigate to Jumptown” or “set a course for New Babbage”. I give the route (quantum markers, the jump point if it’s in another system, and the heading and distance for the last stretch) and, in the desktop app, turn on <b>directions over the game</b>: the overlay shows the distance, which way to turn and the ETA while you fly. Type <b>/showlocation</b> in the game’s chat first so I know where you are. Once I know where you are (one /showlocation; after that your spot updates by itself after every quantum jump), I pick the <b>fastest route</b> and list every stop to quantum to, also for “fastest route to Levski” or “quickest way from Area18 to Checkmate”. On Windows, “set a course for …” also sets it on the game’s own <b>star map</b>: I open the map, look the place up and plan the route, so leave the mouse alone for a few seconds (the talk key stops me). “How do I get to …” gives the route without setting it, and “clear directions” stops them.');
     // where the overlay's cards sit: dragging and small moves
     if (/\b(move|nudge|adjust\w*|micro|fine.?tun\w*|reposition|position|shift|drag|place|grid|snap|align|line up|straight|tidy|resize|bigger|smaller|larger|size|wider|taller)\b/.test(t) && /\b(hud|overlay)\b/.test(t) && !/\b(helper|second screen|cockpit|layout|directions?|screen to)\b/.test(t))
       return say('settings', 'In <b>Settings › Game Overlay Look</b>, drag a card to about where you want it, then use the <b>arrow buttons</b> under the little screen or your keyboard’s <b>arrow keys</b> for small moves: 1, 5 or 20 pixels a press, 10 times as far with Shift held. The overlay stays up over the game while you do it, so you see the card move. The <b>Grid</b> (Off, Small, Medium, Large) and <b>Snap into line</b> put a dragged card in line with the grid and the other cards (hold Alt to drag freely), and <b>Line up my cards</b> straightens them all in one go. To <b>resize</b> a card, drag its bottom right corner, or press <b>Resize</b> and use the arrows; its words grow and shrink with it, and <b>Usual size</b> undoes it. <b>Put … back in the corner</b> undoes it, and profiles keep each layout.');
@@ -2552,6 +2552,10 @@ window.Assistant = (function AssistantModule() {
   // ---- "take me to Lorville": the route there, and directions over the game (desktop) ----
   const NAV_LEAD = '(?:(?:please|pls|can you|could you|would you|will you|hey|ok|okay|ai|orbit) )*';
   const NAV_GO = new RegExp('^' + NAV_LEAD + '(?:take me|navigate(?: me)?|guide me|lead me|bring me|fly me|route me|direct me|get me|show me the way|show me how to get|give me (?:the )?(?:directions|route|way)|get (?:me )?directions|directions|direction|(?:set|plot|enter|make|lay|punch|put)(?: in)? (?:a |my |the |up |me a |us a )*(?:(?:quantum|jump|qt|nav) )?(?:course|route|waypoint|destination|directions?|jump|nav(?:igation)?(?: target)?)|i (?:want|wanna|need|would like|d like) to (?:go|get|fly|travel)|let s go|lets go|head|how do i get|how do you get|how to get|how can i get|how would i get|how do i go|how do i fly|how do i travel|what s the (?:best |fastest )?way|whats the (?:best |fastest )?way|what is the (?:best |fastest )?way|which way is it|which way)\\s*(?:to|for|towards?|toward|as|over to|on over to)?\\s+(?:the )?(.+?)(?: please| pls| now| for me| from here| thanks| (?:in|on) (?:the |my )?(?:game|star ?map|map|star citizen))*$');
+  // "fastest route to Lorville", "what do I need to quantum to to get to Levski", "quickest way from Area18 to Levski"
+  const NAV_WAY = new RegExp('^' + NAV_LEAD + '(?:(?:what s|whats|what is|show me|tell me|give me|find me|find|plan|get me|work out|point out|i need|i want) )?(?:the |my |a )?(?:fastest|quickest|shortest|best|quantum|qt)(?: quantum| qt)? (?:route|way|path|course|jumps?|stops?|directions?)(?: from (.+?))? (?:to|for)(?: (?:get|go) to)? (?:the )?(.+?)(?: from (?:here|where i am))?(?: please| pls| now| for me| thanks)*$');
+  const NAV_NEED = new RegExp('^' + NAV_LEAD + '(?:tell me |show me )?(?:what|where|which)(?: \\w+){0,3} (?:do|would|should|must) i (?:need to |have to )?(?:quantum|qt|jump)(?: travel)?(?: to)?(?: first)? (?:to|in order to|so i can) (?:get to|go to|reach|be at|arrive at) (?:the )?(.+?)(?: from (.+?))?(?: please| pls| thanks)*$');
+  const NAV_FROM = new RegExp('^' + NAV_LEAD + '(?:how (?:do|can|would|should) i (?:get|go|travel|fly|quantum)|(?:give me |show me )?(?:the |a )?(?:route|way|directions|path)|take me|navigate(?: me)?|(?:set|plot) a (?:course|route)) from (.+?) to (?:the )?(.+?)(?: please| pls| thanks)*$');
   // told to set it, not just asked the way: this one is set on the game's own star map too (src/core/map-course.js)
   const NAV_SET = new RegExp('^' + NAV_LEAD + '(?:set|plot|put|enter|make|lay|punch)(?: in)? (?:a |my |the |up |me a |us a )*(?:(?:quantum|jump|qt|nav) )?(?:course|route|waypoint|destination|nav(?:igation)?(?: target)?|jump)\\b|\\b(?:in|on) (?:the |my )?(?:game|star ?map)$');
   const NAV_CLEAR = new RegExp('^' + NAV_LEAD + '(?:(?:clear|cancel|stop|remove|turn off|end|delete|reset|drop|get rid of|hide|close)(?: the| my| this| that)? (?:directions?|navigation|navigating|nav|route|routing|waypoints?|course|destination|nav target|overlay directions|marker|diamond|way ?point)(?: please| now| thanks)*|(?:i|we) (?:made it|m here|m there|re here|re there|arrived|got there|am here|am there)|(?:i|we) (?:made it|got) (?:to|there)(?: .+)?)$');
@@ -2600,13 +2604,13 @@ window.Assistant = (function AssistantModule() {
     const save = t.match(new RegExp('^' + NAV_LEAD + '(bookmark|save|mark|remember|pin|waypoint|add a waypoint|add a bookmark|make a bookmark|drop a pin|drop a waypoint)(?: (?:at|for|of))?(?: (this|my|the current|current|where i am|here|it))?(?: (spot|location|place|position|point|coords|coordinates|landing zone))?(?: (?:here|where i am|right now|now))?(?: (?:as|called|named) .+)?$'));
     if (save && (/bookmark|waypoint|pin/.test(save[1]) || save[2] || save[3])) {
       const name = (String(q0).match(/\b(?:as|called|named)\s+(.+?)\s*[.!?]*$/i) || [])[1] || '';
-      let fix = null;
-      try { const st = await App.call('game.status'); const l = st && st.location; if (l && l.text) fix = N.fromGame(l.text, l.at, l.system || undefined); } catch {}
+      let fix = null, jump = '';
+      try { const st = await App.call('game.status'); const l = st && st.location; if (l && l.text) { fix = N.fromGame(l.text, l.at, l.system || undefined); jump = l.jump || ''; } } catch {}
       if (!fix) return done('No spot yet: type <b>/showlocation</b> in Star Citizen’s chat first, then ask again.', src, page, 'about');
       if (fix.inSpace) return done(`You’re in space${fix.near ? ` near ${esc(fix.near.name)}` : ''}: bookmarks are spots on planets and moons. Type /showlocation on the ground, then ask again.`, src, page, 'about');
       const s = BM.add(fix, name);
       if (!s) return done('That spot could not be saved.', src, page, 'about');
-      return done(`★ Saved <b>${esc(s.name)}</b> on ${where(s)}. Say “take me to ${esc(name || 'my last bookmark')}” or press <b>Ctrl+Shift+G</b> in game for directions over the game.`, src, page, 'about');
+      return done(`★ Saved <b>${esc(s.name)}</b> on ${where(s)}. Say “take me to ${esc(name || 'my last bookmark')}” or press <b>Ctrl+Shift+G</b> in game for directions over the game.${jump ? `<br>This spot is a rough one, from your quantum jump (${esc(jump)}). For the exact spot, type <b>/showlocation</b> and bookmark it again.` : ''}`, src, page, 'about');
     }
     const m = t.match(NAV_GO);
     if (!m) return null;
@@ -2736,15 +2740,21 @@ window.Assistant = (function AssistantModule() {
       try { await App.call('game.setTarget', null); } catch (e) { return done(esc(e.message), [], page(), 'about'); }
       return done('Directions cleared: the overlay stops showing the way. In game, <b>Ctrl+Shift+X</b> clears them too, and they clear by themselves a minute after you arrive.', [], page(), 'about');
     }
-    const m = t.match(NAV_GO);
+    const t0 = plain(q0);
+    let from = '', way = false, m = null;
+    for (const [re, a, z] of [[NAV_WAY, 1, 2], [NAV_NEED, 2, 1], [NAV_FROM, 1, 2]]) { const x = t0.match(re) || t.match(re); if (x) { m = [x[0], x[z]]; from = /^(here|where i am|my (location|spot|position))$/.test(x[a] || '') ? '' : x[a] || ''; way = true; break; } }
+    if (!m) m = t.match(NAV_GO);
     if (!m) return null;
+    const fromHit = from ? navIn(from) : null;
+    if (from && !fromHit) return null;
     const hit = navIn(m[1]), c = m[1].replace(/ /g, '');
     if (!hit || (c !== hit.c && 'the' + c !== hit.c)) return null; // the whole rest is the place
     const p = hit.k === 'p' ? hit.x : null, b = p ? N.body(p.b) : hit.x;
     if (!b) return null;
-    const asking = new RegExp('^' + NAV_LEAD + '(?:how|what|whats|which)\\b').test(plain(q0)); // asked how, not told to (the words before the rewrites)
+    const asking = new RegExp('^' + NAV_LEAD + '(?:how|what|whats|which)\\b').test(plain(q0)) || !!from; // asked how, not told to (the words before the rewrites)
     const sys = p ? p.sys : b.sys, name = p ? p.n : b.n;
     const deg = (x) => `${Math.round(((x % 360) + 360) % 360)}°`;
+    const l0 = (h) => (h.named ? NR0.label(h.named) : h.inSpace ? (h.near && h.near.km < 5e4 ? NR0.label(h.near.name) : 'where you are') : h.body), NR0 = window.NavRoute || { label: (x) => x };
     const kmT = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)} million km` : v >= 10 ? `${Math.round(v).toLocaleString('en-US')} km` : `${v.toFixed(1)} km`);
     const R = window.NavGuide;
     const leg = (r, la1, lo1, la2, lo2) => (R ? R.route(r, la1, lo1, la2, lo2) : null);
@@ -2755,8 +2765,9 @@ window.Assistant = (function AssistantModule() {
       const l = st && st.location;
       if (l && l.text) { try { here = N.fromGame(l.text, l.at, l.system || undefined); } catch { here = null; } }
     }
-    const steps = [];
+    let steps = [];
     let marker = p ? p.n : b.n; // what the game's own map can take you to
+    if (fromHit && NR0.arrival) { const at = NR0.arrival(fromHit.x.n, null); here = at ? { ...N.fromGame(at.abs, Date.now(), at.sys), named: fromHit.x.n } : null; if (!here) here = null; }
     const hereSys = here && here.sys, hereBody = here && !here.inSpace ? here.body : null;
     if (hereSys && sys && hereSys !== sys) {
       const out = SC_NAV.places.find((x) => x.n === `${sys} Gateway (${hereSys})`), inn = SC_NAV.places.find((x) => x.n === `${hereSys} Gateway (${sys})`);
@@ -2783,35 +2794,56 @@ window.Assistant = (function AssistantModule() {
       tail = ` It sits at latitude ${ll.lat.toFixed(2)}°, longitude ${ll.lon.toFixed(2)}°.`;
     } else if (p) steps.push(`Quantum straight to <b>${esc(p.n)}</b>${p.b !== p.sys && N.body(p.b) && N.body(p.b).r ? ` (it orbits ${esc(p.b)})` : ''}.`);
     else steps.push(`Quantum to <b>${esc(b.n)}</b>${b.parent && b.parent !== b.sys ? `, a moon of ${esc(b.parent)}` : ''}.`);
+    // the quickest way from where you are, every quantum stop of it (locations/nav-route.js)
+    let route = null, drive = null, noRoute = false;
+    const NR = window.NavRoute, onSame = hereBody && ground && N.norm(hereBody) === N.norm(b.n);
+    if (NR && here && !onSame) {
+      try {
+        const f = await App.call('game.latest').catch(() => null), v = f && f.vehicle && f.vehicle.state;
+        drive = NR.driveOf(v && (v.name || v.class_name));
+        const from = NR.fromSpot(here), r = from && NR.plan(from, marker, { drive });
+        if (r && r.stops.length) {
+          const wall = r.stops.length > 1 && from.sys === sys ? NR.inTheWay(from, marker) : '';
+          route = { ...r, wall };
+          const walk = p && ground && marker !== p.n ? steps[steps.length - 1].match(/then fly.*$/) : null;
+          steps = NR.lines(r.stops).map(([w, x, z], i) => `${w} <b>${esc(x)}</b>${z ? ' ' + esc(z) : ''}${r.stops[i].km >= 1 ? ` (${kmT(r.stops[i].km)})` : ''}.`);
+          if (walk) steps.push('T' + walk[0].slice(1));
+        } else noRoute = !!from;
+      } catch {}
+    }
     // how far the quantum leg is from where you are
     let far = '';
-    if (here && hereSys === sys && !(hereBody && N.norm(hereBody) === N.norm(b.n))) {
+    if (route) {
+      const n = route.stops.filter((s) => s.kind !== 'jump').length, mins = Math.max(1, Math.round(route.s / 60));
+      far = ` <b>Fastest way from ${esc(l0(here))}:</b> ${n} quantum jump${n === 1 ? '' : 's'}, ${kmT(route.km)}${route.drive ? `, about ${mins} min in your ${esc(drive.ship)} with its usual ${esc(drive.name)} drive` : ''}.${route.wall ? ` ${esc(route.wall)} blocks the straight line, so you go around it.` : ''}`;
+    } else if (here && hereSys === sys && !(hereBody && N.norm(hereBody) === N.norm(b.n))) {
       const fromN = hereBody || (here.near && here.near.name);
       const d = fromN && N.between(N.place(fromN) ? fromN : { n: fromN, b: fromN }, p ? p.n : { n: b.n, b: b.n });
       if (d && d.km != null && d.km >= 1) far = ` From ${esc(fromN)} that’s about <b>${kmT(d.km)}</b> of quantum travel.`;
     }
     let html = `<b>${esc(name)}</b> is ${p ? `${/^[aeiou]/i.test(p.t) ? 'an' : 'a'} ${esc(p.t.toLowerCase())} ${ground ? 'on' : 'at'} ${esc(p.b)}` : `${/^[aeiou]/i.test(b.t) ? 'an' : 'a'} ${esc(b.t.toLowerCase())}`} in ${esc(sys)}.${tail}${far}<br>`
       + steps.map((s, i) => (steps.length > 1 ? `${i + 1}. ` : '') + s).join('<br>');
+    if (desk && !here) html += '<br>I don’t know where you are yet, so I can’t pick the fastest stops. Type <b>/showlocation</b> in the game’s chat once and ask again: after that I update your spot after every quantum jump.';
+    else if (here && st && st.location && st.location.jump && ground) html += `<br><small>Your spot comes from your last quantum jump (${esc(st.location.jump)}).</small>`;
     // put the directions over the game
-    if (ground && desk && !asking) {
+    const space = !!(p && !ground && p.p); // a station or gateway: the overlay shows the jumps
+    if ((ground || space) && desk && !asking) {
       let set = null, err = '';
       try { set = await App.call('game.setTarget', { name: p.n, body: p.b, sys: p.sys, p: p.p }); } catch (e) { err = e.message; }
       if (set) {
         const ov = st && st.overlay && st.overlay.prefs;
-        html += `<br><b>Directions are on:</b> the overlay over Star Citizen shows the distance, which way to turn and the ETA while you fly (play in Borderless or Windowed).`;
+        html += space ? '<br><b>Directions are on:</b> the overlay over Star Citizen shows which stop is next (play in Borderless or Windowed).' : `<br><b>Directions are on:</b> the overlay over Star Citizen shows the distance, which way to turn and the ETA while you fly (play in Borderless or Windowed).`;
         if (ov && ov.on === false) html += ' The overlay is off: turn it on in Settings › Game link.';
-        if (!here) html += ' Type <b>/showlocation</b> in the game’s chat so it knows where you are.';
         html += ' Say “clear directions” to stop.';
       } else if (err) html += `<br>I couldn’t set the directions: ${esc(err)}`;
-    } else if (ground && desk) html += `<br>Say “take me to ${esc(p.n)}” and I’ll put the directions over the game.`;
+    } else if ((ground || space) && desk) html += `<br>Say “take me to ${esc(p.n)}” and I’ll put the directions over the game.`;
     else if (ground) html += '<br>In the desktop app I can put these directions over the game.';
     else if (!p && desk) html += `<br>Name a place on ${esc(b.n)} and I’ll put directions to it over the game.`;
-    else if (p && desk) html += '<br>Directions over the game are for places on a planet or moon; for this one, follow the game’s own quantum marker.';
-    const a = done(html, [here ? 'Worked out from your last /showlocation and the Locations tab’s positions.' : 'From the Locations tab’s positions (Murphy Exploration Group data, as used by VerseTime).'], page(p ? { place: p.n } : { q: b.n }), 'about');
+    const a = done(html, [from ? 'Worked out from the Locations tab’s positions.' : here ? 'Worked out from your last /showlocation or quantum jump and the Locations tab’s positions.' : 'From the Locations tab’s positions (Murphy Exploration Group data, as used by VerseTime).'], page(p ? { place: p.n } : { q: b.n }), 'about');
     // The chat starts it once the question is really asked: the search box asks again at every letter.
     if (desk && !asking && NAV_SET.test(plain(q0)) && !/Linux|Mac/i.test((window.navigator && navigator.platform) || '')) {
       const near = marker !== (p ? p.n : b.n) ? `Setting a course for ${marker} in the game, the closest quantum marker to ${name}.` : `Setting a course for ${marker} in the game.`;
-      a.course = { names: [marker, `${sys} Gateway`], label: marker };
+      a.course = { names: [NR0.label(marker), `${sys} Gateway`], label: NR0.label(marker) };
       a.say = near;
       a.html = `<b>${esc(near)}</b> Leave the mouse alone for a few seconds.<br>${html}`;
     }

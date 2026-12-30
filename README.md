@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.84.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.85.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.85](#whats-new-in-185): the fastest route with every quantum stop, and your location after every jump
 - [What's new in 1.84](#whats-new-in-184): the AI sets a course on the game's star map, and answers out loud sooner
 - [What's new in 1.83](#whats-new-in-183): the app always closes fully
 - [What's new in 1.82](#whats-new-in-182): talk to the AI while you play, any key for every hotkey, a 3D map and crew page in the cockpit
@@ -103,6 +104,18 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.85
+
+- **The fastest route, with every stop.** Say "take me to Levski", "fastest route to Lorville" or "quickest way from Area18 to Checkmate", and the AI lists everything to quantum to, in order, including the gateways between systems.
+  - If a planet or moon blocks the straight line, it says which one and gives you a stop to get around it.
+  - With **Game Telemetry** on it also gives the time, worked out with the drive your ship normally comes with. It doesn't check your quantum fuel.
+  - The overlay, the cockpit window and Locations show the stops you have left. Directions now work for stations, gateways and Levski too, not only places on planets and moons.
+- **Your location updates by itself after every quantum jump.** Type `/showlocation` once; from then on your spot moves to where each jump took you, through jump points too. Desktop app only.
+  - Keep **Game Telemetry** on: with only the game's log, many jumps can't be placed.
+  - It puts you at your destination, not at the exact spot, so type `/showlocation` again for the last few kilometers or before you save a bookmark. After a jump to a mission beacon or a party member it asks for `/showlocation`.
+- **"Set a course" uses the star map's own names** for stations like CRU-L1 Ambitious Dream Station.
+- This is new and hasn't had much time in the live game: if a route or your spot looks wrong, tell us in **Bug Reports**.
 
 ## What's new in 1.84
 
