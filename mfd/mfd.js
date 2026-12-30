@@ -101,6 +101,14 @@
       })
       .catch(() => { setTimeout(() => { if (model === m && !m.buf) model = { id: '', buf: null, faces: 0 }; }, 30000); }); // asked again later
   }
+  // how many power pips each system of this ship takes, asked once for each ship
+  let pipsFor = '';
+  function wantPips(v) {
+    const id = v ? (v.class_name || '') + '|' + (v.name || '') : '';
+    if (!id || id === '|' || id === pipsFor) return;
+    pipsFor = id;
+    fetch(`ship-pips?k=${encodeURIComponent(key)}&cls=${encodeURIComponent(v.class_name || '')}&name=${encodeURIComponent(v.name || '')}`).then((r) => (r.ok ? r.json() : null)).then((p) => { if (pipsFor === id) { powerDeck.layout(v, p); soon(); } }).catch(() => { setTimeout(() => { if (pipsFor === id) pipsFor = ''; }, 30000); });
+  }
   // The shield's levels, side by side the way this ship's shield is built: most ships have one bubble, big
   // ones four sides (front, back, left, right). The game files say which; a ship they don't: the readings.
   // the game leaves a zero out: shields without a level are down, not missing
@@ -398,7 +406,7 @@
     const st = (a && a.state) || {}, vi = (a && a.vitals) || {}, loc = (st.location && st.location.hierarchy) || [], f = (v && v.flight && v.flight.instruments) || {}, q = (v && v.quantum) || {}, l = (v && v.lights) || {}, by = (t) => MfdPower.TROUBLE.map((x) => x[0]).filter((k) => MfdPower.trouble(l[k]) === t), s = track.spot, jump = q.state === 'TRAVELING';
     return { name: 'You', ship: v ? v.name || '' : '', cls: v ? v.class_name || '' : '', foot: !v, hp: gauge(vi.health), hull: v ? v.health || 0 : null, shields: v ? shieldLevel(v) : null, faces: v ? shieldFaces(v) : [], warn: by('warn'), bad: by('bad'),
       ...(s && s.inSpace && s.global && !s.stale ? { text: `Coordinates: x:${s.global[0] * 1000} y:${s.global[1] * 1000} z:${s.global[2] * 1000}`, at: 1 } : { spot: s }), system: (loc[0] && loc[0].name) || (s && s.sys) || '', place: loc.map((x) => x && x.name).filter(Boolean).join(' / '),
-      hdg: f.heading, spd: null, mode: (v && v.master_mode && v.master_mode.mode) || '', dest: (q.destination && q.destination.name) || '', left: jump ? q.distance_m || 0 : null, eta: jump ? q.eta_seconds || 0 : null, updated: Date.now() };
+      hdg: f.heading, spd: null, mode: (v && v.master_mode && v.master_mode.mode) || '', dest: (q.destination && q.destination.name) || '', left: jump ? q.distance_m || 0 : null, eta: jump ? q.eta_seconds || 0 : null, updated: Date.now(), you: frame.you || null };
   }
   const contractText = () => { const c = frame && frame.actor && frame.actor.state && frame.actor.state.contract, d = c && c.details; return d ? [d.title, d.objective && d.objective.text].filter(Boolean).join('. ') : ''; };
   const crewApi = { esc, km, pct, ago: (t) => ago(t), patchHtml: (el, h) => patchHtml(el, h), shape, act: crewAct, colors: () => { const c = lookColors(); return { good: c[0], warn: c[1], bad: c[2] }; } };
@@ -509,7 +517,7 @@
     for (const b of $('tabs').children) { b.classList.toggle('on', b.dataset.p === cur); if (b.dataset.p === 'pins') b.dataset.n = pins.length || ''; }
     showTab(cur);
     const v = frame && frame.vehicle && frame.vehicle.state;
-    wantModel(v);
+    wantModel(v); wantPips(v);
     head();
     if (!isMy(cur)) document.body.classList.remove('my-bare');
     if (cur !== 'deck' && cur !== 'vitals' && cur !== 'screens' && cur !== 'map' && cur !== 'crew' && !isMy(cur)) rail(v); // the deck and your own pages have the whole width

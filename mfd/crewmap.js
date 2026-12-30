@@ -11,8 +11,10 @@ window.MfdWhere = (() => {
     return [[b.r, 0, 0], [0, b.r, 0], [0, 0, b.r]].flatMap((e) => { const g = NT.toGame(b, e, now); return [0, 1, 2].map((i) => (g[i] - b.p[i]) / b.r); });
   }
   // a place or planet by name -> { name, sys, body, p: on the body, g: in the system, km } or null
-  function named(name, now) {
-    const pl = NT.place(name), b = pl ? NT.body(pl.b) : NT.body(name);
+  function named(name, now, sys) {
+    let pl = NT.place(name);
+    if (!pl && !NT.body(name) && window.NavRoute) { const n = window.NavRoute.resolve(name, sys); if (n) return named(n, now); } // the game's own name for it: "CRU-L1 ...", "Stanton Gateway"
+    const b = pl ? NT.body(pl.b) : NT.body(name);
     if (!b || !b.p) return null;
     if (!pl || !pl.p) return { name: pl ? pl.n : b.n, sys: b.sys, body: b.n, whole: !pl, g: b.p.slice(), p: null };
     const g = b.r && b.q ? NT.toGame(b, pl.p, now) : [0, 1, 2].map((i) => b.p[i] + pl.p[i]);
@@ -23,7 +25,7 @@ window.MfdWhere = (() => {
   // someone's place now -> { sys, g, body, p, lat, lon, up, fwd, how: 'spot' | 'place' | 'jump', name }
   const found = new Map();
   function of(x, now = Date.now()) {
-    const sys = NT.systemFrom(x.system || x.place || '') || '', to = x.dest ? named(x.dest, now) : null;
+    const sys = NT.systemFrom(x.system || x.place || '') || ''; let to = x.dest ? named(x.dest, now, sys) : null;
     let w = null;
     if (x.text) {
       const k = x.text + x.at; let f = found.get(k);
@@ -44,6 +46,12 @@ window.MfdWhere = (() => {
       const from = w && w.g ? w.g : null, dt = Math.max(0, (now - (x.updated || now)) / 1000), left = x.eta > 0 ? (x.left / 1000) * Math.max(0, 1 - dt / x.eta) : x.left / 1000;
       if (from) { const d = Math.hypot(...[0, 1, 2].map((i) => from[i] - to.g[i])) || 1; w = { sys: to.sys, body: '', g: [0, 1, 2].map((i) => to.g[i] + ((from[i] - to.g[i]) / d) * Math.min(d, left)), how: 'jump', from }; }
     }
+    // your own ship: the app worked it out from the readings (src/core/jump-track.js), also in quantum travel
+    const y = x.you;
+    if (y && y.how === 'jump' && y.g && y.toG) {
+      const k = y.eta > 0 ? Math.max(0, 1 - Math.max(0, now - (y.at || now)) / 1000 / y.eta) : 1; // on between two readings
+      to = { name: y.to, sys: y.sys, body: '', g: y.toG }; w = { sys: y.sys, body: '', g: [0, 1, 2].map((i) => y.toG[i] + (y.g[i] - y.toG[i]) * k), how: 'jump', from: y.from };
+    } else if (y && y.g && ((y.how === 'lost' && !(w && w.how === 'jump')) || (y.how === 'about' && !w))) w = { sys: y.sys, body: '', g: y.g, how: y.how };
     if (!w || !w.g) return null;
     const b = w.body && NT.body(w.body);
     if (b && b.r && w.p) {
@@ -51,10 +59,10 @@ window.MfdWhere = (() => {
       const n = [-Math.sin(la) * Math.cos(lo), -Math.sin(la) * Math.sin(lo), Math.cos(la)], e = [-Math.sin(lo), Math.cos(lo), 0];
       w.up = turn([Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)]); w.fwd = turn([0, 1, 2].map((i) => n[i] * Math.cos(h) + e[i] * Math.sin(h)));
     } else if (to) w.fwd = [0, 1, 2].map((i) => to.g[i] - w.g[i]);
-    w.to = to && x.dest && to.sys === w.sys ? to : null;
+    w.to = to && (x.dest || y) && to.sys === w.sys ? to : null;
     return w;
   }
-  const names = (w) => (!w ? 'somewhere' : w.how === 'jump' ? 'in quantum' : w.name || w.body || 'in space');
+  const names = (w) => (!w ? 'somewhere' : w.how === 'jump' || w.how === 'lost' ? 'in quantum' : w.how === 'about' ? 'about here, after your jump' : w.name || w.body || 'in space');
 
   // a spot on a planet as a short code to paste in any chat: which body, where on it, how high -> "DO-ABC-DEFG-HIJK-LMN"
   const hash = (s) => { let x = 2166136261; for (const c of String(s).toLowerCase().replace(/[^a-z0-9]+/g, '')) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; return x % 46656; };
@@ -112,13 +120,15 @@ window.MfdMap = (() => {
       }
       if (root.parentNode !== page) { page.replaceChildren(root); if (view) view.wake(); }
     }
+    // far enough back to see the whole jump: where it began and where it goes
+    const jumpFar = (w) => (w.from && w.to ? Math.max(3e4, Math.hypot(...[0, 1, 2].map((i) => w.from[i] - w.to.g[i])) * 1.5) : 1.5e6);
     function pick(id) { focus = id; follow = false; sent = ''; redraw(); }
 
     // where a thing with an id is, and how close to look at it
     function goal(id, all, now) {
       if (id.startsWith('b:')) { const b = NT.body(id.slice(2)); return b && { g: b.p, dist: Math.max(b.r || 0, 300) * 5.2, sys: b.sys }; }
       const x = all.find((o) => o.id === id); if (!x || !x.w) return null;
-      const b = x.w.body && NT.body(x.w.body); return { g: x.w.g, dist: b && b.r ? b.r * 1.5 : x.w.how === 'jump' ? 1.5e6 : 4e4, sys: x.w.sys };
+      const b = x.w.body && NT.body(x.w.body); return { g: x.w.g, dist: b && b.r ? b.r * 1.5 : x.w.how === 'jump' ? jumpFar(x.w) : 4e4, sys: x.w.sys, jump: x.w.how === 'jump' };
     }
 
     function draw(page, d) {
@@ -140,7 +150,7 @@ window.MfdMap = (() => {
       const nav = window.SC_NAV, bodies = nav.bodies.filter((b) => b.sys === sys && b.p && b.r), star = bodies.find((b) => b.t === 'Star'), far = Math.max(...bodies.map((b) => Math.hypot(b.p[0], b.p[1]))) || 4e7, S = Scene3D;
       const goalNow = focus === 'sys' ? { g: [0, 0, 0], dist: far * 2.6, sys } : goal(focus, all, now) || (focus = 'sys', { g: [0, 0, 0], dist: far * 2.6, sys });
       if (goalNow.sys && goalNow.sys !== sys) { sys = goalNow.sys; sent = ''; return draw(page, d); }
-      const at = focus + '|' + sys;
+      const at = focus + '|' + sys + (goalNow.jump ? '|jump' : '');
       if (sent !== at) { view.look(goalNow.g, goalNow.dist, { min: 60, max: far * 5, pitch: focus === 'sys' ? 0.85 : 0.45 }); sent = at; } else view.look(goalNow.g);
       view.colors(api.colors());
       const sunOf = (b) => (star ? S.unit(S.sub(star.p, b.p)) : [0, 0, 1]), closeTo = (g, k) => view.dist < k && S.len(S.sub(g, view.at)) < k * 1.5, focused = goalNow.g;
@@ -162,6 +172,7 @@ window.MfdMap = (() => {
         const label = `<b style="${c ? 'color:' + p.color : ''}">${esc(p.mine ? 'You' : p.name)}</b><small>${esc(p.foot ? 'On foot' : p.ship || 'Ship')}</small>${bars}`;
         if (p.foot || (!p.cls && !p.ship)) scene.marks.push({ id: p.id, p: w.g, label: `<i></i>${label}`, cls: 'who walk' + (p.mine ? ' me' : ''), order: p.mine ? 99 : 96 });
         else scene.ships.push({ id: p.id, cls: p.cls, ship: p.ship, p: w.g, up: w.up, fwd: w.fwd, px: p.mine ? 40 : 34, col: c || undefined, hurt, faces: p.faces && p.faces.length ? p.faces : p.shields != null ? [p.shields] : [], label, tag: 'who' + (p.mine ? ' me' : ''), order: p.mine ? 99 : 96, old: !p.mine && now - (p.updated || now) > 90e3 });
+        if (w.from && w.how === 'jump') scene.lines.push({ pts: [w.from, w.g], alpha: 0.25, col: c || undefined }); // the way behind it
         if (w.to) scene.lines.push({ pts: Array.from({ length: 65 }, (_, i) => S.add(w.g, S.sub(w.to.g, w.g), i / 64)), alpha: p.mine ? 0.9 : 0.55, dash: 26, run: w.how === 'jump' ? 0.9 : 0.15, col: c || undefined });
       }
       const line = (list, o) => scene.lines.push({ pts: list, ...o }), C = api.colors() || {};

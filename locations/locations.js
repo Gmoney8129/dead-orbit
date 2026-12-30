@@ -151,7 +151,50 @@ Views.locations = (() => {
       const n = placesOf(st.sys).filter((p) => p.b === b.n).length;
       return `<g class="nv-dot ${st.body === b.n ? 'on' : ''}" data-body="${esc(b.n)}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${col}"/>${st.body === b.n ? `<circle class="nv-sel" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r + 5}"/>` : ''}${big || (st.body === b.n) || (moon && st.body && (b.parent === st.body || N.body(st.body) && N.body(st.body).parent === b.parent)) ? `<text x="${(x + r + 4).toFixed(1)}" y="${(y + 4).toFixed(1)}">${esc(b.n)}</text>` : ''}<title>${esc(b.n)} · ${esc(b.t)}${n ? ` · ${n} places` : ''}${lag ? '' : b.day ? ` · ${b.day} h day` : ''}</title></g>`;
     }).join('');
-    box.innerHTML = `<svg class="nv-svg" viewBox="0 0 ${W} ${H}"><circle cx="${C[0]}" cy="${C[1]}" r="11" class="nv-starc"/><text class="nv-starname" x="${C[0]}" y="${C[1] + 26}" text-anchor="middle">${esc(star.n)}</text>${orbits}${dots}</svg>`;
+    box.innerHTML = `<svg class="nv-svg" viewBox="0 0 ${W} ${H}"><circle cx="${C[0]}" cy="${C[1]}" r="11" class="nv-starc"/><text class="nv-starname" x="${C[0]}" y="${C[1] + 26}" text-anchor="middle">${esc(star.n)}</text>${orbits}${dots}<g id="nv-ship"></g></svg>`;
+    // any point of the system -> where it is on this map: like the planets, and among a planet's moons as those are drawn
+    const D2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    mapXY = (g) => {
+      const dx = g[0] - star.p[0], dy = g[1] - star.p[1], d = Math.sqrt(Math.hypot(dx, dy) / maxD) * R, a = Math.atan2(dy, dx), far = [C[0] + Math.cos(a) * d, C[1] - Math.sin(a) * d];
+      let par = null, best = Infinity;
+      for (const b of planets) if (b.t === 'Planet') { const k = D2(b.p, g); if (k < best) { best = k; par = b; } }
+      if (!par) return far;
+      const ms = all.filter((m) => m.t === 'Moon' && m.parent === par.n).map((m) => Math.hypot(m.p[0] - par.p[0], m.p[1] - par.p[1])).sort((x, y) => x - y);
+      const steps = [[0, 0], [(par.r || 1000) * 1.5, 9], ...ms.map((k, i) => [k, 16 + 9 * i])].sort((x, y) => x[0] - y[0]), end = Math.max(steps[steps.length - 1][0], 1e5);
+      if (best > end * 10) return far;
+      let r = steps[steps.length - 1][1];
+      for (let i = 1; i < steps.length; i++) if (best <= steps[i][0]) { const [k0, r0] = steps[i - 1], [k1, r1] = steps[i]; r = r0 + ((best - k0) / (k1 - k0 || 1)) * (r1 - r0); break; }
+      const c = place(par), t = Math.atan2(g[1] - par.p[1], g[0] - par.p[0]), near = [c[0] + Math.cos(t) * r, c[1] - Math.sin(t) * r], k = best <= end ? 0 : Math.log(best / end) / Math.log(10);
+      return [near[0] + (far[0] - near[0]) * k, near[1] + (far[1] - near[1]) * k];
+    };
+    paintShip();
+  }
+  let mapXY = null;
+  // your ship: where the game link says it is now, also on the way in quantum travel (main: src/core/jump-track.js);
+  // without the game link your last /showlocation
+  function shipNow() {
+    const y = game.frame && game.frame.you;
+    if (y) return y;
+    const l = game.loc;
+    return l && l.global && l.sys && !(track && track.spot && track.spot.stale) ? { sys: l.sys, g: l.global, how: 'spot' } : null;
+  }
+  const flying = (y) => !!y && (y.how === 'jump' || y.how === 'lost');
+  const shipLine = (y) => (y.how === 'jump' ? `In quantum to ${y.to}${y.eta > 0 ? ' · ' + fmtS(y.eta) : ''} · ${fmtKm(y.left)} to go` : y.how === 'lost' ? `In quantum${y.to ? ' to ' + y.to : ''}${y.eta > 0 ? ' · ' + fmtS(y.eta) : ''}: your jump began here` : y.how === 'about' ? 'You: about here, after your jump' : 'You');
+  function paintShip() {
+    const el = root && root.querySelector('#nv-ship');
+    if (!el) return;
+    const y = shipNow();
+    if (!y || !y.g || y.sys !== st.sys || !mapXY) { if (el.innerHTML) el.innerHTML = ''; return; }
+    const [x, z] = mapXY(y.g), f = (n) => n.toFixed(1);
+    let line = '', turn = 0;
+    if (y.how === 'jump' && y.from && y.toG) {
+      const at = (k) => mapXY(y.from.map((v, i) => v + (y.toG[i] - v) * k)), pts = Array.from({ length: 41 }, (_, i) => at(i / 40)), e = mapXY(y.toG);
+      line = `<polyline class="nv-jumpline" points="${pts.map((p) => p.map(f).join()).join(' ')}"/><circle class="nv-jumpend" cx="${f(e[0])}" cy="${f(e[1])}" r="5"/>`;
+      const d = Math.hypot(...y.from.map((v, i) => y.toG[i] - v)) || 1, k = Math.max(0, Math.min(0.98, 1 - y.left / d)), p = at(k), q = at(k + 0.02);
+      turn = (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI + 90;
+    }
+    el.setAttribute('class', y.how);
+    el.innerHTML = `${line}<g class="nv-shipm" transform="translate(${f(x)} ${f(z)})"><title>${esc(shipLine(y))}</title><path transform="rotate(${f(turn)})" d="M0-8 5.5 6 0 3-5.5 6Z"/><text x="10" y="-6">You</text></g>`;
   }
 
   // ---- the chosen planet or moon: a map or globe with day and night, its places, lore and stats ----
@@ -576,7 +619,8 @@ Views.locations = (() => {
     const el = root && root.querySelector('#nv-here');
     if (!el) return;
     // your /showlocation spot comes first: it says exactly where you are
-    const me = meSpot(), sp = game.loc;
+    const me = meSpot(), sp = game.loc, y = shipNow();
+    if (flying(y) || (y && y.how === 'about' && !me)) { el.innerHTML = `<span class="mn-chip nv-sm on nv-me" title="From the game link: where your jump goes and how far is left">🚀 ${esc(shipLine(y))}</span>${shareChip()}${navChip()}`; return; }
     if (me) {
       let ph = '';
       try { const a = N.at(me.body, Date.now(), N.fromLatLon(me.body, me.lat, me.lon, 0)); ph = a && !a.inSpace && a.phase ? ' · ' + a.phase : ''; } catch {}
@@ -610,7 +654,8 @@ Views.locations = (() => {
     game.loc = l ? N.fromGame(l.text, l.at, l.system || undefined) : null;
     game.at = (l && l.system) || '';
     if (track) track.fix(game.loc, (l && l.jump) || '');
-    paintHere();
+    if (game.frame) game.frame.you = null; // the next reading says where the ship is from here
+    paintHere(); paintShip();
   }
   function listenGame() {
     if (!desktop()) return;
@@ -623,8 +668,8 @@ Views.locations = (() => {
     if (game.listening) return;
     game.listening = true;
     const live = () => root && root.isConnected && st.tool === 'game';
-    window.orbit.on('telemetry', (f) => { game.frame = f; if (track) track.frame(f); if (pv && root && root.isConnected && Date.now() - (game.meAt || 0) > 1000) { game.meAt = Date.now(); pv.set({ me: meSpot() }); paintHere(); } if (live() && Date.now() - game.paintAt > 500) paintGameLive(); });
-    window.orbit.on('telemetry-status', (x) => { game.status = { ...(game.status || {}), ...x }; if (x.state !== 'connected') game.frame = null; if (live()) paintGameLive(); });
+    window.orbit.on('telemetry', (f) => { game.frame = f; if (track) track.frame(f); if (root && root.isConnected && Date.now() - (game.meAt || 0) > 1000) { game.meAt = Date.now(); if (pv) pv.set({ me: meSpot() }); paintHere(); paintShip(); } if (live() && Date.now() - game.paintAt > 500) paintGameLive(); });
+    window.orbit.on('telemetry-status', (x) => { game.status = { ...(game.status || {}), ...x }; if (x.state !== 'connected') { game.frame = null; if (root && root.isConnected) { paintHere(); paintShip(); } } if (live()) paintGameLive(); });
     window.orbit.on('nav-target', (t) => { game.target = t; paintHere(); if (live()) paintGameLive(); });
     // a card key pressed in game: show the new state here too
     window.orbit.on('overlay-prefs', (p) => { game.status = { ...(game.status || {}), overlay: { ...((game.status || {}).overlay || {}), prefs: p } }; if (live()) paintTool(); });

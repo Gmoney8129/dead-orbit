@@ -284,7 +284,9 @@
   function drawCards(c, r, spot, sure, d) {
     const out = [];
     // where you are
-    if (c.location !== false && spot) {
+    const you = frame && frame.you;
+    if (c.location !== false && you && you.how === 'jump') out.push(card('', 'Your spot', 'in quantum', `<div class="big">To ${esc(you.to)}</div><div class="dim">${km(you.left)} to go</div>`));
+    else if (c.location !== false && spot) {
       if (spot.inSpace) {
         out.push(card('', 'Your spot', spot.jump ? 'after your jump' : '/showlocation', `<div class="big">In space</div>${spot.near ? `<div class="dim">${km(spot.near.km)} from ${esc(spot.near.name)}</div>` : ''}`));
       } else {

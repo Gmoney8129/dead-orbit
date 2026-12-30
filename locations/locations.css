@@ -23,6 +23,9 @@
 .nv-dot { cursor: pointer; }
 .nv-dot text { fill: var(--text); font-size: 11px; pointer-events: none; }
 .nv-dot:hover circle { stroke: #fff; stroke-width: 1; }
+/* your ship on the system map, and its jump */
+#nv-ship { pointer-events: none; } #nv-ship .nv-shipm { pointer-events: auto; } #nv-ship path { fill: #3ce68c; stroke: #04110a; stroke-width: 1; } #nv-ship text { fill: #c9f7dd; font-size: 11px; font-weight: 700; paint-order: stroke; stroke: #04110a; stroke-width: 3px; }
+.nv-jumpline { fill: none; stroke: #b48cff; stroke-width: 1.6; stroke-dasharray: 5 4; } .nv-jumpend { fill: none; stroke: #b48cff; stroke-width: 1.6; } #nv-ship.about path, #nv-ship.lost path { opacity: 0.55; }
 .nv-sel { fill: none; stroke: var(--accent); stroke-width: 1.5; }
 
 /* body panel */
