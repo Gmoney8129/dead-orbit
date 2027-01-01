@@ -110,8 +110,8 @@ Views.hangar = (() => {
             </section>
             <section class="panel" style="--i:3">
               <div class="panel-title">Ships in the hangars</div>
-              <p class="hint">One reward ship per hangar, claimed by one player. The terminal gives one of <b>${SHIPS.length} ships</b>. ${SHIPS.filter((s) => s[4].length === 1).map((s) => `<b>${esc(s[0])}</b>`).join(', ').replace(/, ([^,]*)$/, ' and $1')} come as one build only; the others as Military or Stealth, the same ship with different parts.</p>
-              <div class="exh-ships">${SHIPS.map((s) => `<div class="exh-ship"><div class="exh-ship-h"><b>${esc(s[0])}</b><em>${C.chance(s)}%</em></div><small>${esc(s[1])} · ${esc(s[2])}</small><small>In game: ${esc(s[3])}</small><div class="exh-builds">${s[4].length === 1 ? `<span>${esc(C.buildText(s))}</span>` : s[4].map(([b, p]) => `<span>${esc(b)} <i>${p}%</i></span>`).join('')}</div></div>`).join('')}</div>
+              <p class="hint">One reward ship per hangar, claimed by one player. The terminal gives one of <b>${SHIPS.length} ships</b>. ${SHIPS.filter((s) => s[4].length === 1).map((s) => `<b>${esc(s[0])}</b>`).join(', ').replace(/, ([^,]*)$/, ' and $1')} come as one build only; the others as Military or Stealth, the same ship with different parts. Press a build to see its parts and its paint.</p>
+              <div class="exh-ships">${SHIPS.map((s) => `<div class="exh-ship"><div class="exh-ship-h"><b>${esc(s[0])}</b><em>${C.chance(s)}%</em></div><small>${esc(s[1])} · ${esc(s[2])}</small><small>In game: ${esc(s[3])}</small><div class="exh-builds">${s[4].map(([b, p]) => { const x = window.Special && Special.find(s[3], b), txt = s[4].length === 1 ? esc(C.buildText(s)) : `${esc(b)} <i>${p}%</i>`; return x ? `<button type="button" data-seeship="${esc(x.n)}" title="Its parts, its paint and the ship in 3D">${txt}</button>` : `<span>${txt}</span>`; }).join('')}</div></div>`).join('')}</div>
               <p class="hint exh-credit">Ships, builds and drop chances: <b>Citizen Starter Guide</b> (citizen-starter-guide.com, 30 Dec 2026). Timing: <b>Arkanis</b> (exec.arkanis.cc).</p>
             </section>
           </div>
@@ -194,8 +194,9 @@ Views.hangar = (() => {
   const until = (ms) => { const m = Math.max(0, Math.round(ms / 60e3)); return m >= 60 ? `${Math.floor(m / 60)}h ${pad(m % 60)}m` : `${m} min`; };
 
   function onClick(e) {
-    const t = e.target.closest('[data-alert],[data-atopen],[data-own],[data-resync],[data-cmap]');
+    const t = e.target.closest('[data-alert],[data-atopen],[data-own],[data-resync],[data-cmap],[data-seeship]');
     if (!t) return;
+    if (t.dataset.seeship) { App.go('dps', { ship: t.dataset.seeship }); return; }
     if (t.dataset.cmap) { if (App.S.boot && App.S.boot.platform === 'web') window.open(t.dataset.cmap, '_blank', 'noopener'); else App.call('app.openUrl', t.dataset.cmap).catch(() => {}); return; }
     if (t.dataset.alert != null) {
       st.alert = +t.dataset.alert; store('hangar.opt', st);

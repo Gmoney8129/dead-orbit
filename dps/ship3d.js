@@ -42,6 +42,7 @@
     if (!view) { off = true; el = null; return false; }
     el.querySelector('.d3-paint select').addEventListener('change', (e) => { pickPaint(e.target.value); e.target.blur(); });
     c.addEventListener('paint-gone', () => { paintKey = ''; coatShip().catch(() => {}); });
+    c.addEventListener('paint-near', () => { Promise.resolve(sharpen(true)).catch(() => {}); });
     el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-d3]'); if (!b) return;
       const d = b.dataset.d3;
@@ -186,9 +187,8 @@
   function set(v) { on = v; keep('dp.3d', v); repaint(); }
 
   // ---- the real look: the ship and its parts in a paint, from the game files on this PC
-  let paintKey = '', paintTurn = 0, fittedAt = []; const painted = new Map(); // painted shapes read so far: 'ship name' or a part's number -> shape
+  let paintKey = '', paintTurn = 0, fittedAt = [];
   const NONE = '-';
-  const shape3 = async (k, ask) => { if (!painted.has(k)) { const r = await ask(); painted.set(k, r ? Paint3D.unpack(Paint3D.bytes(r)) : null); if (painted.size > 260) painted.delete(painted.keys().next().value); } return painted.get(k); };
   const byName = (l) => { const v = paintOf[ship0.n]; return v == null || v === NONE ? -1 : l.indexOf(v); };
   async function paintList() {
     const box = el.querySelector('.d3-paint'), s = box.querySelector('select'), n = ship0.n;
@@ -206,30 +206,36 @@
     paintKey = ''; coatShip().catch((e) => console.warn('ship paint: ' + e.message));
     if (popped) App.call('game.pop3d', { ...forPop(), follow: true }).catch(() => {});
   }
-  // The plain shape is there at once; its paint goes on when it is read: the ship first, then its parts.
+  // The plain shape is there at once. Its paint goes on with small pictures, which are there in a moment, and the
+  // finer ones come after; the finest only once you are close.
   async function coatShip() {
     if (!view || !ship0 || !window.Paint3D) return;
-    const ship = ship0, mine = ++paintTurn, v = view, now = () => mine === paintTurn && view === v && shown === ship.n;
-    const key = [ship.n, paintOf[ship.n] || '', fittedAt.map((a) => a.join()).join(';')].join('|'); if (key === paintKey) return;
-    if (paintOf[ship.n] === NONE) { paintKey = key; v.paints(false); await paintList(); return; }
+    const ship = ship0, v = view, key = [ship.n, paintOf[ship.n] || '', fittedAt.map((a) => a.join()).join(';')].join('|'); if (key === paintKey) return;
+    const mine = ++paintTurn, now = () => mine === paintTurn && view === v && shown === ship.n;
+    if (paintOf[ship.n] === NONE) { paintKey = key; sharpen = () => {}; v.paints(false); await paintList(); return; }
     const l = await paintList(); if (!l || !now() || !v.paint()) return;
-    const coat = v.paint(), parts = fittedAt.slice(), r = await App.call('game.paintLook', { cls: ship.cn || '', name: ship.n, paint: byName(l), parts }); if (!r || !now()) return;
-    const hull = r[0] && await shape3('ship ' + ship.n, () => App.call('game.paintShip', { cls: ship.cn || '', name: ship.n })); if (!now()) return;
-    const pics = Paint3D.ask, looks = new Map();
-    if (hull && await Paint3D.fetch(coat, [r[0]], pics, now)) { if (!v.hasCoat('')) v.coat('', hull); looks.set('', r[0]); }
-    if (!now()) return;
+    const coat = v.paint(), parts = fittedAt.slice(), who = { cls: ship.cn || '', name: ship.n };
+    const hull = v.hasCoat('') ? null : shape3(() => App.call('game.paintShip', who));
+    const r = await App.call('game.paintLook', { ...who, paint: byName(l), parts }); if (!r || !now()) return;
+    const todo = parts.map(([n, c], i) => [n, c, r[i + 1]]).filter((x) => x[2] && !bare.has(x[0])), looks = new Map(), all = [r[0], ...todo.map((x) => x[2])], shapes = new Map();
+    for (const [n] of todo) if (!v.hasCoat(n) && !shapes.has(n)) shapes.set(n, shape3(() => App.call('game.paintPart', n)));
+    if (!await Paint3D.fetch(coat, all, Paint3D.ask, now, Paint3D.FIRST)) return;
+    const h = await hull; if (!now()) return;
+    if (r[0] && (h || v.hasCoat(''))) { if (h) v.coat('', h); looks.set('', r[0]); }
     v.paints(true); if (looks.size) v.dress(new Map([...v.dressNow(), ...looks]));
-    const todo = parts.map(([n, c], i) => [n, c, r[i + 1]]).filter((x) => x[2]), shapes = new Map(todo.map(([n]) => [n, null]));
-    for (const n of shapes.keys()) { const p = shape3(n, () => App.call('game.paintPart', n)); p.catch(() => {}); shapes.set(n, p); }
-    await Paint3D.fetch(coat, todo.map((x) => x[2]), pics, now); if (!now()) return;
     let from = performance.now();
     for (const [n, c, mats] of todo) {
-      const m = await shapes.get(n).catch(() => null); if (!now()) return;
-      if (m && !v.hasCoat(n)) v.coat(n, m); if (m) looks.set(`${n}|${c}`, mats);
+      if (!v.hasCoat(n)) { const m = await shapes.get(n); if (!now()) return; if (!m) { bare.add(n); continue; } v.coat(n, m); }
+      looks.set(`${n}|${c}`, mats);
       if (performance.now() - from > 7) { await new Promise((go) => setTimeout(go, 0)); from = performance.now(); if (!now()) return; }
     }
     v.dress(looks); paintKey = key;
+    let sharp = 0;
+    sharpen = async (near) => { const max = Paint3D.sizes()[near ? 1 : 0]; if (max <= sharp || !now()) return; sharp = max; await Paint3D.fetch(coat, all, Paint3D.ask, now, max, () => v.dress(looks)); };
+    await sharpen(v.near());
   }
+  let sharpen = () => {}; const bare = new Set(); // parts without a painted shape
+  const shape3 = (ask) => { const p = ask().then((r) => (r ? Paint3D.unpack(Paint3D.bytes(r)) : null)).catch((e) => { console.warn('painted shape: ' + e.message); return null; }); return p; };
 
   // The parts fitted right now, on the ship. Only shapes not seen yet are read; a part just swapped in glows.
   let turn = 0, listKey = '', was = null;

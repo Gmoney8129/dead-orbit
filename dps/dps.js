@@ -12,7 +12,10 @@ Views.dps = (() => {
   for (let z = 1; z <= 12; z++) { FIXED.set(I.length, z); I.push({ n: `Fixed S${z} Mount`, k: 'mount', t: 'Turret:FixedMount', s: z, c: 'Fixed', m: '', x: {}, p: [[`hardpoint_fixed_s${z}`, z, z, ['WeaponGun:Gun'], 1]], fx: 1 }); }
   const n0 = (v) => Math.round(Number(v) || 0).toLocaleString();
   const n1 = (v) => (Math.round((Number(v) || 0) * 10) / 10).toLocaleString();
-  const SHIPS = D.ships.map((s, id) => ({ ...s, id, text: `${s.n} ${s.m} ${s.r} ${s.c}`.toLowerCase() }));
+  // the Wikelo and Executive Hangar ships are ships of their own here, each after the plain one
+  const SP = window.Special || null;
+  const SHIPS = (SP ? SP.all(D) : D.ships).map((s, id) => ({ ...s, id, text: `${s.n} ${s.m} ${s.r} ${s.c}${s.sp ? ` special ${SP.where(s).join(' ')} ${s.sp.b}` : ''}`.toLowerCase() }));
+  const spText = (s) => [SP.where(s).join(' and ') || 'Wikelo', s.sp.b ? `${s.sp.b.toLowerCase()} build` : ''].filter(Boolean).join(', ');
   const TYPE = { physical: 'Ballistic', energy: 'Energy', distortion: 'Distortion', thermal: 'Thermal', biochemical: 'Bio', stun: 'Stun' };
   const KIND = { gun: 'Gun', mount: 'Mount', turret: 'Turret', rack: 'Missile rack', missile: 'Missile', shield: 'Shield', power: 'Power plant', cooler: 'Cooler', qd: 'Quantum drive', radar: 'Radar', emp: 'EMP', qed: 'Quantum dampener', module: 'Module',
     blade: 'Flight blade', paint: 'Paint', jd: 'Jump drive', mining: 'Mining laser', mmod: 'Mining module', salvage: 'Salvage head', smod: 'Salvage module',
@@ -431,7 +434,7 @@ Views.dps = (() => {
   // ---- render --------------------------------------------------------------
   function render(el, params = {}) {
     root = el;
-    if (params.ship) { const s = SHIPS.find((x) => x.n === params.ship); if (s) { st.ship = s.id; st.type = s.gv ? 'ground' : 'ships'; } }
+    if (params.ship) { const s = SHIPS.find((x) => x.n === params.ship); if (s) { st.ship = s.id; st.type = s.sp ? 'special' : s.gv ? 'ground' : 'ships'; } }
     // Opened from My Fleet: that ship's own parts, and a button to save them back.
     if (params.fleet !== undefined && params.ship && SHIPS.some((x) => x.n === params.ship)) {
       st.fleet = { id: params.fleet || '', ship: params.ship, name: params.name || '', fit: params.fit || [] };
@@ -498,6 +501,10 @@ Views.dps = (() => {
       const o = e.target.closest('[data-open]');
       if (o) { openPicker(o.dataset.open, o.dataset.all || '', o.dataset.many ? o.dataset.many.split(',') : null); return; }
       if (e.target.closest('[data-reset]')) { toStock(SHIPS[st.ship]); paintShip(); return; }
+      const sg = e.target.closest('[data-toship]');
+      if (sg) { const s = SHIPS[sg.dataset.toship]; st.ship = s.id; st.q = ''; root.querySelector('.mn-search').value = ''; if (!s.sp && st.type === 'special') st.type = s.gv ? 'ground' : 'ships'; paintList(); const on = root.querySelector('#dp-list .mn-row.on'); if (on) on.scrollIntoView({ block: 'nearest' }); return; }
+      if (e.target.closest('[data-sptrade]')) { const t = ((window.SC_WIKELO || {}).trades || []).find((x) => { const s = SP.find(x.name); return s && s.n === SHIPS[st.ship].n; }); App.go('wikelo', t ? { trade: t.slug } : {}); return; }
+      if (e.target.closest('[data-sphangar]')) { App.go('hangar'); return; }
       if (e.target.closest('[data-own]')) {
         const ship = SHIPS[st.ship];
         if (owns(ship)) { App.go('fleet', { ship: ship.n }); return; }
@@ -636,19 +643,19 @@ Views.dps = (() => {
     const nBuilds = new Map();
     st.builds.forEach((b) => nBuilds.set(b.ship, (nBuilds.get(b.ship) || 0) + 1));
     const built = pool.filter((s) => nBuilds.has(s.n) && (!st.mineOnly || owns(s)));
-    const hangar = pool.filter(owns);
-    root.querySelector('#dp-type').innerHTML = [['ships', 'Ships', ships.length], ['ground', 'Ground vehicles', ground.length], ['hangar', 'My Fleet', hangar.length], ['builds', 'Saved builds', built.length]]
+    const hangar = pool.filter(owns), special = pool.filter((s) => s.sp);
+    root.querySelector('#dp-type').innerHTML = [['ships', 'Ships', ships.length], ['ground', 'Ground vehicles', ground.length], ['special', 'Wikelo and Exec Hangar', special.length], ['hangar', 'My Fleet', hangar.length], ['builds', 'Saved builds', built.length]]
       .map(([k, l, n]) => `<button class="mn-chip ${st.type === k ? 'on' : ''}" data-type="${k}">${l} <small>${n}</small></button>`).join('');
-    const list = st.type === 'ground' ? ground : st.type === 'builds' ? built : st.type === 'hangar' ? hangar : ships;
+    const list = st.type === 'ground' ? ground : st.type === 'special' ? special : st.type === 'builds' ? built : st.type === 'hangar' ? hangar : ships;
     root.querySelector('#dp-count').innerHTML = st.type === 'builds'
       ? `<span>${n0(list.length)} ship${list.length === 1 ? '' : 's'} with saved builds</span><button class="mn-chip dp-mine ${st.mineOnly ? 'on' : ''}" data-mine title="Only builds for ships in My Fleet">${st.mineOnly ? '✓ ' : ''}Only ships I own</button>`
       : st.type === 'hangar' ? `${n0(list.length)} ship${list.length === 1 ? '' : 's'} you own`
-      : `${n0(list.length)} ${st.type === 'ground' ? 'vehicle' : 'ship'}${list.length === 1 ? '' : 's'}`;
+      : `${n0(list.length)} ${st.type === 'ground' ? 'vehicle' : st.type === 'special' ? 'special ship' : 'ship'}${list.length === 1 ? '' : 's'}`;
     root.querySelector('#dp-list').innerHTML = list.length ? list.map((s) => {
       const v = burstNow(s);
       return `<button class="mn-row ${s.id === st.ship ? 'on' : ''}" data-ship="${s.id}">
         ${ShipPic.thumb(s.n, s.gv ? UI.icons.supplies : UI.icons.launch)}
-        <span class="mn-row-main"><b>${esc(s.n.replace(new RegExp('^' + (s.m || '').split(' ')[0] + '\\s+'), ''))}</b><small>${esc([s.m, s.r].filter(Boolean).join(' · '))}${owns(s) ? ' · <em class="dp-owned">owned</em>' : ''}${nBuilds.has(s.n) ? ` · <em class="dp-nb">${nBuilds.get(s.n)} build${nBuilds.get(s.n) === 1 ? '' : 's'}</em>` : ''}</small></span>
+        <span class="mn-row-main"><b>${esc(s.n.replace(new RegExp('^' + (s.m || '').split(' ')[0] + '\\s+'), ''))}</b><small>${s.sp ? `<em class="dp-sp">${esc(spText(s))}</em>` : esc([s.m, s.r].filter(Boolean).join(' · '))}${owns(s) ? ' · <em class="dp-owned">owned</em>' : ''}${nBuilds.has(s.n) ? ` · <em class="dp-nb">${nBuilds.get(s.n)} build${nBuilds.get(s.n) === 1 ? '' : 's'}</em>` : ''}</small></span>
         <span class="mn-row-num"><b${v === null ? ` data-wait="${s.id}"` : ''}>${v === null ? '…' : n0(v)}</b><small>burst dps</small></span>
       </button>`;
     }).join('') : st.type === 'builds' ? `<div class="empty"><span class="orb">No builds yet</span>${st.mineOnly ? 'None for the ships in My Fleet yet.' : 'Fit a ship and press Save build: everyone in your crew sees it here.'}</div>`
@@ -1147,12 +1154,12 @@ Views.dps = (() => {
       <div class="mn-ore-head spic-head">
         <div class="dp-stage" data-ship3d>${ShipPic.banner(ship.n, ship.gv ? UI.icons.supplies : UI.icons.launch)}</div>
         <div class="grow"><h2>${esc(ship.n)}</h2><div class="mn-tags">
-          ${ship.m ? `<span class="mn-tag">${esc(ship.m)}</span>` : ''}${ship.r ? `<span class="mn-tag">${esc(ship.r)}</span>` : ''}${ship.c ? `<span class="mn-tag">${esc(ship.c)}</span>` : ''}<span class="mn-tag plain">${ship.cr} crew</span>${ship.z ? `<span class="mn-tag plain">Size ${ship.z}</span>` : ''}${ship.hp ? `<span class="mn-tag plain" title="Hull: ${n0(ship.hv || ship.hp)} vital HP (what has to go before the ship blows) of ${n0(ship.hp)} in all">Hull ${n0(ship.hv || ship.hp)}</span>` : ''}${fl ? `<span class="mn-tag plain" title="SCM ${fl[0]} m/s · boost ${fl[1]} m/s · top speed ${fl[2]} m/s">${fl[0]} m/s SCM</span>` : ''}
+          ${ship.sp ? `<span class="mn-tag dp-sp-tag">${esc(spText(ship))}</span>` : ''}${ship.m ? `<span class="mn-tag">${esc(ship.m)}</span>` : ''}${ship.r ? `<span class="mn-tag">${esc(ship.r)}</span>` : ''}${ship.c ? `<span class="mn-tag">${esc(ship.c)}</span>` : ''}<span class="mn-tag plain">${ship.cr} crew</span>${ship.z ? `<span class="mn-tag plain">Size ${ship.z}</span>` : ''}${ship.hp ? `<span class="mn-tag plain" title="Hull: ${n0(ship.hv || ship.hp)} vital HP (what has to go before the ship blows) of ${n0(ship.hp)} in all">Hull ${n0(ship.hv || ship.hp)}</span>` : ''}${fl ? `<span class="mn-tag plain" title="SCM ${fl[0]} m/s · boost ${fl[1]} m/s · top speed ${fl[2]} m/s">${fl[0]} m/s SCM</span>` : ''}
           <button class="mn-tag dp-own ${owns(ship) ? 'on' : ''}" data-own title="${owns(ship) ? 'This ship is in My Fleet (click to open it there)' : 'Add this ship, with these parts, to My Fleet'}">${owns(ship) ? '✓ In My Fleet' : '+ My Fleet'}</button>
         </div></div>
         ${ch.length ? '<button class="btn-secondary dp-reset" data-reset>Back to stock</button>' : ''}
       </div>
-      ${fleetBar(ship, nodes)}${buildsBar(ship, nodes)}
+      ${specialBar(ship)}${fleetBar(ship, nodes)}${buildsBar(ship, nodes)}
       <div class="dp-cards">
         ${t.held ? `<div class="dp-held-note">${t.held} gun${t.held === 1 ? '' : 's'} holding fire · <button class="mn-chip" data-holdall>Fire all</button></div>` : ''}
         ${card('Σ Alpha', n0(A), 'one volley')}
@@ -1908,6 +1915,19 @@ Views.dps = (() => {
     st.loaded.delete(ship.id);
     autoPips(ship);
     if (miss && warn) UI.toast('Some parts were skipped', `${miss} part${miss === 1 ? '' : 's'} no longer fit this ship (the game data changed).`, 'warn');
+  }
+  // A special ship: what it has that the plain one hasn't, and the way to the plain one (and back)
+  function specialBar(ship) {
+    if (!SP) return '';
+    const go = (s, l) => `<button class="mn-chip" data-toship="${s.id}">${esc(l)}</button>`;
+    if (!ship.sp) {
+      const l = SHIPS.filter((s) => s.sp && s.sp.of === ship.n);
+      return l.length ? `<div class="dp-special"><span class="dp-fleet-l">Special ones</span>${l.map((s) => go(s, s.n.replace(/^\S+ /, ''))).join('')}</div>` : '';
+    }
+    const plain = SHIPS.find((s) => s.n === ship.sp.of), l = SP.parts(D, ship), from = SP.where(ship);
+    return `<div class="dp-special"><span class="dp-fleet-l">Comes with</span><span class="dp-sp-parts">${l.length ? l.map(([it, n]) => `<span>${n > 1 ? `${n}× ` : ''}<b>${esc(it.n)}</b> <small>S${it.s} ${esc((KIND[it.k] || '').toLowerCase())}</small></span>`).join('') : 'The same parts as the plain ship: only its paint is special.'}</span>
+      <div class="dp-sp-go">${plain ? go(plain, `Plain ${plain.n.replace(/^\S+ /, '')}`) : ''}${from.includes('Wikelo') ? '<button class="mn-chip" data-sptrade>What Wikelo wants for it</button>' : ''}${from.includes('Executive Hangar') ? '<button class="mn-chip" data-sphangar>Executive Hangar</button>' : ''}</div>
+      ${ship.sp.gone ? `<small class="dp-sp-note">${ship.sp.gone} of its parts ${ship.sp.gone === 1 ? 'is' : 'are'} not in the newest part list, so the plain ship's show there.</small>` : ''}</div>`;
   }
   function fleetBar(ship, nodes) {
     const f = st.fleet;

@@ -189,14 +189,16 @@ Views.gear = (() => {
   const looks = new Map();
   async function paintOn(on) {
     const v = view && view.v, coat = v && v.paint(); if (!coat) return;
+    const fine = []; // then the finer pictures
     for (const [k, { cls }] of Object.entries(on)) {
       if (v.dressed(k) === cls) continue;
       if (!looks.has(cls)) looks.set(cls, App.call('game.paintSuit', cls).then((r) => r && { shape: Paint3D.unpack(Paint3D.bytes(r.shape)), mats: r.mats }).catch(() => null));
       const r = await looks.get(cls); if (!r) { looks.delete(cls); continue; }
       const now = () => view && view.v === v && v.kinds().includes(k) && coat === v.paint();
-      if (!now() || v.dressed(k) === cls || !await Paint3D.fetch(coat, [r.mats], Paint3D.ask, now)) continue;
-      const w = wornNow()[k]; if ((w ? w.c : k === 'suit' ? PLAIN : 'head') === cls) v.dress(k, cls, r.shape, r.mats);
+      if (!now() || v.dressed(k) === cls || !await Paint3D.fetch(coat, [r.mats], Paint3D.ask, now, Paint3D.FIRST)) continue;
+      const w = wornNow()[k]; if ((w ? w.c : k === 'suit' ? PLAIN : 'head') === cls) { v.dress(k, cls, r.shape, r.mats); fine.push(r.mats); }
     }
+    if (fine.length) await Paint3D.fetch(coat, fine, Paint3D.ask, () => view && view.v === v && coat === v.paint(), Paint3D.sizes()[1], () => v.wake());
     if (looks.size > 60) for (const c of [...looks.keys()].slice(0, 30)) looks.delete(c);
   }
   const again = () => { if (root && $('.ge-stage') && st.mode === 'armor') figure(wornNow()); };

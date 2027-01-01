@@ -62,6 +62,8 @@
 .exh-ship-h em { font-style: normal; font-weight: 700; font-size: 13px; color: var(--accent); flex: none; }
 .exh-builds { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .exh-builds span { font-size: 10.5px; padding: 2px 7px; border-radius: 999px; background: rgba(var(--accent-rgb), 0.1); color: var(--text, inherit); }
+.exh-builds button { font: inherit; font-size: 10.5px; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(var(--accent-rgb), 0.35); background: rgba(var(--accent-rgb), 0.1); color: var(--text, inherit); cursor: pointer; }
+.exh-builds button:hover, .exh-builds button:focus-visible { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.22); }
 .exh-builds i { font-style: normal; color: var(--accent); font-weight: 600; }
 .exh-keys + .exh-sub { margin-top: 12px; }
 .exh-guide-grid { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 22px; margin-top: 6px; }

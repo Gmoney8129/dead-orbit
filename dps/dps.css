@@ -168,6 +168,15 @@
 .dp-bnote small { color: var(--muted); }
 .dp-bnote.dim { color: var(--muted); font-size: 12px; }
 .dp-nb { font-style: normal; color: var(--accent); }
+
+/* Wikelo and Executive Hangar ships */
+.dp-sp { font-style: normal; color: var(--accent); }
+.dp-sp-tag { color: var(--accent); border-color: var(--accent); text-transform: none; }
+.dp-special { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin: 0 0 8px; padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(var(--accent-rgb), 0.3); background: rgba(var(--accent-rgb), 0.06); }
+.dp-special .dp-fleet-l { font: 700 11px 'Orbitron', sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+.dp-sp-parts { flex: 1 1 260px; display: flex; flex-wrap: wrap; gap: 3px 14px; font-size: 12.5px; }
+.dp-sp-parts small, .dp-sp-note { color: var(--muted); }
+.dp-sp-go { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
 .dp-bform { width: min(460px, 94vw); }
 .dp-bf-hint { color: var(--muted); font-size: 12px; margin: 0 0 14px; }
 

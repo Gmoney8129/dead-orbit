@@ -121,10 +121,11 @@ Views.wikelo = (() => {
     const box = root.querySelector('#wk-detail');
     const t = TRADES.find((x) => x.slug === st.sel);
     if (!t) { box.innerHTML = '<div class="empty">Pick a trade.</div>'; return; }
-    const p = progress(t), on = tracked.has(t.slug);
+    const p = progress(t), on = tracked.has(t.slug), ship = window.Special && /^(Ships|Vehicles)$/.test(t.cat) ? Special.find(t.name) : null;
     box.innerHTML = `
       <div class="mn-ore-head"><span class="wk-cat big c-${esc(t.cat.toLowerCase())}">${esc(t.cat.slice(0, 1))}</span>
         <div class="grow"><h2>${esc(t.name)}</h2><div class="mn-tags"><span class="mn-tag">“${esc(t.contract)}” contract</span><span class="mn-tag">${esc(t.cat)}</span>${t.rank ? `<span class="mn-tag haz">Needs rank: ${esc(t.rank)}</span>` : ''}${t.game === 'added' ? '<span class="mn-tag">New in the game files</span>' : t.game === 'fixed' ? '<span class="mn-tag">Corrected from the game files</span>' : ''}</div></div>
+        ${ship ? `<button class="btn-secondary" data-seeship="${esc(ship.n)}" title="Its parts, its paint and the ship in 3D, in the DPS Calculator">See the ship</button>` : ''}
         <button class="btn-secondary wk-track ${on ? 'on' : ''}" data-track="${esc(t.slug)}">${on ? '★ Tracking' : '☆ Track this trade'}</button>
       </div>
       <div class="mn-stats">
@@ -187,8 +188,9 @@ Views.wikelo = (() => {
     else { const d = root.querySelector('#wk-detail'); const top = d ? d.scrollTop : 0; paintList(); paintTrade(); root.querySelector('#wk-detail').scrollTop = top; }
   }
   function onClick(e) {
-    const t = e.target.closest('[data-mode],[data-cat],[data-only],[data-pick],[data-track],[data-inc],[data-open],[data-copy],[data-goto]');
+    const t = e.target.closest('[data-mode],[data-cat],[data-only],[data-pick],[data-track],[data-inc],[data-open],[data-copy],[data-goto],[data-seeship]');
     if (!t) return;
+    if (t.dataset.seeship) { App.go('dps', { ship: t.dataset.seeship }); return; }
     if (t.dataset.mode) { st.mode = t.dataset.mode; keep(); paint(); }
     else if (t.dataset.cat) { st.cat = t.dataset.cat; keep(); paint(); }
     else if (t.hasAttribute('data-only')) { st.only = !st.only; keep(); paint(); }

@@ -85,6 +85,8 @@ window.Search = (() => {
         dpsName.has(s[0]) ? [['DPS', ['go', 'dps', { ship: dpsName.get(s[0]) }]]] : []);
     }
     if (LO) for (const s of LO.ships) if (!seen.has(s.n)) add('Ship', s.n, `${s.m} · ${s.r || ''} · DPS loadout`, ['go', 'dps', { ship: s.n }], `${s.c || ''}`);
+    // the Wikelo and Executive Hangar ships, with the parts they come with
+    if (LO && window.Special) for (const s of Special.ships(LO)) add('Special ship', s.n, `${Special.where(s).join(' and ') || 'Wikelo'}${s.sp.b ? ` · ${s.sp.b} build` : ''} · parts, paint and DPS`, ['go', 'dps', { ship: s.n }], 'loadout special paint ship');
 
     // Commodities (Trade), with the matching ore and crafting material when there is one
     const T = window.SC_TRADE, M = window.SC_MINING;

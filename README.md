@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.88.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.89.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.89](#whats-new-in-189): the Wikelo and Executive Hangar ships with their own parts and paint, and faster 3D ships
 - [What's new in 1.88](#whats-new-in-188): every ship in its real paints in 3D, and armor in its real colors
 - [What's new in 1.87](#whats-new-in-187): the Gear tab (gun calculator and armor builder), and exact categories in Locations
 - [What's new in 1.86](#whats-new-in-186): your ship on the map in quantum travel, and your ship's real power pips
@@ -107,6 +108,16 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.89
+
+- **Wikelo and Executive Hangar ships.** 54 special ships are now in the DPS Calculator as ships of their own, each with the parts it really comes with and its special paint. That is every ship and vehicle Wikelo trades (not the ATLS suits), and the nine Executive Hangar ships in each of their builds.
+  - Press **Wikelo and Exec Hangar** above the ship list to see them all. Each one lists what it has that the plain ship doesn't, with a button to the plain ship.
+  - On the Wikelo tab, a ship's trade has **See the ship**. On the Executive Hangar tab, press a build to open that ship.
+  - Swap their parts, save builds and add them to My Fleet like any other ship. The cockpit's Power page counts with their own parts too.
+  - **Ask the AI:** "what parts does the Wikelo Asgard come with" or "stealth PYAM Cutlass Black loadout".
+- **3D ships load much faster and are lighter on your PC.** On our test PC the Polaris went from 14 to 19 seconds the first time to about 3, and about 1 second after that. A ship shows its paint quickly and then sharpens, and it takes less work to draw. It looks the same as before.
+- **Fixed:** some backpacks and a few ship parts showed the wrong colors in 3D.
 
 ## What's new in 1.88
 
@@ -909,7 +920,7 @@ The tab bar along the top holds the screens. Drag tabs to reorder them, and use 
 | **Blueprints** | Which missions pay out each blueprint, who gives them, and the rank and reputation needed. A second view picks a contractor and lists what each rank opens up. |
 | **Parts** (Component Finder) | Every ship component (weapons, shields, coolers, power plants, quantum drives, missiles, paints…) with key stats and every shop that sells it, with prices. Filter by category, size, grade and system. |
 | **Find It** | Where to buy any item: armor, clothing, personal weapons and attachments, gadgets, medical, food, decorations and ship parts (7,600+ items from UEX). Every shop that sells or buys it with the price, nearest system first, **Sold here** for everything else a shop has, and a **Shopping list** that plans the fewest stops (or the cheapest buys) and copies as text. **Loot & drop spots** opens the Citizen Starter Guide item finder for that item. |
-| **DPS** (DPS Calculator) | Fit any ship or ground vehicle and see its damage, shields and power, using the same maths as erkul.games, with a picture of each one. Every part erkul lists for each ship: guns, missile, bomb and torpedo racks, point defence turrets, shields, power plants, coolers, quantum and jump drives, radars, EMPs, quantum dampeners, flight blades (which change the ship's speeds), paints, mining lasers and modules, salvage heads and modules, tractor beams, ore and fuel pods, and module bays such as the Retaliator's Ordnance bays (torpedo racks or its 64×S3, 48×S3 and 8×S5 bomb racks); any gimbal can come off (erkul's **Fixed SN Mount**) for a gun the hardpoint's full size; an **Ordnance** section lists every missile, torpedo and bomb rack (including racks inside modules) and a **Modules** section every module bay; manage power pips; set crafted quality per part; compare fits; test against a target ship; a cart lists where to buy the parts you swapped in. Builds can be saved and shared with the crew. |
+| **DPS** (DPS Calculator) | Fit any ship or ground vehicle and see its damage, shields and power, using the same maths as erkul.games, with a picture of each one. Every part erkul lists for each ship: guns, missile, bomb and torpedo racks, point defence turrets, shields, power plants, coolers, quantum and jump drives, radars, EMPs, quantum dampeners, flight blades (which change the ship's speeds), paints, mining lasers and modules, salvage heads and modules, tractor beams, ore and fuel pods, and module bays such as the Retaliator's Ordnance bays (torpedo racks or its 64×S3, 48×S3 and 8×S5 bomb racks); any gimbal can come off (erkul's **Fixed SN Mount**) for a gun the hardpoint's full size; an **Ordnance** section lists every missile, torpedo and bomb rack (including racks inside modules) and a **Modules** section every module bay; manage power pips; set crafted quality per part; compare fits; test against a target ship; a cart lists where to buy the parts you swapped in. Builds can be saved and shared with the crew. The 54 Wikelo and Executive Hangar ships are ships of their own here, each with the parts and the paint it really comes with. |
 | **Ships** (Ship Shops) | Where to buy or rent every ship and ground vehicle, cheapest first, with a picture of each one. |
 | **Gear** | Handheld guns with their attachments (damage at any distance, shots and time to kill, compare up to three) and an armor builder with protection, room, weight and a 3D figure in the real colors. |
 | **My Fleet** | The ships you own, each with a name, insurance, where it is, notes and its loadout. "Fit it in the DPS Calculator" opens its parts there. Totals for hold, seats, DPS and value. |
@@ -1211,7 +1222,7 @@ node scripts/update-crafting.js     # sccrafter.com: crafting blueprints, materi
 node scripts/update-components.js   # erkul.games Component Finder: ship components, stats, shops and prices
 node scripts/update-items.js        # UEX items: every item, the shops that sell or buy it and the prices (Find It)
 node scripts/game-kit.js            # handheld guns and armor for the Gear tab (from the game files)
-node scripts/update-loadouts.js     # erkul.games ship loadouts + item stats for the DPS Calculator
+node scripts/update-loadouts.js     # erkul.games ship loadouts + item stats for the DPS Calculator (then game-ships, game-special-ships, game-parts, game-looks)
 node scripts/update-commodities.js  # UEX commodity prices snapshot for the Trade tab (it also fetches live)
 node scripts/update-wikelo.js       # citadelsc.com: Wikelo Emporium trades and the items they ask for
 node scripts/update-locations.js    # VerseTime (Murphy Exploration Group) places and planets + UEX services + Star Citizen Wiki lore

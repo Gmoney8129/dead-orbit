@@ -10,7 +10,8 @@ window.ShipPic = (() => {
   function find(name) {
     const w = String(name || '').split(/\s+/);
     for (let i = 0; i < w.length; i++) { const p = BY.get(low(w.slice(i).join(' '))); if (p) return p; }
-    return null;
+    const plain = window.Special && Special.plain(name); // a Wikelo or Executive Hangar ship: the plain one's picture
+    return plain ? find(plain) : null;
   }
   const img = (p, lazy) => (p ? `<img class="spic-img" src="shared/ship-pics/${esc(p[0])}" alt="" ${lazy ? 'loading="lazy" ' : ''}decoding="async" draggable="false">` : '');
 

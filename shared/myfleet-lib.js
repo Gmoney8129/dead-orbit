@@ -31,7 +31,7 @@ window.MyFleet = (() => {
   function info(name) {
     if (INFO.has(name)) return INFO.get(name);
     const c = catalog().find((s) => s.n === name) || { n: name, maker: '', role: '', career: '', crew: 0, size: '' };
-    const wiki = window.Fleet && Fleet.find ? Fleet.find(name) : null;
+    const wiki = window.Fleet && Fleet.find ? Fleet.find(name) || Fleet.find((window.Special && Special.plain(name)) || name) : null;
     let shop = null;
     for (const s of (window.SC_SHOPS && SC_SHOPS.ships) || []) {
       const sn = low(s[0]);

@@ -1563,6 +1563,26 @@ window.Assistant = (function AssistantModule() {
     if (!RANKED) RANKED = SC_LOADOUT.ships.filter((x) => !x.gv).map((x) => ({ n: x.n, r: x.r || '', f: DPSV().fitFor(x.n, []) })).filter((x) => x.f);
     return RANKED;
   }
+  // ---- A Wikelo or Executive Hangar ship's own parts: "what parts does the wikelo idris come with", "stealth pyam cutlass loadout"
+  const SPECIAL_Q = /\b(dps|damage|alpha|burst|firepower|shields?|guns?|weapons?|loadout|components?|parts|power ?plants?|coolers?|quantum drives?|come with|comes with|fitted|equipped|paint|livery|stats|look like|looks like)\b/;
+  function specialShip(q) {
+    const V = DPSV(), t = ' ' + plain(q) + ' ';
+    if (!V || !window.Special || !/\b(wikelos?|pyam|exec(utive)?)\b/.test(t) || !SPECIAL_Q.test(t)) return null;
+    if (/\b(want|wants|need|needs|cost|costs|favou?rs?|trades?|bring|buy|sell|where|craft\w*|blueprints?|chances?|odds|edition|compboards?|keycards?|my|vs|versus|compare)\b/.test(t)) return null;
+    const words = new Set(t.trim().split(' ')), dull = /^(mk|ii|iii|iv|star|fighter|mod)$/;
+    const wantE = /\b(pyam|exec|executive)\b/.test(t), build = /\b(stealth|sneak|sneaky)\b/.test(t) ? 'Stealth' : /\b(military|war)\b/.test(t) ? 'Military' : /\b(industrial|work)\b/.test(t) ? 'Industrial' : '';
+    const rate = (s) => {
+      const n = plain(s.sp.of).split(' ').slice(1).filter((w) => !dull.test(w)), hit = n.filter((w) => words.has(w)).length;
+      return hit ? hit * 10 - n.length + (s.sp.from.includes(wantE ? 'e' : 'w') ? 5 : 0) + (build && s.sp.b.includes(build) ? 3 : 0) : 0;
+    };
+    const l = Special.ships(SC_LOADOUT).map((s) => [rate(s), s]).filter(([r]) => r > 0).sort((a, b) => b[0] - a[0]);
+    if (!l.length) return null;
+    const s = l[0][1], f = V.fitFor(s.n, []); if (!f) return null;
+    const S = f.stats, r0 = (v) => n0(Math.round(v || 0)), from = Special.where(s).join(' and ') || 'Wikelo', own = Special.parts(SC_LOADOUT, s);
+    const kin = l.slice(1).filter(([, x]) => x.sp.of === s.sp.of).map(([, x]) => x);
+    return done(`<b>${esc(s.n)}</b> (${esc([from, s.sp.b ? `${s.sp.b.toLowerCase()} build` : ''].filter(Boolean).join(', '))}): ${own.length ? `instead of the plain ship's parts it comes with ${list(own.map(([it, n]) => `${n > 1 ? `${n}× ` : ''}<b>${esc(it.n)}</b>`))}` : 'the same parts as the plain ship'}, and a paint of its own. ${r0(S.s)} sustained DPS, ${S.hp ? `${r0(S.hp)} shield HP` : 'no shields'}.${kin.length ? ` <small>Also: ${list(kin.slice(0, 3).map((x) => esc(x.n)))}.</small>` : ''}`,
+      ['The ship\'s own loadout in the Star Citizen game files, worked out with the DPS Calculator\'s maths.'], { kind: 'Special ship', name: s.n, go: ['go', 'dps', { ship: s.n }], alt: [] }, 'specs');
+  }
   const LOADOUT_Q = /\b(dps|damage|alpha|burst|sustained|firepower|shields?|shield hp|guns?|weapons?|loadout|components?|power ?plants?|coolers?|quantum drives?|qd|radars?|missiles?|hardpoints?|stock parts|armed)\b/;
   const PART_KIND = [['power', /power ?plants?/, 'out', 'power output', ''], ['cooler', /coolers?/, 'cool', 'cooling', ''], ['shield', /shields?( generators?)?/, 'hp', 'shield HP', ''], ['qd', /quantum( drives?)?|\bqd\b/, 'v', 'speed', '']];
   function shipDps(q) {
@@ -3398,7 +3418,7 @@ window.Assistant = (function AssistantModule() {
     // a place of two or more words asked on its own ("rod's fuel 'n supplies") is that place, not the crew's supplies
     { const pq = plain(q), pn = window.SC_NAV && navIn(pq);
       if (pn && pn.w === pq && pq.includes(' ') && !Search.query(q, 8).some((h) => h.kind !== 'Location' && plain(h.name) === pq)) { const r = await navQ('where is ' + pq); if (r) return r; } }
-    for (const f of [scanQ, bookmarkQ, crewActQ, timerQ, crewLocQ, navGo, ...first, kitQ, placeKindQ, arithmetic, aboutApp, appGuide, execHangar, navQ, crewData, craftQ, blueprintRep, myFleet, shipDps, partQuery, gearQuery, fuelQ, oreQ, shipsAt, placeTrade, wikeloTrade, wikeloAbout, wikeloShips, trips, cargoWhere, tradeRuns, tradeMath, shopMath, compare, shipFact, shipQuery]) {
+    for (const f of [scanQ, bookmarkQ, crewActQ, timerQ, crewLocQ, navGo, ...first, kitQ, placeKindQ, arithmetic, specialShip, aboutApp, appGuide, execHangar, navQ, crewData, craftQ, blueprintRep, myFleet, shipDps, partQuery, gearQuery, fuelQ, oreQ, shipsAt, placeTrade, wikeloTrade, wikeloAbout, wikeloShips, trips, cargoWhere, tradeRuns, tradeMath, shopMath, compare, shipFact, shipQuery]) {
       if (ctx.public && (f === crewData || f === myFleet)) continue; // Discord: game data only, never the crew's own
       const r = await (f === navGo || f === bookmarkQ || f === crewLocQ || f === crewActQ || f === timerQ ? f(q, ctx, q0) : f(q, ctx));
       if (r) return r;

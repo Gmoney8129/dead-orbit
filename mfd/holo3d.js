@@ -272,7 +272,7 @@ void main() {
       return (rad * fit[1] / w) * canvas.height;
     }
 
-    let came = 0;
+    let round = 0, came = 0, wasNear = false; const near = () => canvas.height * zoomTo > 1000;
     function draw(now) {
       raf = 0;
       if (lost || !ship || !ready) return; // load() and the graphics card coming back wake it
@@ -284,6 +284,7 @@ void main() {
       if (hands) raf = requestAnimationFrame(draw); else if (!opts.solid || turning || beats || dirty) later(now - last < wait ? wait - (now - last) : wait); else { came = 0; return; }
       if (opts.solid && hands && came) keepUp(now - came);
       came = hands ? now : 0;
+      if (opts.solid && turning && !hands && now - last >= wait) { if (round) keepUp(now - last - wait + 14); round = 1; } else if (hands) round = 0; // and while it turns by itself
       if (gone || now - last < wait) return;
       const moves = hands || (turning && now > freeUntil) || beats;
       if (!resize(opts.solid && moves ? sharp : 1)) return;
@@ -309,14 +310,15 @@ void main() {
       const common = (q) => { gl.useProgram(q.p); gl.uniformMatrix3fv(q.u.uRot, false, rot); gl.uniform3fv(q.u.uFit, fit); gl.uniform2fv(q.u.uMove, move); gl.uniform1f(q.u.uDepth, 1 / wide); gl.uniform1f(q.u.uTime, t); };
       const a = prog.ship, hull = S.hull, c = S.col[hull == null || hull >= 0.5 ? 0 : hull >= 0.25 ? 1 : 2];
       // the ship, then every part on it, each with its own place and turn
+      const HERE = [1, 0, 0, ship.mid[0], 0, 1, 0, ship.mid[1], 0, 0, 1, ship.mid[2]]; // the ship itself
       const at9 = (m) => [m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]];
       const painted = (fn) => { // what is drawn in its real look, and where
-        const h = inPaint(null); if (h) fn(h.mesh, h.mats, { mid: [0, 0, 0], at: [0, 0, 0], turn: ONE });
+        const h = inPaint(null); if (h) fn(h.mesh, h.mats, { mid: [0, 0, 0], at: [0, 0, 0], turn: ONE, px: onScreen(ship, HERE, rot, fit, wide) });
         for (const f of fitted) {
           if (!partsOn && !f.hull) continue; const q = inPaint(f), p = q && shapeOf(f); if (!p) continue;
-          let m = placeOf(f); if (onScreen(p, m, rot, fit, wide) < Q.part && blow === 0) continue;
+          let m = placeOf(f); const px = onScreen(p, m, rot, fit, wide); if (px < Q.part && blow === 0) continue;
           if (blow > 0) { const k = 1 + blow * 0.9; m = m.slice(); for (let r = 0; r < 3; r++) m[r * 4 + 3] = ship.mid[r] + (m[r * 4 + 3] - ship.mid[r]) * k; }
-          fn(q.mesh, q.mats, { at: [m[3] - ship.mid[0], m[7] - ship.mid[1], m[11] - ship.mid[2]], turn: at9(m), fresh: f.fresh ? Math.max(0, 1 - (now - f.fresh) / 2600) : f.door && f.door === hotDoor ? 0.45 : 0 });
+          fn(q.mesh, q.mats, { px, at: [m[3] - ship.mid[0], m[7] - ship.mid[1], m[11] - ship.mid[2]], turn: at9(m), fresh: f.fresh ? Math.max(0, 1 - (now - f.fresh) / 2600) : f.door && f.door === hotDoor ? 0.45 : 0 });
         }
       };
       const each = (fn) => {
@@ -341,7 +343,9 @@ void main() {
       if (marks.length) { gl.uniform4fv(a.u.uMark, marks.flatMap((k) => [...k.p, k.r])); gl.uniform1fv(a.u.uHeat, marks.map((k) => k.heat)); }
       gl.uniform1f(a.u.uPulse, hull != null && hull < 0.25 && !still ? 0.75 + 0.25 * Math.sin(t * 7) : 1); gl.uniform1f(a.u.uLine, 0); gl.uniform1f(a.u.uSolid, opts.solid || opts.clear ? 1 : 0);
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1); gl.disable(gl.BLEND); each((x, f) => { if (inPaint(f)) return; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, x.tb); gl.drawElements(gl.TRIANGLES, x.idx.length, gl.UNSIGNED_INT, 0); }); gl.disable(gl.POLYGON_OFFSET_FILL);
-      if (coat && paintOn && dressed.size) { coat.paint({ rot, fit, move, k: 0.22 / wide, col: S.col[0], marks, blow, grain: 26 / wide }, painted); gl.useProgram(a.p); }
+      if (coat && paintOn && dressed.size) {
+        const n = near(); if (n && !wasNear) canvas.dispatchEvent(new Event('paint-near')); wasNear = n; // close enough for the finest pictures (ship3d.js)
+        coat.paint({ rot, fit, move, k: 0.22 / wide, col: S.col[0], marks, blow, grain: 26 / wide }, painted); gl.useProgram(a.p); }
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
       const lines = opts.solid ? Math.max(0.03, Math.min(0.14, 0.1 * zoom * (canvas.height / 700) * Math.sqrt(40000 / Math.max(ship.nl, 1)))) : opts.clear ? 0.09 : Math.max(0.19, Math.min(0.3, 0.3 * canvas.height * zoom / 420)); // fainter lines on a small view: they'd run together
       if (blow < 0.02) each((x, f, px) => { if (f && px < Q.lines || inPaint(f)) return; gl.uniform1f(a.u.uLine, f && !f.hull ? lines * Math.min(1, 0.25 + zoom * 0.08) : lines); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, x.lb); gl.drawElements(gl.LINES, x.nl, gl.UNSIGNED_INT, 0); });
@@ -441,7 +445,7 @@ void main() {
       // the real look: paint3d() hands out the painter (null: this graphics card can't), coat(key, shape) a painted shape ('' the ship,
       // else a part's number), dress(Map) the materials ('' and 'number|class'), paints(false) shows the plain shape again
       paint: paint3d, hasCoat: (k) => coats.has(k), coat(k, m) { const c = paint3d(); if (!c) return; if (coats.has(k)) c.drop(coats.get(k)); coats.set(k, m ? c.mesh(m) : null); },
-      dress(m) { dressed = m || new Map(); }, dressNow: () => dressed, paints(b) { paintOn = !!b; }, painted: () => (paintOn && coat ? dressed.size : 0),
+      dress(m) { dressed = m || new Map(); }, dressNow: () => dressed, paints(b) { paintOn = !!b; }, near, painted: () => (paintOn && coat ? dressed.size : 0),
       doors: () => [...doors.values()].map((d) => ({ id: d.id, name: d.name, open: d.to > 0 })),
       door(id, open) { for (const d of doors.values()) if (id == null || d.id === id) d.to = (open == null ? !d.to : open) ? 1 : 0; },
       hot(id) { hotDoor = id == null ? null : doors.get(id) || null; },

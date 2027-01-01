@@ -68,8 +68,9 @@ void main() {
     return { P, N };
   }
 
+  const level = () => (window.Perf ? Perf.level : 'high'); // Settings › Performance
   function create(canvas) {
-    const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, powerPreference: 'low-power' });
+    const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: level() !== 'low', powerPreference: 'low-power' });
     if (!gl) return null;
     let prog = null, ring = null, raf = 0, nap = 0, last = 0, lost = false, seen = true, yaw = Math.PI + 0.35, tilt = 0.1, held = null, freeTill = 0;
     const shapes = new Map(); // kind -> { cls, vao, bufs, n, mid, half }
@@ -105,7 +106,7 @@ void main() {
       if (!canvas.isConnected || !seen) { nap = setTimeout(poke, 700); return; } // not on the page: it rests
       const dt = Math.min(100, now - (last || now)); last = now;
       if (!still && !held && now > freeTill) yaw += dt * 0.00035;
-      const r = Math.min(1.5, window.devicePixelRatio || 1), W = Math.round(canvas.clientWidth * r), H = Math.round(canvas.clientHeight * r);
+      const q = level(), r = Math.min(q === 'low' ? 0.85 : q === 'medium' ? 1.25 : 1.5, window.devicePixelRatio || 1), W = Math.round(canvas.clientWidth * r), H = Math.round(canvas.clientHeight * r);
       if (W && H && (canvas.width !== W || canvas.height !== H)) { canvas.width = W; canvas.height = H; }
       if (W && H) {
         gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -129,7 +130,7 @@ void main() {
         gl.colorMask(true, true, true, true); gl.bindVertexArray(null);
         if (coat && paintOn && painted.size) coat.paint({ rot, fit: [view[0], view[1], 0.4], move: [0, 0], k: 0.16, col: look.colors[0] }, (fn) => { for (const k of shapes.keys()) { const q = inPaint(k); if (q) fn(q.mesh, q.mats, { at: [0, 0, -0.94], turn: [1, 0, 0, 0, 1, 0, 0, 0, 1] }); } });
       }
-      if (!still || held) { if (held) poke(); else nap = setTimeout(poke, 26); } // about 30 a second
+      if (!still || held) { if (held) poke(); else nap = setTimeout(poke, q === 'low' ? 42 : 26); } // about 30 a second, 20 on Low
     }
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; cancelAnimationFrame(raf); raf = 0; });
     canvas.addEventListener('webglcontextrestored', () => { lost = false; coat = null; painted = new Map(); setup(); canvas.dispatchEvent(new Event('paint-gone')); for (const [k, m] of shapes) if (m.raw) shapes.set(k, { cls: m.cls, ...upload(m.raw) }); poke(); });

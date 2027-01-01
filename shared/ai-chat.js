@@ -203,7 +203,7 @@ window.AIChat = (() => {
     if (aloud && r.why !== 'stopped') V().say(esc(r.text), sayState(msgs.length - 1));
   }
 
-  const OPEN = { Ship: 'Open in Ships', Component: 'Open in Parts', Commodity: 'Open in Trade', Ore: 'Open in Mining', 'Mining spot': 'Open in Mining', Blueprint: 'Open in Crafting', Resource: 'Open in Crafting', 'Wikelo trade': 'Open in Wikelo', 'Wikelo item': 'Open in Wikelo', Page: 'Open', Mission: 'Open mission' };
+  const OPEN = { Ship: 'Open in Ships', 'Special ship': 'See it in 3D', Component: 'Open in Parts', Commodity: 'Open in Trade', Ore: 'Open in Mining', 'Mining spot': 'Open in Mining', Blueprint: 'Open in Crafting', Resource: 'Open in Crafting', 'Wikelo trade': 'Open in Wikelo', 'Wikelo item': 'Open in Wikelo', Page: 'Open', Mission: 'Open mission' };
   const TAB = { shipyard: 'Ships', parts: 'Parts', finder: 'Find It', trade: 'Trade', mining: 'Mining', crafting: 'Crafting', wikelo: 'Wikelo', dps: 'DPS', gear: 'Gear', countdown: 'Countdown', blueprints: 'Blueprints', fleet: 'My Fleet', locations: 'Locations' };
 
   function paint() {
