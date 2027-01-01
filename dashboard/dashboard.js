@@ -16,7 +16,7 @@ Views.dashboard = (() => {
     // Customize: widgets row on top, and the sections you kept (src/ui/dashboard/widgets.js)
     const hid = window.DashWidgets ? DashWidgets.cfg().hidden : [];
     const show = (k) => !hid.includes(k);
-    const colW = { events: 'minmax(300px, 360px)', calendar: '1fr', actions: 'minmax(250px, 290px)' };
+    const colW = { events: 'var(--dc-events)', calendar: 'minmax(0, 1fr)', actions: 'var(--dc-actions)' };
     const vis = ['events', 'calendar', 'actions'].filter(show);
     const cols = vis.length === 1 ? '1fr' : vis.map((k, i) => (!show('calendar') && i === 0 ? '1fr' : colW[k])).join(' ');
     root.innerHTML = `

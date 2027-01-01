@@ -25,3 +25,4 @@
   .finder { height: auto; }
   .fd-listbtn span { display: none; }
 }
+@media (max-width: 760px) { .finder .mn-row-main { min-width: 0; } .finder .mn-row-num { flex: 0 1 auto; min-width: 0; max-width: 48%; } .finder .mn-row-num small { max-width: 100%; } } /* the price and shop stay in the row */

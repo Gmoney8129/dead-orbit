@@ -46,8 +46,8 @@
 .mn-planet { width: 18px; height: 18px; flex: none; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #9fe6ff, #1e6fa8 55%, #071a33); box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.35); }
 .mn-planet.big { width: 42px; height: 42px; }
 
-.mn-ore-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
-.mn-ore-head .grow { flex: 1; min-width: 0; }
+.mn-ore-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 14px; }
+.mn-ore-head .grow { flex: 1 1 260px; min-width: 0; } /* buttons go under the name when there is no room beside it */
 .mn-ore-head h2 { font-family: 'Orbitron'; font-size: 22px; letter-spacing: 0.08em; margin: 0 0 6px; }
 .mn-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .mn-tag { font-size: 11px; padding: 2px 9px; border-radius: 20px; border: 1px solid rgba(var(--accent-rgb), 0.3); color: var(--muted); text-transform: capitalize; }

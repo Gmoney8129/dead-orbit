@@ -2728,6 +2728,23 @@ window.Assistant = (function AssistantModule() {
     return done(`➤ Directions to <b>${esc(x ? x.name : s.name)}</b> show over the game now.${how}`, src, page, 'about');
   }
 
+  // "where am I": the spot from your last /showlocation (or quantum jump), in words
+  const AM_I = /^(?:(?:hey|ok|so|well) )?(?:where (?:the (?:hell|heck|fuck) )?(?:am i|are we|i am|we are)(?: at)?(?: (?:right )?now| currently)?|(?:what|which) (?:planet|moon|system|place|body) (?:am i|are we) (?:on|in|at|near)(?: (?:right )?now)?|(?:what is |show )?(?:me )?my (?:current )?(?:location|position|spot|coordinates|coords)(?: (?:right )?now)?)$/;
+  async function hereQ(q, ctx = {}, q0 = q) {
+    if (!AM_I.test(plain(q0)) && !AM_I.test(plain(q))) return null;
+    const page = { kind: 'Page', name: 'Locations', go: ['go', 'locations', { tool: 'game' }], alt: [] }, src = ['Your last /showlocation or quantum jump (Locations › Game link).'];
+    if (ctx.public || !(window.orbit && window.App && App.call)) return done('I can’t see where you are from here. In the desktop app, type <b>/showlocation</b> in Star Citizen’s chat and ask me there.', src, page, 'about');
+    const N = window.NavTime, NR = window.NavRoute;
+    let fix = null, l = null;
+    try { const st = await App.call('game.status'); l = st && st.location; if (N && l && l.text) fix = N.fromGame(l.text, l.at, l.system || undefined); } catch {}
+    if (!fix) return done('I don’t know where you are yet. Type <b>/showlocation</b> in Star Citizen’s chat, then ask again. After that I also follow your quantum jumps.', src, page, 'about');
+    const km = (v) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)} million km` : v >= 10 ? `${Math.round(v).toLocaleString('en-US')} km` : `${v.toFixed(1)} km`), name = (n) => esc(NR ? NR.label(n) : n);
+    if (!fix.near && !fix.inSpace && N.nearest) { const c = N.nearest(fix.body, fix.p, 1)[0]; if (c) fix = { ...fix, near: { name: c.p.n, km: c.km } }; }
+    const near = fix.near && fix.near.name ? `${km(fix.near.km)} from <b>${name(fix.near.name)}</b>` : '', m = Math.round((Date.now() - (l.at || Date.now())) / 60e3);
+    const spot = fix.named ? `at <b>${name(fix.named)}</b>` : fix.inSpace ? `in space${near ? ', ' + near : ''}` : `on <b>${esc(fix.body)}</b>${near ? ', ' + near : ''}`;
+    return done(`You’re ${spot}${fix.sys ? ` (${esc(fix.sys)})` : ''}. <small>From your last ${l.jump ? 'quantum jump, so it’s a rough spot' : '/showlocation'}, ${m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`}.</small>`, src, page, 'about');
+  }
+
   // Crew locations (Locations › Crew, from their shared /showlocation): "where is Sam", "take me to Sam",
   // "where is the crew". Needs the app (the crew list), and directions need the desktop app.
   async function crewLocQ(q, ctx = {}, q0 = q) {
@@ -2955,7 +2972,7 @@ window.Assistant = (function AssistantModule() {
     const W = window.SC_WIKELO;
     if (!W || !/\bwikelo\b/.test(t)) return null;
     const cat = /\bships?\b/.test(t) ? 'Ships' : /\bvehicles?\b/.test(t) ? 'Vehicles' : /\barmou?r|helmets?\b/.test(t) ? 'Armor' : /\bweapons?|guns?\b/.test(t) ? 'Weapons' : null;
-    if (!cat || (!/\b(what|which|list|all|how|get|give|gives|trades?|contracts?|available|can)\b/.test(t) && !/^ wikelo \w+ $/.test(t))) return null;
+    if (!cat || (!/\b(what|which|list|all|how|get|give|gives|trades?|contracts?|available|can)\b/.test(t) && !/^ (wikelo \w+|\w+ (from|by|at) wikelo) $/.test(t))) return null;
     // a single named trade is answered by the usual Wikelo answers
     const named = Search.query(t.replace(/\b(wikelo|ships?|vehicles?|what|which|does|do|give|gives|get|how|can|i|a|the|for|want|wants)\b/g, ' ').trim() || 'zzz', 3).find((h) => h.kind === 'Wikelo trade' && h.s >= 150);
     if (named) return null;
@@ -3418,9 +3435,9 @@ window.Assistant = (function AssistantModule() {
     // a place of two or more words asked on its own ("rod's fuel 'n supplies") is that place, not the crew's supplies
     { const pq = plain(q), pn = window.SC_NAV && navIn(pq);
       if (pn && pn.w === pq && pq.includes(' ') && !Search.query(q, 8).some((h) => h.kind !== 'Location' && plain(h.name) === pq)) { const r = await navQ('where is ' + pq); if (r) return r; } }
-    for (const f of [scanQ, bookmarkQ, crewActQ, timerQ, crewLocQ, navGo, ...first, kitQ, placeKindQ, arithmetic, specialShip, aboutApp, appGuide, execHangar, navQ, crewData, craftQ, blueprintRep, myFleet, shipDps, partQuery, gearQuery, fuelQ, oreQ, shipsAt, placeTrade, wikeloTrade, wikeloAbout, wikeloShips, trips, cargoWhere, tradeRuns, tradeMath, shopMath, compare, shipFact, shipQuery]) {
+    for (const f of [hereQ, scanQ, bookmarkQ, crewActQ, timerQ, crewLocQ, navGo, ...first, kitQ, placeKindQ, arithmetic, specialShip, aboutApp, appGuide, execHangar, navQ, crewData, craftQ, blueprintRep, myFleet, shipDps, partQuery, gearQuery, fuelQ, oreQ, shipsAt, placeTrade, wikeloTrade, wikeloAbout, wikeloShips, trips, cargoWhere, tradeRuns, tradeMath, shopMath, compare, shipFact, shipQuery]) {
       if (ctx.public && (f === crewData || f === myFleet)) continue; // Discord: game data only, never the crew's own
-      const r = await (f === navGo || f === bookmarkQ || f === crewLocQ || f === crewActQ || f === timerQ ? f(q, ctx, q0) : f(q, ctx));
+      const r = await (f === hereQ || f === navGo || f === bookmarkQ || f === crewLocQ || f === crewActQ || f === timerQ ? f(q, ctx, q0) : f(q, ctx));
       if (r) return r;
     }
     let { intent, by } = await intentOf(q);

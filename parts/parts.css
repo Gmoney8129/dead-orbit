@@ -11,3 +11,4 @@
   .parts { height: auto; }
   .pt-cats { max-height: none; }
 }
+@media (max-width: 760px) { .parts .mn-row-main { min-width: 0; } .parts .mn-row-num { flex: 0 1 auto; min-width: 0; max-width: 48%; } .parts .mn-row-num small { max-width: 100%; } } /* the price and shop stay in the row */

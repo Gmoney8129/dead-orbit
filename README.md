@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.89.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.90.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.90](#whats-new-in-190): fixes for small windows and phones, and the AI knows where you are
 - [What's new in 1.89](#whats-new-in-189): the Wikelo and Executive Hangar ships with their own parts and paint, and faster 3D ships
 - [What's new in 1.88](#whats-new-in-188): every ship in its real paints in 3D, and armor in its real colors
 - [What's new in 1.87](#whats-new-in-187): the Gear tab (gun calculator and armor builder), and exact categories in Locations
@@ -108,6 +109,15 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.90
+
+Fixes from a test of the whole app:
+
+- **Small windows:** Events and Supplies fit again, where the right side used to be cut off. On the Gear and Wikelo tabs, the buttons no longer squeeze the name.
+- **Phone app:** on Blueprints, the list and the blueprint no longer lie on top of each other. On Locations, the credits no longer cover the text. Find It and Parts show the whole price.
+- **Ask the AI "where am I":** it tells you the place, planet and system from your last /showlocation or quantum jump. If it doesn't know yet, it tells you what to type.
+- **The AI** now answers "weapons from Wikelo", and the same for his armor, ships and vehicles.
 
 ## What's new in 1.89
 

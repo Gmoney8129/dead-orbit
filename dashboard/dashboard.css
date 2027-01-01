@@ -1,5 +1,5 @@
 /* Mission Control Panel */
-.dash { position: relative; display: grid; grid-template-columns: minmax(300px, 360px) 1fr minmax(250px, 290px); grid-template-rows: auto minmax(0, 1fr); gap: 18px 34px; height: 100%; }
+.dash { --dc-events: minmax(300px, 360px); --dc-actions: minmax(250px, 290px); position: relative; display: grid; grid-template-columns: var(--dc-events) minmax(0, 1fr) var(--dc-actions); grid-template-rows: auto minmax(0, 1fr); gap: 18px 34px; height: 100%; }
 .dash > .panel { display: flex; flex-direction: column; min-height: 0; z-index: 1; }
 .constellation { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 .constellation .cl polyline { fill: none; stroke: rgba(var(--accent-rgb), 0.3); stroke-width: 1; stroke-dasharray: 3 5; }
@@ -233,3 +233,11 @@ body.theme-eclipse .cal-grid .day { background: rgba(255, 138, 0, 0.01); }
 .dw-li .chk { flex: 1; }
 .dw-li .btn-ghost { padding: 0 8px; min-height: 0; height: 24px; }
 .dash-trim .constellation { display: none; }
+
+/* A small window (down to the smallest, 1100 wide): all three panels stay in it */
+@media (min-width: 761px) and (max-width: 1260px) {
+  .dash { --dc-events: 270px; --dc-actions: 222px; gap: 16px; }
+  .dash > .panel { min-width: 0; padding-left: 14px; padding-right: 14px; }
+  .cal-grid .day.today::before { top: auto; bottom: 6px; } /* under the number, no room beside it */
+  .cal-month { min-width: 130px; font-size: 11.5px; letter-spacing: 0.08em; }
+}

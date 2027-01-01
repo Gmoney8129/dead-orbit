@@ -64,3 +64,10 @@ body.theme-eclipse .add-panel .btn-primary::before { background: linear-gradient
 .cargo-map .map-star circle { fill: rgba(242, 242, 242, 0.35); transition: r 0.5s; }
 .cargo-map .map-star.part circle { fill: var(--warn); filter: drop-shadow(0 0 4px var(--warn)); }
 .cargo-map .map-star.lit circle { fill: #fff; filter: drop-shadow(0 0 5px var(--accent)) drop-shadow(0 0 10px var(--accent)); animation: blink 3s ease-in-out infinite; animation-delay: calc(var(--k) * -0.3s); }
+
+/* A small window (down to the smallest, 1100 wide): the list and the form both stay in it */
+@media (min-width: 761px) and (max-width: 1420px) {
+  .cargo-main { grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; }
+  .manifest-head, .mrow { grid-template-columns: minmax(110px, 1.7fr) 62px 104px minmax(112px, 1.3fr) minmax(100px, 1.1fr) 58px; gap: 8px; }
+  .manifest-head { letter-spacing: 0.1em; }
+}
