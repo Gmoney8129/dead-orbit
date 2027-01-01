@@ -178,6 +178,9 @@ void main() {
     if (!gl) return null;
     let ready = false, ship = null, raw = null, prog = {}, sh = null, raf = 0, last = 0, lost = false;
     let fitted = [], models = new Map(); // the parts on the ship: [{ key, m, fresh, n and door: a piece of a door }], and their shapes
+    let coat = null, paintOn = true, coats = new Map(), dressed = new Map(); // the real look (paint3d.js): painted shapes by part ('' the ship), and materials by part and class
+    const paint3d = () => { if (coat == null) { try { coat = (window.Paint3D && !lost && Paint3D.on(gl)) || false; } catch (e) { console.warn('paint: ' + e.message); coat = false; } } return coat || null; };
+    const inPaint = (f) => { if (!paintOn || !coat) return null; const mats = dressed.get(f ? `${f.key}|${f.cls || ''}` : ''), c = mats && coats.get(f ? f.key : ''), mesh = c && (f && c.pieces ? c.pieces[f.n] : c); return mesh && mesh.vao ? { mesh, mats } : null; };
     const doors = new Map(); // where they are -> { id, name, o: 0 shut .. 1 open, to, secs }
     const shapeOf = (f) => { const s = models.get(f.key); return s && s.pieces ? s.pieces[f.n] : s; };
     // where a part is now: a piece of a door goes from place to place as it opens
@@ -306,6 +309,16 @@ void main() {
       const common = (q) => { gl.useProgram(q.p); gl.uniformMatrix3fv(q.u.uRot, false, rot); gl.uniform3fv(q.u.uFit, fit); gl.uniform2fv(q.u.uMove, move); gl.uniform1f(q.u.uDepth, 1 / wide); gl.uniform1f(q.u.uTime, t); };
       const a = prog.ship, hull = S.hull, c = S.col[hull == null || hull >= 0.5 ? 0 : hull >= 0.25 ? 1 : 2];
       // the ship, then every part on it, each with its own place and turn
+      const at9 = (m) => [m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]];
+      const painted = (fn) => { // what is drawn in its real look, and where
+        const h = inPaint(null); if (h) fn(h.mesh, h.mats, { mid: [0, 0, 0], at: [0, 0, 0], turn: ONE });
+        for (const f of fitted) {
+          if (!partsOn && !f.hull) continue; const q = inPaint(f), p = q && shapeOf(f); if (!p) continue;
+          let m = placeOf(f); if (onScreen(p, m, rot, fit, wide) < Q.part && blow === 0) continue;
+          if (blow > 0) { const k = 1 + blow * 0.9; m = m.slice(); for (let r = 0; r < 3; r++) m[r * 4 + 3] = ship.mid[r] + (m[r * 4 + 3] - ship.mid[r]) * k; }
+          fn(q.mesh, q.mats, { at: [m[3] - ship.mid[0], m[7] - ship.mid[1], m[11] - ship.mid[2]], turn: at9(m), fresh: f.fresh ? Math.max(0, 1 - (now - f.fresh) / 2600) : f.door && f.door === hotDoor ? 0.45 : 0 });
+        }
+      };
       const each = (fn) => {
         gl.bindVertexArray(ship.vao); gl.uniform3f(a.u.uMid, 0, 0, 0); gl.uniform3fv(a.u.uHalf, ship.half); gl.uniform3f(a.u.uAt, 0, 0, 0); gl.uniformMatrix3fv(a.u.uTurn, false, ONE); if (opts.clear) gl.uniform3f(a.u.uHull, 0.30 + c[0] * 0.24, 0.33 + c[1] * 0.24, 0.37 + c[2] * 0.24); else gl.uniform3f(a.u.uHull, 0.50, 0.55, 0.61); gl.uniform1f(a.u.uNew, 0); fn(ship, null);
         for (const f of fitted) {
@@ -327,10 +340,11 @@ void main() {
       }
       if (marks.length) { gl.uniform4fv(a.u.uMark, marks.flatMap((k) => [...k.p, k.r])); gl.uniform1fv(a.u.uHeat, marks.map((k) => k.heat)); }
       gl.uniform1f(a.u.uPulse, hull != null && hull < 0.25 && !still ? 0.75 + 0.25 * Math.sin(t * 7) : 1); gl.uniform1f(a.u.uLine, 0); gl.uniform1f(a.u.uSolid, opts.solid || opts.clear ? 1 : 0);
-      gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1); gl.disable(gl.BLEND); each((x) => { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, x.tb); gl.drawElements(gl.TRIANGLES, x.idx.length, gl.UNSIGNED_INT, 0); }); gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1); gl.disable(gl.BLEND); each((x, f) => { if (inPaint(f)) return; gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, x.tb); gl.drawElements(gl.TRIANGLES, x.idx.length, gl.UNSIGNED_INT, 0); }); gl.disable(gl.POLYGON_OFFSET_FILL);
+      if (coat && paintOn && dressed.size) { coat.paint({ rot, fit, move, k: 0.22 / wide, col: S.col[0], marks, blow, grain: 26 / wide }, painted); gl.useProgram(a.p); }
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
       const lines = opts.solid ? Math.max(0.03, Math.min(0.14, 0.1 * zoom * (canvas.height / 700) * Math.sqrt(40000 / Math.max(ship.nl, 1)))) : opts.clear ? 0.09 : Math.max(0.19, Math.min(0.3, 0.3 * canvas.height * zoom / 420)); // fainter lines on a small view: they'd run together
-      if (blow < 0.02) each((x, f, px) => { if (f && px < Q.lines) return; gl.uniform1f(a.u.uLine, f && !f.hull ? lines * Math.min(1, 0.25 + zoom * 0.08) : lines); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, x.lb); gl.drawElements(gl.LINES, x.nl, gl.UNSIGNED_INT, 0); });
+      if (blow < 0.02) each((x, f, px) => { if (f && px < Q.lines || inPaint(f)) return; gl.uniform1f(a.u.uLine, f && !f.hull ? lines * Math.min(1, 0.25 + zoom * 0.08) : lines); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, x.lb); gl.drawElements(gl.LINES, x.nl, gl.UNSIGNED_INT, 0); });
       // a part just swapped in shines through the hull for a moment: many guns sit under a wing
       if (partsOn && !lost && fitted.some((f) => f.fresh && now - f.fresh < 2600)) {
         gl.disable(gl.DEPTH_TEST);
@@ -350,7 +364,7 @@ void main() {
 
     const bare = (m) => ({ pos: m.pos, idx: m.idx, mid: m.mid, half: m.half, mov: m.mov });
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; ready = false; ship = null; for (const [k, m] of models) models.set(k, m && m.pos ? bare(m) : m && m.pieces ? { ...m, pieces: m.pieces.map(bare) } : m); });
-    canvas.addEventListener('webglcontextrestored', () => { lost = false; try { setup(); for (const [k, m] of models) if (m) models.set(k, solid(m)); if (raw) upload(raw); poke(); } catch {} });
+    canvas.addEventListener('webglcontextrestored', () => { lost = false; coat = null; coats = new Map(); dressed = new Map(); try { setup(); for (const [k, m] of models) if (m) models.set(k, solid(m)); if (raw) upload(raw); poke(); canvas.dispatchEvent(new Event('paint-gone')); } catch {} });
     // ---- turning, zooming and moving. One finger or the left button turns; right button, Shift or two
     // fingers move; wheel or pinch zooms toward the pointer; double click starts over.
     const MAXZ = 14, at = (e) => { const r = canvas.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2]; };
@@ -395,7 +409,7 @@ void main() {
       document.addEventListener('visibilitychange', () => poke());
     }
     const api = {
-      load(buf) { raw = buf ? unpack(buf) : null; S.faces = []; fitted = []; doors.clear(); marks = []; ills = []; blow = 0; hotDoor = null; if (raw && ready) upload(raw); else if (!raw) ship = null; },
+      load(buf) { raw = buf ? unpack(buf) : null; S.faces = []; fitted = []; doors.clear(); marks = []; ills = []; blow = 0; hotDoor = null; if (coat && coats.has('')) { coat.drop(coats.get('')); coats.delete(''); } dressed = new Map(); if (raw && ready) upload(raw); else if (!raw) ship = null; },
       // faces: 1 (a bubble), 2 (front, back) or 4 (front, back, left, right) levels 0..1; any other count: one bubble
       set({ faces = [], level = null, hull = null, colors = null }) {
         const f = [0, 1, 2, 4].includes(faces.length) ? faces.slice() : level != null ? [level] : [];
@@ -420,10 +434,14 @@ void main() {
         for (const id of doors.keys()) if (!now.has(id)) doors.delete(id);
         room();
         const used = new Set(list.map((f) => f.key)); // shapes of ships looked at before: a few stay
-        for (const k of models.keys()) { if (models.size <= 150) break; if (!used.has(k)) { drop(models.get(k)); models.delete(k); } }
+        for (const k of models.keys()) { if (models.size <= 150) break; if (!used.has(k)) { drop(models.get(k)); models.delete(k); if (coat && coats.has(k)) { coat.drop(coats.get(k)); coats.delete(k); } } }
       },
       show(o) { if ('parts' in o) partsOn = !!o.parts; if ('spin' in o) spin = !!o.spin; if ('shield' in o) shield = !!o.shield; },
       // ---- doors, ramps and hangar doors
+      // the real look: paint3d() hands out the painter (null: this graphics card can't), coat(key, shape) a painted shape ('' the ship,
+      // else a part's number), dress(Map) the materials ('' and 'number|class'), paints(false) shows the plain shape again
+      paint: paint3d, hasCoat: (k) => coats.has(k), coat(k, m) { const c = paint3d(); if (!c) return; if (coats.has(k)) c.drop(coats.get(k)); coats.set(k, m ? c.mesh(m) : null); },
+      dress(m) { dressed = m || new Map(); }, dressNow: () => dressed, paints(b) { paintOn = !!b; }, painted: () => (paintOn && coat ? dressed.size : 0),
       doors: () => [...doors.values()].map((d) => ({ id: d.id, name: d.name, open: d.to > 0 })),
       door(id, open) { for (const d of doors.values()) if (id == null || d.id === id) d.to = (open == null ? !d.to : open) ? 1 : 0; },
       hot(id) { hotDoor = id == null ? null : doors.get(id) || null; },
@@ -469,7 +487,7 @@ void main() {
       stop() { cancelAnimationFrame(raf); clearTimeout(nap); lost = true; raf = 0; },
     };
     // anything asked of it may change the picture
-    for (const k of ['load', 'set', 'shape', 'put', 'show', 'door', 'hot', 'aim', 'struck', 'mark', 'clean', 'blow', 'turn']) { const f = api[k]; api[k] = (...a) => { const o = f(...a); poke(k === 'turn' ? 250 : 0); return o; }; }
+    for (const k of ['load', 'set', 'shape', 'put', 'show', 'coat', 'dress', 'paints', 'door', 'hot', 'aim', 'struck', 'mark', 'clean', 'blow', 'turn']) { const f = api[k]; api[k] = (...a) => { const o = f(...a); poke(k === 'turn' ? 250 : 0); return o; }; }
     return api;
   }
   window.Holo3D = { create, unpack, unpackAny, edges, meets, times, undo };

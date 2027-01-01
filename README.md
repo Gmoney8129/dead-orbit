@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.87.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.88.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.88](#whats-new-in-188): every ship in its real paints in 3D, and armor in its real colors
 - [What's new in 1.87](#whats-new-in-187): the Gear tab (gun calculator and armor builder), and exact categories in Locations
 - [What's new in 1.86](#whats-new-in-186): your ship on the map in quantum travel, and your ship's real power pips
 - [What's new in 1.85](#whats-new-in-185): the fastest route with every quantum stop, and your location after every jump
@@ -107,11 +108,21 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 ---
 
+## What's new in 1.88
+
+- **Ships in their real paints.** The 3D ship in the DPS Calculator now shows its real colors, materials, markings and glass. The new **Paint** list has the paints the game has for that ship, 1,978 across all ships: pick one and the ship wears it, with its guns, turrets, doors and engines. Dead Orbit remembers your pick for each ship.
+  - Works with everything the 3D ship already did: open the doors, shoot it, the pop-out window and **Picture**.
+  - Prefer the old look? Pick **Plain 3D shape** at the end of the list.
+- **Armor in its real colors.** The figure on the Gear tab wears every piece in its own paint and materials.
+- **Big ships and doors are more detailed:** the Polaris, the Carrack, the Guardian and a few others looked lumpy up close.
+- **The AI knows where to look:** try "show me the gladius paints" or "can I see armor colors in 3D".
+- This needs Star Citizen on the same PC: the looks are read from your own game files. The first look at a ship takes a few seconds, later ones are quick. Without the game, and on phones, you still get the pictures.
+
 ## What's new in 1.87
 
 - **New Gear tab**, for what you carry and wear on foot. The numbers come from the Star Citizen game files.
   - **Weapons:** 51 handheld guns with their barrels, optics, underbarrels and magazines. See the damage a second at any distance, and the shots and time to kill for each body part against any armor. Compare up to three guns on a chart and save your builds.
-  - **Armor:** build a set from 2,678 pieces, or put on a whole matching set with one click. See the protection for each body part, the room, the weight and what it carries. On a PC with Star Citizen you see it on a 3D figure (without paints).
+  - **Armor:** build a set from 2,678 pieces, or put on a whole matching set with one click. See the protection for each body part, the room, the weight and what it carries. On a PC with Star Citizen you see it on a 3D figure.
   - Time to kill uses 100 health, which is an assumption: change it on the page.
 - **Locations has exact categories**, each with a count: Onyx facilities, security posts, jump gateways, aid shelters, mining outposts and more. You can also show only places that have what you need, like refuel, a clinic or shops.
 - **Wikelo shows the whole reward** of every trade, the rank it needs and which items are counted in SCU.
@@ -900,7 +911,7 @@ The tab bar along the top holds the screens. Drag tabs to reorder them, and use 
 | **Find It** | Where to buy any item: armor, clothing, personal weapons and attachments, gadgets, medical, food, decorations and ship parts (7,600+ items from UEX). Every shop that sells or buys it with the price, nearest system first, **Sold here** for everything else a shop has, and a **Shopping list** that plans the fewest stops (or the cheapest buys) and copies as text. **Loot & drop spots** opens the Citizen Starter Guide item finder for that item. |
 | **DPS** (DPS Calculator) | Fit any ship or ground vehicle and see its damage, shields and power, using the same maths as erkul.games, with a picture of each one. Every part erkul lists for each ship: guns, missile, bomb and torpedo racks, point defence turrets, shields, power plants, coolers, quantum and jump drives, radars, EMPs, quantum dampeners, flight blades (which change the ship's speeds), paints, mining lasers and modules, salvage heads and modules, tractor beams, ore and fuel pods, and module bays such as the Retaliator's Ordnance bays (torpedo racks or its 64×S3, 48×S3 and 8×S5 bomb racks); any gimbal can come off (erkul's **Fixed SN Mount**) for a gun the hardpoint's full size; an **Ordnance** section lists every missile, torpedo and bomb rack (including racks inside modules) and a **Modules** section every module bay; manage power pips; set crafted quality per part; compare fits; test against a target ship; a cart lists where to buy the parts you swapped in. Builds can be saved and shared with the crew. |
 | **Ships** (Ship Shops) | Where to buy or rent every ship and ground vehicle, cheapest first, with a picture of each one. |
-| **Gear** | Handheld guns with their attachments (damage at any distance, shots and time to kill, compare up to three) and an armor builder with protection, room, weight and a 3D figure. |
+| **Gear** | Handheld guns with their attachments (damage at any distance, shots and time to kill, compare up to three) and an armor builder with protection, room, weight and a 3D figure in the real colors. |
 | **My Fleet** | The ships you own, each with a name, insurance, where it is, notes and its loadout. "Fit it in the DPS Calculator" opens its parts there. Totals for hold, seats, DPS and value. |
 | **Locations** | Every planet, moon and place in Stanton, Pyro and Nyx (1,400+ places, everything on the game's star map): a map of the system, and a **planet view** for each planet or moon: a flat **Map** or a spinning **Globe** you drag to turn and scroll to zoom (sharp 2048 x 1024 surfaces with lit mountains, craters, canyons, ice caps, seas, cloud bands or city blocks, drawn by the app to match each world's description), with labelled place pins, the star overhead, a **Shadow** layer (off, soft or dark night side), layer toggles (cities, stations, outposts, bunkers, other, your spots), full screen and a **Day / night at** picker that shows day and night for any date and time. **Click anywhere on the planet** for that spot's local time, phase, next starrise and starset, coordinates and nearest places, then save it as a spot or use it as coordinates. Each body also shows its stats (type, habitable or not, orbit, radius, length of day, places, moons) and the lore. Each place shows its type, services (refuel, repair, shops, trade, clinic, habitation, food, refinery, cargo, armistice, landing pad, quantum marker), coordinates, its **local time right now** with the phase (night, dawn, starrise, morning, noon, afternoon, evening, starset, dusk, polar day or night) and the next starrise and starset in your own time, plus its nearest places. **Coordinates**: type a latitude and longitude (or x, y, z) on any planet or moon for its local time and the nearest places. **Saved spots** (★) keeps places and your own coordinates. **Distance** between two places, with the quantum travel time for a drive you pick and where to refuel. On the desktop the 📍 button jumps to where the Game Log last saw you. Starrise and starset times were checked against VerseGuide on 11 places across Stanton and Pyro and agree to the minute. Positions and day lengths: the Murphy Exploration Group data (as used by VerseTime) and, for every place it lacks (all of Nyx), Star Citizen's own game files; services: UEX; lore: the Star Citizen Wiki. |
 | **Exec Hangar** | The PYAM Executive Hangar timer: open, resetting or closed, the five lights, countdowns, every opening for the next two days in your local time and alerts before it opens. **Ships in the hangars**: all 9 reward ships (with the M80 new in 5.0), which builds each comes in and their drop chances. **How to get in**: the steps, the three contested zones, where each of the seven compboards is and which keycard it needs, where to print keycards, buttons that open a room map of each place on the Citizen Starter Guide, and tips. Timing comes from Arkanis (exec.arkanis.cc), read live; ships, chances and the guide from the Star Citizen Wiki, contestedzonetimers.com, the Citizen Starter Guide and The Orbital Ledger. |

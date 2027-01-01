@@ -185,6 +185,20 @@ Views.gear = (() => {
     if (!shapes.has(cls)) shapes.set(cls, App.call('game.suitShape', cls).then((d) => { shapes.set(cls, d ? Suit3D.unpack(bytes(d)) : null); again(); }).catch(() => { shapes.set(cls, null); again(); }));
     const s = shapes.get(cls); return s && s.pos ? s : null;
   };
+  // its real look, once it is on the figure: the painted shape, the materials and their pictures
+  const looks = new Map();
+  async function paintOn(on) {
+    const v = view && view.v, coat = v && v.paint(); if (!coat) return;
+    for (const [k, { cls }] of Object.entries(on)) {
+      if (v.dressed(k) === cls) continue;
+      if (!looks.has(cls)) looks.set(cls, App.call('game.paintSuit', cls).then((r) => r && { shape: Paint3D.unpack(Paint3D.bytes(r.shape)), mats: r.mats }).catch(() => null));
+      const r = await looks.get(cls); if (!r) { looks.delete(cls); continue; }
+      const now = () => view && view.v === v && v.kinds().includes(k) && coat === v.paint();
+      if (!now() || v.dressed(k) === cls || !await Paint3D.fetch(coat, [r.mats], Paint3D.ask, now)) continue;
+      const w = wornNow()[k]; if ((w ? w.c : k === 'suit' ? PLAIN : 'head') === cls) v.dress(k, cls, r.shape, r.mats);
+    }
+    if (looks.size > 60) for (const c of [...looks.keys()].slice(0, 30)) looks.delete(c);
+  }
   const again = () => { if (root && $('.ge-stage') && st.mode === 'armor') figure(wornNow()); };
   function figure(worn) {
     const at = $('.ge-stage'), note = $('.ge-note'); if (!at) return;
@@ -195,11 +209,11 @@ Views.gear = (() => {
     if (!worn.helmet) { const s = shapeOf('head'); if (s) on.head = { cls: 'head', shape: s }; }
     if (!Object.keys(on).length) return wait ? void (note.textContent = 'Reading the pieces from your game files…') : none('No 3D figure: Star Citizen was not found on this PC (Settings › Star Citizen Folder).');
     at.classList.remove('none');
-    if (!view) { const c = document.createElement('canvas'); c.setAttribute('aria-label', 'Your armor in 3D: drag to turn'); let v = null; try { v = Suit3D.create(c); } catch (e) { console.warn('armor figure: ' + e.message); } if (!v) { off = true; return none('This PC cannot draw the 3D figure.'); } view = { c, v }; }
+    if (!view) { const c = document.createElement('canvas'); c.setAttribute('aria-label', 'Your armor in 3D: drag to turn'); let v = null; try { v = Suit3D.create(c); } catch (e) { console.warn('armor figure: ' + e.message); } if (!v) { off = true; return none('This PC cannot draw the 3D figure.'); } view = { c, v }; c.addEventListener('paint-gone', again); }
     if (view.c.parentNode !== at) at.replaceChildren(view.c);
-    view.v.wear(on); view.v.set({ colors: colours(), hurt: {} });
+    view.v.wear(on); view.v.set({ colors: colours(), hurt: {} }); paintOn(on).catch((e) => console.warn('armor paint: ' + e.message));
     const miss = C.SLOTS.filter((k) => worn[k] && shapes.get(worn[k].c) === null).map((k) => C.SLOT_NAME[C.SLOTS.indexOf(k)].toLowerCase());
-    note.textContent = wait ? 'Reading the pieces from your game files…' : miss.length ? `No 3D shape for the ${miss.join(' and ')}.` : 'Drag to turn. Shapes from your game files, without paints · © Cloud Imperium';
+    note.textContent = wait ? 'Reading the pieces from your game files…' : miss.length ? `No 3D shape for the ${miss.join(' and ')}.` : 'Drag to turn. Shapes and paints from your game files · © Cloud Imperium';
   }
   async function wearMine() {
     const g = await App.call('game.wearing').catch(() => null), items = (g && g.items) || {}, got = {};

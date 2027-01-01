@@ -8,6 +8,7 @@
   let el = null, view = null, shown = '', wanted = null, off = false, big = false, slot = null;
   let on = true, spin = true, shield = true, guns = true;
   try { on = localStorage.getItem('dp.3d') !== '0'; spin = localStorage.getItem('dp.3dspin') !== '0'; shield = localStorage.getItem('dp.3dshield') !== '0'; guns = localStorage.getItem('dp.3dparts') !== '0'; } catch {}
+  let paintOf = {}; try { paintOf = JSON.parse(localStorage.getItem('dp.3dpaint') || '{}') || {}; } catch {} // ship -> the paint you picked for it ('-': the plain shape)
   const keep = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch {} };
   const POP = !!window.POP3D; // this is the window of its own
   let popped = false; // and the main window: that one is open
@@ -25,7 +26,7 @@
     el = document.createElement('div');
     el.className = 'd3';
     el.innerHTML = `<canvas tabindex="0" aria-label="The ship in 3D: drag to turn, wheel to zoom"></canvas>
-      <div class="d3-top"><span class="d3-kind"></span></div>
+      <div class="d3-top"><span class="d3-kind"></span><label class="d3-paint" hidden><span>Paint</span><select class="holo" aria-label="Paint"></select></label></div>
       <div class="d3-bar">
         <button data-d3="in" title="Zoom in" aria-label="Zoom in">+</button><button data-d3="out" title="Zoom out" aria-label="Zoom out">−</button>
         <button data-d3="reset" title="Back to the whole ship (or double click it)">Reset</button>
@@ -35,10 +36,12 @@
         ${POP ? '<button data-d3="pin" title="Keep this window in front of the others">Keep in front</button>' : `<button data-d3="big" title="Use the whole window (Esc to close)">⛶ Big</button><button data-d3="pop" title="Also show it in a window of its own: put that on another screen and watch the parts change as you swap them">⧉ Pop out</button><button data-d3="pic" title="Back to the picture">Picture</button>`}
       </div>
       <div class="d3-hud" hidden></div><div class="d3-tip" hidden></div>
-      <div class="d3-foot"><span class="d3-how"></span><span>Shape from your game files · © Cloud Imperium</span></div>`;
+      <div class="d3-foot"><span class="d3-how"></span><span>From your game files · © Cloud Imperium</span></div>`;
     const c = el.querySelector('canvas');
     try { view = window.Holo3D && Holo3D.create(c, { controls: true, solid: true, level: window.Perf ? Perf.level : 'high' }); } catch (e) { console.warn('3D ship: ' + e.message); }
     if (!view) { off = true; el = null; return false; }
+    el.querySelector('.d3-paint select').addEventListener('change', (e) => { pickPaint(e.target.value); e.target.blur(); });
+    c.addEventListener('paint-gone', () => { paintKey = ''; coatShip().catch(() => {}); });
     el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-d3]'); if (!b) return;
       const d = b.dataset.d3;
@@ -156,10 +159,11 @@
     const names = SIDES[gun.sides.length] || [], sides = shield ? gun.sides : [];
     h.innerHTML = `${sides.map((v, i) => row(names[i], v, f.sh)).join('')}${row('Hull', gun.hull, f.hull)}<p>${gun.dead && gun.hull === 0 ? 'Destroyed' : f.own ? `Its own guns: ${Math.round(f.dps).toLocaleString('en-US')} dps` : 'It has no guns: 600 dps'}${f.fast >= 1.5 ? `, ${Math.round(f.fast).toLocaleString('en-US')}× faster` : f.fast <= 0.67 ? `, ${Math.round(1 / f.fast)}× slower` : ''}${gun.downs ? ` · ${gun.downs} shot down` : ''}</p>`;
   }
+  addEventListener('storage', (e) => { if (e.key !== 'dp.3dpaint') return; try { paintOf = JSON.parse(e.newValue || '{}') || {}; } catch { return; } if (ship0 && view) coatShip().catch(() => {}); }); // picked in the other window
   addEventListener('ship-shot', (e) => { const d = e.detail || {}; shot(d.x, d.y, d.kind); });
 
   // ---- a window of its own, which follows every swap made here
-  const forPop = () => ({ ship: { n: ship0.n, cn: ship0.cn || '', sf: ship0.sf || 0 }, parts: latest, range: nums });
+  const forPop = () => ({ ship: { n: ship0.n, cn: ship0.cn || '', sf: ship0.sf || 0, paint: paintOf[ship0.n] || '' }, parts: latest, range: nums });
   function popOut() { App.call('game.pop3d', forPop()).then((ok) => { popped = !!ok; lights(); }).catch((e) => { if (window.UI && UI.toast) UI.toast('Pop out', e.message, 'warn'); }); }
   if (!POP && window.orbit && orbit.on) orbit.on('pop3d', (m) => { popped = !!(m && m.open); lights(); });
   function lights() {
@@ -180,6 +184,52 @@
   }
   let repaint = () => {}, latest = [];
   function set(v) { on = v; keep('dp.3d', v); repaint(); }
+
+  // ---- the real look: the ship and its parts in a paint, from the game files on this PC
+  let paintKey = '', paintTurn = 0, fittedAt = []; const painted = new Map(); // painted shapes read so far: 'ship name' or a part's number -> shape
+  const NONE = '-';
+  const shape3 = async (k, ask) => { if (!painted.has(k)) { const r = await ask(); painted.set(k, r ? Paint3D.unpack(Paint3D.bytes(r)) : null); if (painted.size > 260) painted.delete(painted.keys().next().value); } return painted.get(k); };
+  const byName = (l) => { const v = paintOf[ship0.n]; return v == null || v === NONE ? -1 : l.indexOf(v); };
+  async function paintList() {
+    const box = el.querySelector('.d3-paint'), s = box.querySelector('select'), n = ship0.n;
+    const l = view.paint() ? await App.call('game.paints', { cls: ship0.cn || '', name: n }).catch(() => []) : [];
+    if (!ship0 || ship0.n !== n) return null;
+    box.hidden = !view.paint();
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    s.innerHTML = `<option value="">As it comes</option>${l.map((p) => `<option value="${esc(p)}">${esc(p.replace(/ (Livery|Paint)$/i, ''))}</option>`).join('')}<option value="${NONE}">Plain 3D shape</option>`;
+    s.value = paintOf[n] || ''; if (s.selectedIndex < 0) s.value = '';
+    return l;
+  }
+  function pickPaint(v) {
+    if (v) paintOf[ship0.n] = v; else delete paintOf[ship0.n];
+    try { localStorage.setItem('dp.3dpaint', JSON.stringify(paintOf)); } catch {}
+    paintKey = ''; coatShip().catch((e) => console.warn('ship paint: ' + e.message));
+    if (popped) App.call('game.pop3d', { ...forPop(), follow: true }).catch(() => {});
+  }
+  // The plain shape is there at once; its paint goes on when it is read: the ship first, then its parts.
+  async function coatShip() {
+    if (!view || !ship0 || !window.Paint3D) return;
+    const ship = ship0, mine = ++paintTurn, v = view, now = () => mine === paintTurn && view === v && shown === ship.n;
+    const key = [ship.n, paintOf[ship.n] || '', fittedAt.map((a) => a.join()).join(';')].join('|'); if (key === paintKey) return;
+    if (paintOf[ship.n] === NONE) { paintKey = key; v.paints(false); await paintList(); return; }
+    const l = await paintList(); if (!l || !now() || !v.paint()) return;
+    const coat = v.paint(), parts = fittedAt.slice(), r = await App.call('game.paintLook', { cls: ship.cn || '', name: ship.n, paint: byName(l), parts }); if (!r || !now()) return;
+    const hull = r[0] && await shape3('ship ' + ship.n, () => App.call('game.paintShip', { cls: ship.cn || '', name: ship.n })); if (!now()) return;
+    const pics = Paint3D.ask, looks = new Map();
+    if (hull && await Paint3D.fetch(coat, [r[0]], pics, now)) { if (!v.hasCoat('')) v.coat('', hull); looks.set('', r[0]); }
+    if (!now()) return;
+    v.paints(true); if (looks.size) v.dress(new Map([...v.dressNow(), ...looks]));
+    const todo = parts.map(([n, c], i) => [n, c, r[i + 1]]).filter((x) => x[2]), shapes = new Map(todo.map(([n]) => [n, null]));
+    for (const n of shapes.keys()) { const p = shape3(n, () => App.call('game.paintPart', n)); p.catch(() => {}); shapes.set(n, p); }
+    await Paint3D.fetch(coat, todo.map((x) => x[2]), pics, now); if (!now()) return;
+    let from = performance.now();
+    for (const [n, c, mats] of todo) {
+      const m = await shapes.get(n).catch(() => null); if (!now()) return;
+      if (m && !v.hasCoat(n)) v.coat(n, m); if (m) looks.set(`${n}|${c}`, mats);
+      if (performance.now() - from > 7) { await new Promise((go) => setTimeout(go, 0)); from = performance.now(); if (!now()) return; }
+    }
+    v.dress(looks); paintKey = key;
+  }
 
   // The parts fitted right now, on the ship. Only shapes not seen yet are read; a part just swapped in glows.
   let turn = 0, listKey = '', was = null;
@@ -204,8 +254,9 @@
       if (late()) return;
       const now = performance.now(), at = new Map(parts.map(([q, c]) => [q, c]));
       was = { n: ship.n, at };
-      view.put(f.at.map(([k, m, i, q]) => ({ key: k, m, hull: i < 0, name: i < 0 ? doorName(q) : '', fresh: before && i >= 0 && before.get(parts[i][0]) !== parts[i][1] ? now : 0 })));
-      lights();
+      fittedAt = [...new Map(f.at.map(([k, , , , c]) => [`${k}|${c}`, [k, c]])).values()];
+      view.put(f.at.map(([k, m, i, q, c]) => ({ key: k, cls: c, m, hull: i < 0, name: i < 0 ? doorName(q) : '', fresh: before && i >= 0 && before.get(parts[i][0]) !== parts[i][1] ? now : 0 })));
+      lights(); coatShip().catch((e) => console.warn('ship paint: ' + e.message));
     } catch (e) { if (!late()) listKey = ''; console.warn('3D parts: ' + e.message); }
   }
   const bytes = (d) => { const u = d instanceof Uint8Array ? d : new Uint8Array(d.data || d); return u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength); };
@@ -215,7 +266,7 @@
     slot.classList.add('has3d'); slot.closest('.spic-head').classList.add('with3d');
     if (big) { /* it stays in front; the panel behind it was redrawn */ } else slot.append(el);
     if (shown !== ship.n) {
-      shown = ship.n; listKey = ''; was = null; view.load(data.buf); view.reset();
+      shown = ship.n; listKey = ''; was = null; paintKey = ''; paintTurn++; fittedAt = []; view.load(data.buf); view.reset();
       gun.sides = ship.sf === 4 ? [1, 1, 1, 1] : ship.sf === 1 ? [1] : []; gun.downs = 0; gun.col = colours(); mend();
       el.querySelector('.d3-kind').textContent = KIND[ship.sf] || 'No shield';
       el.querySelector('[data-d3="shield"]').hidden = !ship.sf;
@@ -228,6 +279,7 @@
   // range: what it can take and deal, for the shooting ({ sh: shield, hull, dps, mis: one missile })
   function mount(root, ship, parts, again, range) {
     latest = parts; ship0 = ship; nums = range || {};
+    if (POP && 'paint' in ship && (paintOf[ship.n] || '') !== ship.paint) { paintOf = { ...paintOf, [ship.n]: ship.paint }; if (!ship.paint) delete paintOf[ship.n]; paintKey = ''; if (shown === ship.n) coatShip().catch(() => {}); }
     if (popped) App.call('game.pop3d', { ...forPop(), follow: true }).catch(() => {});
     slot = root.querySelector('[data-ship3d]'); repaint = again; wanted = ship.n;
     if (!slot || off || !window.Holo3D || (App.S.boot && App.S.boot.platform === 'web')) return;
@@ -262,7 +314,7 @@
   addEventListener('perf-level', () => {
     if (!el) return;
     if (gun.on) aim(false);
-    grow(false); const gl = el.querySelector('canvas').getContext('webgl2'); view.stop(); el.remove(); el = null; view = null; shown = ''; listKey = ''; was = null;
+    grow(false); const gl = el.querySelector('canvas').getContext('webgl2'); view.stop(); el.remove(); el = null; view = null; shown = ''; listKey = ''; was = null; paintKey = ''; paintTurn++;
     const x = gl && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
     if (slot && slot.isConnected) repaint();
   });

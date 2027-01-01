@@ -73,6 +73,9 @@ void main() {
     if (!gl) return null;
     let prog = null, ring = null, raf = 0, nap = 0, last = 0, lost = false, seen = true, yaw = Math.PI + 0.35, tilt = 0.1, held = null, freeTill = 0;
     const shapes = new Map(); // kind -> { cls, vao, bufs, n, mid, half }
+    let coat = null, painted = new Map(), paintOn = true; // the real look (paint3d.js): kind -> { cls, mesh, mats }
+    const paint3d = () => { if (coat == null) { try { coat = (window.Paint3D && !lost && Paint3D.on(gl)) || false; } catch (e) { console.warn('paint: ' + e.message); coat = false; } } return coat || null; };
+    const inPaint = (k) => { const q = paintOn && coat && painted.get(k); return q && shapes.get(k) && q.cls === shapes.get(k).cls ? q : null; };
     let look = { hurt: {}, colors: [[0.37, 0.85, 0.96], [1, 0.71, 0.25], [1, 0.3, 0.37]] };
     const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     function build(v, f) {
@@ -121,14 +124,15 @@ void main() {
         gl.uniform1fv(u.uHurt, PARTS.map((p) => { const h = look.hurt[p]; return h ? 4 - h.tier : 0; }));
         for (const pass of [0, 1]) { // where it is first, then its light: nothing shines through from behind
           gl.colorMask(!!pass, !!pass, !!pass, !!pass);
-          for (const [k, m] of shapes) { if (!m.vao) continue; gl.uniform3fv(u.uMid, m.mid); gl.uniform3fv(u.uHalf, m.half); gl.uniform1i(u.uKind, KIND[k]); gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n); }
+          for (const [k, m] of shapes) { if (!m.vao || inPaint(k)) continue; gl.uniform3fv(u.uMid, m.mid); gl.uniform3fv(u.uHalf, m.half); gl.uniform1i(u.uKind, KIND[k]); gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n); }
         }
         gl.colorMask(true, true, true, true); gl.bindVertexArray(null);
+        if (coat && paintOn && painted.size) coat.paint({ rot, fit: [view[0], view[1], 0.4], move: [0, 0], k: 0.16, col: look.colors[0] }, (fn) => { for (const k of shapes.keys()) { const q = inPaint(k); if (q) fn(q.mesh, q.mats, { at: [0, 0, -0.94], turn: [1, 0, 0, 0, 1, 0, 0, 0, 1] }); } });
       }
       if (!still || held) { if (held) poke(); else nap = setTimeout(poke, 26); } // about 30 a second
     }
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; cancelAnimationFrame(raf); raf = 0; });
-    canvas.addEventListener('webglcontextrestored', () => { lost = false; setup(); for (const [k, m] of shapes) if (m.raw) shapes.set(k, { cls: m.cls, ...upload(m.raw) }); poke(); });
+    canvas.addEventListener('webglcontextrestored', () => { lost = false; coat = null; painted = new Map(); setup(); canvas.dispatchEvent(new Event('paint-gone')); for (const [k, m] of shapes) if (m.raw) shapes.set(k, { cls: m.cls, ...upload(m.raw) }); poke(); });
     canvas.addEventListener('pointerdown', (e) => { held = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); poke(); });
     canvas.addEventListener('pointermove', (e) => { if (!held) return; yaw += (e.clientX - held.x) * 0.009; tilt = Math.max(-0.35, Math.min(0.75, tilt + (e.clientY - held.y) * 0.005)); held = { x: e.clientX, y: e.clientY }; });
     for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, () => { held = null; freeTill = performance.now() + 6000; poke(); });
@@ -142,6 +146,9 @@ void main() {
         for (const k of Object.keys(KIND)) if (worn[k] && !shapes.has(k)) shapes.set(k, { cls: worn[k].cls, ...upload(worn[k].shape) });
         poke();
       },
+      // the real look of a worn piece: its painted shape (Paint3D.unpack) and materials; pictures come with paint().pictures
+      dress(k, cls, shape, mats) { const c = paint3d(); if (!c) return; const was = painted.get(k); if (was) c.drop(was.mesh); painted.set(k, { cls, mesh: c.mesh(shape), mats }); poke(); },
+      dressed: (k) => (painted.get(k) || {}).cls, paint: paint3d, paints(b) { paintOn = !!b; poke(); }, wake: () => poke(),
       set(p) { look = { ...look, ...p }; poke(); },
       kinds: () => [...shapes.keys()],
       stop() { clearTimeout(nap); cancelAnimationFrame(raf); raf = 0; },

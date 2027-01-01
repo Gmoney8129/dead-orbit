@@ -406,7 +406,11 @@
 .d3 canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .d3-top, .d3-foot { position: absolute; left: 12px; right: 12px; display: flex; justify-content: space-between; gap: 10px; font-size: 11px; color: var(--muted); pointer-events: none; text-shadow: 0 0 4px #000, 0 1px 3px #000; }
 .d3-top { top: 10px; } .d3-foot { bottom: 8px; font-size: 10.5px; }
+.d3-top { flex-direction: column; align-items: flex-start; gap: 6px; }
 .d3-kind { color: var(--text); }
+.d3-paint { display: flex; align-items: center; gap: 7px; pointer-events: auto; color: var(--text); text-shadow: none; }
+.d3-paint[hidden] { display: none; }
+.d3-paint select { width: auto; max-width: 210px; height: 28px; padding: 0 24px 0 9px; font-size: 12px; border-radius: 8px; }
 @container (max-width: 620px) { .d3-top { top: 44px; } .d3-foot { flex-direction: column; gap: 2px; } }
 .d3-bar { position: absolute; top: 8px; right: 8px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
 .d3-bar button, .d3-open { min-width: 28px; height: 28px; padding: 0 9px; border-radius: 8px; border: 1px solid rgba(var(--accent-rgb), 0.28); background: rgba(4, 10, 18, 0.78); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
