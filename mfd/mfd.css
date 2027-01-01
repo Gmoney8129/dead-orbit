@@ -399,6 +399,7 @@ body[data-page='vitals'] main, body[data-page='screens'] main, body[data-page='m
 .ftag { position: absolute; left: 12px; top: 10px; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ok); } .ftag.bad { color: var(--warn); }
 .fair { position: absolute; right: 12px; top: 9px; text-align: right; line-height: 1.25; } .fair small { display: block; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--soft); } .fair b { font-size: 16px; color: var(--ok); } .fair span { display: block; font-size: 12px; color: var(--warn); } .fair.bad b { color: var(--bad); } .fair.blink b, .fair.blink span { animation: fair 1s steps(2) infinite; } @keyframes fair { 50% { opacity: 0.35; } }
 .fhint { position: absolute; left: 12px; right: 12px; bottom: 24px; text-align: center; font-size: 13px; color: var(--soft); }
+.cr-suit { height: 300px; flex: none; margin-bottom: 8px; } .cr-suit .fnosuit { padding: 16px; font-size: 12.5px; } .cr-gear .fcounts b { font-size: 16px; } .cr-gear h4 { margin: 12px 0 2px; }
 .fstage .credit { position: absolute; right: 10px; bottom: 6px; font-size: 10px; color: var(--dim); font-style: normal; }
 .fkeys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .fkeys .key { min-height: 50px; }
 .fitem { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); font-size: 14px; }

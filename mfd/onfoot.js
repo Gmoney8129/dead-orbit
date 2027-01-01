@@ -78,14 +78,14 @@ window.MfdFoot = (() => {
         kv('Zone', loc.armistice ? 'Armistice' : loc.jurisdiction ? esc(loc.jurisdiction.name || '') || 'Open' : '—', loc.armistice ? 'ok' : '') +
         kv('aUEC', st.uec != null ? n0(st.uec) : '—') + (st.crime_stat ? kv('Crime stat', st.crime_stat, 'bad') : '');
     }
-    function injuries(g) {
+    function injuries(g, theirs) { // theirs: someone else's, so no button and no keys
       const list = Object.entries(hurtOf(g)).sort((x, y) => x[1].tier - y[1].tier);
       if (!list.length) return '<div class="none">No injuries.</div>';
-      return list.map(([k, h]) => `<div class="fhurt t${h.tier}"><i></i><div><b>${(PARTS.find((p) => p[0] === k) || [k, k])[1]}</b><span>${TIER[h.tier]} · needs a tier ${h.tier}${h.tier > 1 ? ' or better' : ''} medical bed</span></div><button type="button" data-treated="${k}" title="The game doesn't say when an injury is treated: tap once it is">Treated</button></div>`).join('');
+      return list.map(([k, h]) => `<div class="fhurt t${h.tier}"><i></i><div><b>${(PARTS.find((p) => p[0] === k) || [k, k])[1]}</b><span>${TIER[h.tier]} · needs a tier ${h.tier}${h.tier > 1 ? ' or better' : ''} medical bed</span></div>${theirs ? '' : `<button type="button" data-treated="${k}" title="The game doesn't say when an injury is treated: tap once it is">Treated</button>`}</div>`).join('');
     }
     const drawn = (x) => (x && x.drawn ? '<em>in hand</em>' : '');
-    function carried(g) {
-      const it = (g && g.items) || {}, key = (id, on) => { const b = id && on && (api.btns() || []).find((x) => x.id === id); return b && !b.problem ? `<button type="button" class="fdraw" data-key="${id}">${esc(b.keyLabel)}</button>` : ''; };
+    function carried(g, theirs) {
+      const it = (g && g.items) || {}, key = (id, on) => { const b = !theirs && id && on && (api.btns() || []).find((x) => x.id === id); return b && !b.problem ? `<button type="button" class="fdraw" data-key="${id}">${esc(b.keyLabel)}</button>` : ''; };
       let h = CARRY.filter(([k], i) => it[k] || i < 3).map(([k, name, btn]) => `<div class="fitem ${it[k] ? '' : 'nil'}"><span>${name}</span><b>${it[k] ? esc(it[k].n) : 'None'}${drawn(it[k])}</b>${key(btn, it[k])}</div>`).join('');
       for (const k of ['hand', 'off']) if (it[k]) h += `<div class="fitem"><span>${k === 'hand' ? 'In hand' : 'Left hand'}</span><b>${esc(it[k].n)}</b></div>`;
       const c = (g && g.counts) || {};

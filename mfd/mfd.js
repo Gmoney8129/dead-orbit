@@ -410,7 +410,7 @@
   }
   const contractText = () => { const c = frame && frame.actor && frame.actor.state && frame.actor.state.contract, d = c && c.details; return d ? [d.title, d.objective && d.objective.text].filter(Boolean).join('. ') : ''; };
   const crewApi = { esc, km, pct, ago: (t) => ago(t), patchHtml: (el, h) => patchHtml(el, h), shape, act: crewAct, colors: () => { const c = lookColors(); return { good: c[0], warn: c[1], bad: c[2] }; } };
-  const mapPage = MfdMap.create(crewApi), fleetPage = MfdCrew.create({ ...crewApi, map: (id) => { page = 'map'; draw(); mapPage.pick(id); } });
+  const mapPage = MfdMap.create(crewApi), fleetPage = MfdCrew.create({ ...crewApi, foot: () => foot2, map: (id) => { page = 'map'; draw(); mapPage.pick(id); } });
   setInterval(() => { if ((page === 'map' || page === 'crew') && !document.hidden) soon(); }, 1000); // ships between two readings
   // the line along the bottom: the worst thing going on, or all clear
   function alerts(v) {
@@ -525,7 +525,7 @@
     if (cur === 'deck' && conn) { staticSig = ''; return deck.draw($('page'), { v, frame, status, buttons, favorites }); }
     if ((cur === 'map' || cur === 'crew') && conn) {
       staticSig = '';
-      return (cur === 'map' ? mapPage : fleetPage).draw($('page'), { me: myself(), party, target, contract: contractText(), ready: !!frame || status.state !== 'connected' });
+      return (cur === 'map' ? mapPage : fleetPage).draw($('page'), { me: myself(), gear, party, target, contract: contractText(), ready: !!frame || status.state !== 'connected' });
     }
     if (isMy(cur) && conn) {
       staticSig = '';
