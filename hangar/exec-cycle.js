@@ -82,23 +82,28 @@
     return { ...s, from: s.own ? 'your own timer' : `Arkanis${s.resync ? ` (${s.resync})` : ''}` };
   }
 
-  // The eight reward ships and the reward terminal's 13 weighted entries (they add up to 100%).
-  // Names: Star Citizen Wiki (Guide: Executive Hangars). Builds and drop chances: Citizen Starter
-  // Guide's contested zone ship list (read from the game files, rechecked 8 December 2026).
-  // Roles cross-checked with contestedzonetimers.com/ships and the app's ship data.
-  // [name, maker, role, edition, [[build, drop chance %], ...]]
-  const EXEC = [['Exec Military', 5], ['Exec Stealth', 5]];
+  // The nine reward ships of 5.0. Ships, builds and drop chances: Citizen Starter Guide's contested zone ship
+  // list (30 December 2026). The names the game gives them: its own files (5.0). Meteor, Guardian MX, M80 and
+  // Scorpius come as one build only; the other five as a Military or a Stealth one.
+  // A build's weight is out of 22: a ship with one build weighs as much as the two of another, and the
+  // Meteor and the Guardian MX twice that.
+  // [name, maker, role, its name in the game, [[build, drop chance %, weight], ...]]
+  const of = (w) => Math.round((w * 1e4) / 22) / 100;
+  const builds = (...l) => l.map(([b, w]) => [b, of(w), w]);
+  const BOTH = builds(['Military', 1], ['Stealth', 1]);
   const SHIPS = [
-    ['Meteor Executive', 'Roberts Space Industries', 'Medium fighter', 'PYAM Exec', [['Collector Military', 20]]],
-    ['Guardian MX Wikelo War Special', 'Mirai', 'Heavy fighter', 'Wikelo War Special', [['Collector Military', 20]]],
-    ['Scorpius Wikelo War Special', 'Roberts Space Industries', 'Heavy fighter', 'Wikelo War Special', [['Stealth', 10]]],
-    ['F7A Hornet Mk II Executive', 'Anvil Aerospace', 'Medium fighter', 'PYAM Exec', EXEC],
-    ['F8C Lightning Executive', 'Anvil Aerospace', 'Heavy fighter', 'PYAM Exec', EXEC],
-    ['Cutlass Black Executive', 'Drake Interplanetary', 'Medium freight / fighter', 'PYAM Exec', EXEC],
-    ['Corsair Executive', 'Drake Interplanetary', 'Expedition', 'PYAM Exec', [['Exec Military', 5], ['Exec Stealth Industrial', 5]]],
-    ['Syulen Executive', 'Gatac Manufacture', 'Starter / pathfinder', 'PYAM Exec', EXEC],
+    ['Meteor', 'Roberts Space Industries', 'Medium fighter', 'Meteor PYAM Exec', builds(['Military', 4])],
+    ['Guardian MX', 'Mirai', 'Heavy fighter', 'Guardian MX Wikelo War Special', builds(['Military', 4])],
+    ['M80', 'Origin Jumpworks', 'Heavy fighter', 'M80 Wikelo Sneak Special', builds(['Stealth', 2])],
+    ['Scorpius', 'Roberts Space Industries', 'Heavy fighter', 'Scorpius Wikelo Sneak Special', builds(['Stealth', 2])],
+    ['F7A Hornet Mk II', 'Anvil Aerospace', 'Medium fighter', 'Hornet F7A Mk II PYAM Exec', BOTH],
+    ['F8C Lightning', 'Anvil Aerospace', 'Heavy fighter', 'F8C Lightning PYAM Exec', BOTH],
+    ['Cutlass Black', 'Drake Interplanetary', 'Medium freight / fighter', 'Cutlass Black PYAM Exec', BOTH],
+    ['Corsair', 'Drake Interplanetary', 'Expedition', 'Corsair PYAM Exec', builds(['Military', 1], ['Stealth and Industrial', 1])],
+    ['Syulen', 'Gatac Manufacture', 'Starter / pathfinder', 'Syulen PYAM Exec', BOTH],
   ];
-  const chance = (s) => s[4].reduce((n, [, p]) => n + p, 0); // a ship's total drop chance
+  const chance = (s) => of(s[4].reduce((n, [, , w]) => n + w, 0)); // a ship's total drop chance
+  const buildText = (s) => (s[4].length === 1 ? `${s[4][0][0]} build only` : s[4].map(([b, p]) => `${b} ${p}%`).join(', '));
 
   // How to get in (Star Citizen Wiki, Guide: Executive Hangars; contestedzonetimers.com;
   // Citizen Starter Guide; The Orbital Ledger), in our own words. Where they differ, the wiki's.
@@ -136,7 +141,7 @@
       'Anything you carry drops where you die, so many squads give the boards to one runner.',
       'Logging out or a server crash loses your progress; other players may already have used a printer or board (cooldowns).',
       'The contested zone elevators can stash loot you can\'t carry; bring a tractor beam for heavy components.',
-      'Military and Stealth builds are the same ship with different parts fitted.',
+      'Military and Stealth builds are the same ship with different parts fitted. Meteor, Guardian MX, M80 and Scorpius come as one build only.',
       'Fuse doors: carry a fuse from the red sparking boxes into the slot low on the door; it shuts again after 30 to 60 seconds.',
       'Ruin Station\'s Vault door opens on its own for 1 minute every 20 minutes; blue lights come on 30 seconds before.',
       'Lights all off during the green phase usually means another player already put the compboards in and opened it. The cycle carries on as normal.',
@@ -145,7 +150,12 @@
     ],
   };
 
-  const api = { SHIPS, GUIDE, chance, state, schedule, saved, parse, pick, usable, FALLBACK, CYCLE, OPEN, CLOSE, DRIFT };
+  // Room-by-room maps on the Citizen Starter Guide (CMDR Quattro's own work): opened there, not copied here.
+  const CSG = 'https://citizen-starter-guide.com/star-citizen-contested-zone-timer-ship-list/#maps';
+  const MAPS = [['Checkmate', 'checkmate'], ['Orbituary', 'orbituary'], ['Ruin Station', 'ruin'], ['Executive Hangar', 'exec'], ['Supervisor Outpost', 'outpost']]
+    .map(([n, f]) => [n, `https://csg-cz-maps.quattrobaje3na.workers.dev/${f}.html`]);
+
+  const api = { MAPS, CSG, SHIPS, GUIDE, chance, buildText, state, schedule, saved, parse, pick, usable, FALLBACK, CYCLE, OPEN, CLOSE, DRIFT };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ExecCycle = api;
 })(typeof window !== 'undefined' ? window : globalThis);

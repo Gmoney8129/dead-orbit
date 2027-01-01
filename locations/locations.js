@@ -12,8 +12,8 @@ Views.locations = (() => {
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch { return d; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
-  const st = { sys: 'Stanton', body: '', q: '', kind: 'all', light: 'all', tool: 'places', layers: { lagrange: false }, qd: '', pv: { mode: 'map', shadow: 1, labels: true }, hide: [], ...load('nav.opt', {}) };
-  const saveOpt = () => store('nav.opt', { sys: st.sys, body: st.body, kind: st.kind, light: st.light, tool: st.tool, layers: st.layers, qd: st.qd, pv: st.pv, hide: st.hide });
+  const st = { sys: 'Stanton', body: '', q: '', kind: 'all', cat: '', has: [], light: 'all', tool: 'places', layers: { lagrange: false }, qd: '', pv: { mode: 'map', shadow: 1, labels: true }, hide: [], ...load('nav.opt', {}) };
+  const saveOpt = () => store('nav.opt', { sys: st.sys, body: st.body, kind: st.kind, cat: st.cat, has: st.has, light: st.light, tool: st.tool, layers: st.layers, qd: st.qd, pv: st.pv, hide: st.hide });
   let when = null; // a chosen moment for day and night (null = now)
   const T = () => when || Date.now();
   let spots = load('nav.spots', []); // [{ id, name, body, p: [x,y,z], place? }]
@@ -36,7 +36,7 @@ Views.locations = (() => {
     ['bunker', 'Bunkers & bases', /bunker|Forward operating base|Emergency shelter|Planetary alignment|laser platform/i],
     ['other', 'Other', null],
   ];
-  const kindOf = (p) => { for (const [k, , re] of KINDS) if (re && re.test(p.t)) return k; return 'other'; };
+  const kindOf = (p) => NavCats.group(NavCats.of(p));
   const COLOR = { city: '#ffd166', station: '#5ad1ff', outpost: '#8cff9e', bunker: '#ff6b81', other: '#c39bff' };
 
   const bodiesOf = (sys) => D().bodies.filter((b) => b.sys === sys);
@@ -61,6 +61,7 @@ Views.locations = (() => {
     root = el;
     if (params.q != null) { const p = N.place(params.q); if (p) { st.sys = p.sys; st.body = p.b; open = p.n; st.tool = 'places'; st.q = ''; } else { const b = N.body(params.q); if (b) { st.sys = b.sys; st.body = b.n; st.q = ''; } else st.q = String(params.q); } }
     if (params.tool) st.tool = params.tool;
+    if (params.cat && window.NavCats && NavCats.label(params.cat)) { st.cat = params.cat; st.has = []; st.q = ''; st.tool = 'places'; if (params.sys) { st.sys = params.sys; st.body = ''; } open = ''; }
     setTimeout(loadCrew, 0); // gold pins on the map (spots shared with the crew), cyan ones for where the crew is: fresh each visit
     if (params.place) { const p = N.place(params.place); if (p) { st.sys = p.sys; st.body = p.b; open = p.n; st.tool = 'places'; } }
     if (!D().systems.some((s) => s.n === st.sys)) st.sys = 'Stanton';
@@ -203,7 +204,7 @@ Views.locations = (() => {
     const rank = Object.fromEntries(KINDS.map(([k], i) => [k, i]));
     const out = [];
     for (const p of placesOf(b.sys)) {
-      if (p.b !== b.n || !p.p) continue;
+      if (p.b !== b.n || !p.p || (st.cat && NavCats.of(p) !== st.cat) || !st.has.every((c) => String(p.s || '').includes(c))) continue;
       const ll = N.latLon(b, p.p), k = kindOf(p);
       if (N.offGround(p, b, ll) || st.hide.includes(k)) continue;
       out.push({ n: p.n, t: p.t, lat: ll.lat, lon: ll.lon, color: COLOR[k], rank: rank[k] });
@@ -313,23 +314,37 @@ Views.locations = (() => {
     if (st.tool === 'game') paintGameLive();
   }
 
-  function filtered() {
+  function filtered(all) { // all: before the category, for the counts on the chips
     const q = N.norm(st.q);
-    let list = q ? D().places.filter((p) => N.norm(p.n).includes(q) || N.norm(p.b).includes(q) || N.norm(p.t).includes(q)) : placesOf(st.sys);
+    let list = q ? D().places.filter((p) => N.norm(p.n).includes(q) || N.norm(p.b).includes(q) || N.norm(p.t).includes(q) || N.norm(NavCats.label(NavCats.of(p))).includes(q)) : placesOf(st.sys);
     if (!q && st.body) list = list.filter((p) => p.b === st.body || (N.body(p.b) && N.body(p.b).parent === st.body));
-    if (st.kind !== 'all') list = list.filter((p) => kindOf(p) === st.kind);
+    if (st.has.length) list = list.filter((p) => st.has.every((c) => String(p.s || '').includes(c)));
     if (st.light !== 'all') list = list.filter((p) => { const a = N.at(p, T()); if (!a || a.inSpace) return false; return st.light === 'day' ? N.isDay(a) : !N.isDay(a); });
+    if (all) return list;
+    if (st.kind !== 'all') list = list.filter((p) => kindOf(p) === st.kind);
+    if (st.cat) list = list.filter((p) => NavCats.of(p) === st.cat);
     // Cities first, then stations, outposts, bunkers; places without positions last.
     const rank = Object.fromEntries(KINDS.map(([k], i) => [k, i]));
     const key = (p) => [p.p ? 0 : 1, rank[kindOf(p)], p.b, p.n];
     return list.slice().sort((a, b) => { const x = key(a), y = key(b); for (let i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1; return 0; });
   }
 
+  // the chips: the big groups, the exact categories of the one picked, and what a place has, with how many there are
+  const HAS = [['F', 'Refuel'], ['R', 'Repair'], ['C', 'Clinic'], ['S', 'Shops'], ['T', 'Trade terminal'], ['N', 'Refinery'], ['G', 'Cargo center'], ['H', 'Habitation'], ['E', 'Food'], ['L', 'Landing pad'], ['A', 'Armistice zone'], ['Q', 'Quantum marker']];
+  function chipsHtml(all) {
+    const chip = (attr, k, on, l, n) => `<button class="mn-chip nv-sm ${on ? 'on' : ''}" data-${attr}="${k}">${l}${n == null ? '' : ` <i class="nv-n">${n}</i>`}</button>`;
+    const g = {}, c = {};
+    for (const p of all) { const k = NavCats.of(p), q = kindOf(p); g[q] = (g[q] || 0) + 1; c[k] = (c[k] || 0) + 1; }
+    const cats = NavCats.LIST.filter(([k, , q]) => (c[k] && (st.kind === 'all' || st.kind === q)) || st.cat === k);
+    return `<div class="mn-chips">${KINDS.map(([k, l]) => chip('kind', k, st.kind === k, l, k === 'all' ? all.length : g[k] || 0)).join('')}</div>
+      <div class="mn-chips nv-cats">${cats.map(([k, l]) => chip('cat', k, st.cat === k, l, c[k] || 0)).join('')}</div>
+      <div class="mn-chips nv-has"><small>Has</small>${HAS.map(([k, l]) => chip('has', k, st.has.includes(k), l)).join('')}</div>`;
+  }
   function placesHtml() {
     const list = filtered();
     const shown = list.slice(0, 120 + more);
     const b = N.body(st.body);
-    return `<div class="mn-chips">${KINDS.map(([k, l]) => `<button class="mn-chip nv-sm ${st.kind === k ? 'on' : ''}" data-kind="${k}">${l}</button>`).join('')}</div>
+    return `${chipsHtml(filtered(true))}
       <div class="mn-chips">${[['all', 'Any time'], ['day', 'Daytime now'], ['night', 'Night now']].map(([k, l]) => `<button class="mn-chip nv-sm ${st.light === k ? 'on' : ''}" data-light="${k}">${l}</button>`).join('')}
       ${st.body && !st.q ? `<span class="grow"></span><button class="mn-chip nv-sm on" data-body="">${esc(b ? b.n : st.body)} ✕</button>` : ''}</div>
       <div class="nv-count">${list.length} place${list.length === 1 ? '' : 's'}${st.q ? ` matching “${esc(st.q)}”` : st.body ? ` on and around ${esc(st.body)}` : ` in ${esc(st.sys)}`}</div>
@@ -343,7 +358,7 @@ Views.locations = (() => {
     return `<div class="nv-row ${open === p.n ? 'open' : ''}" data-row="${esc(p.n)}">
       <div class="nv-main" data-open="${esc(p.n)}">
         <i class="nv-k" style="background:${COLOR[kindOf(p)]}"></i>
-        <div class="nv-name"><b>${esc(p.n)}</b><small>${esc(p.t)} · ${bodyLine(p.b)}${p.sys !== st.sys ? ` · ${esc(p.sys)}` : ''}</small></div>
+        <div class="nv-name"><b>${esc(p.n)}</b><small>${esc(p.t)}${/Outpost|bunker|Space station|Asteroid base/i.test(p.t) && !/^(Other|Bunkers|Space stations|Asteroid bases)/.test(NavCats.label(NavCats.of(p))) ? ` (${esc(NavCats.label(NavCats.of(p)).replace(/ies$/, 'y').replace(/s$/, '').toLowerCase())})` : ''} · ${bodyLine(p.b)}${p.sys !== st.sys ? ` · ${esc(p.sys)}` : ''}</small></div>
         <div class="nv-time" data-time="${esc(p.n)}">${timeCell(p)}</div>
         <button class="nv-star ${saved ? 'on' : ''}" data-save="${esc(p.n)}" title="${saved ? 'Saved: click to remove' : 'Save this spot'}">★</button>
       </div>
@@ -789,7 +804,7 @@ Views.locations = (() => {
 
   // ---- events ----
   function onClick(e) {
-    const t = e.target.closest('[data-renspot],[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords],[data-navto],[data-navspot],[data-navpick],[data-navclear],[data-gpastego],[data-gshow],[data-gme],[data-gsave],[data-ocard],[data-cockpit],[data-gamelinkset],[data-sharespot],[data-navshare],[data-saveshare],[data-unshare],[data-liveshare],[data-liveauto],[data-livemap],[data-livego],[data-livesave],[data-sos],[data-sosgo],[data-sosmap],[data-routego],[data-routesend],[data-follow]');
+    const t = e.target.closest('[data-renspot],[data-sys],[data-body],[data-layer],[data-tool],[data-kind],[data-cat],[data-has],[data-light],[data-open],[data-save],[data-unsave],[data-more],[data-from],[data-to],[data-usecoords],[data-cmode],[data-savecoords],[data-url],[data-find],[data-here],[data-pvmode],[data-pvshade],[data-hide],[data-now],[data-spotclose],[data-savespot],[data-spotcoords],[data-navto],[data-navspot],[data-navpick],[data-navclear],[data-gpastego],[data-gshow],[data-gme],[data-gsave],[data-ocard],[data-cockpit],[data-gamelinkset],[data-sharespot],[data-navshare],[data-saveshare],[data-unshare],[data-liveshare],[data-liveauto],[data-livemap],[data-livego],[data-livesave],[data-sos],[data-sosgo],[data-sosmap],[data-routego],[data-routesend],[data-follow]');
     if (!t) return;
     const d = t.dataset;
     if (d.save != null) {
@@ -867,7 +882,9 @@ Views.locations = (() => {
     else if (d.body != null) { st.body = st.body === d.body && t.closest('.nv-svg') ? '' : d.body; st.q = ''; more = 0; const q = root.querySelector('#nv-q'); if (q) q.value = ''; paintSysMap(); paintBody(); if (st.tool === 'places') paintTool(); }
     else if (d.layer) { st.layers[d.layer] = !st.layers[d.layer]; t.classList.toggle('on', st.layers[d.layer]); paintSysMap(); }
     else if (d.tool) { st.tool = d.tool; paintTool(); if (d.tool === 'crew' || d.tool === 'saved') loadCrew(); }
-    else if (d.kind) { st.kind = d.kind; more = 0; paintTool(); paintFlat(); }
+    else if (d.cat) { st.cat = st.cat === d.cat ? '' : d.cat; if (st.cat && st.kind !== 'all') st.kind = NavCats.group(st.cat); more = 0; paintTool(); paintFlat(); }
+    else if (d.has) { st.has = st.has.includes(d.has) ? st.has.filter((x) => x !== d.has) : [...st.has, d.has]; more = 0; paintTool(); paintFlat(); }
+    else if (d.kind) { st.kind = d.kind; if (st.cat && st.kind !== 'all' && NavCats.group(st.cat) !== st.kind) st.cat = ''; more = 0; paintTool(); paintFlat(); }
     else if (d.light) { st.light = d.light; more = 0; paintTool(); }
     else if (d.more != null) { more += 120; paintTool(); }
     else if (d.open != null) {

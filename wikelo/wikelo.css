@@ -57,3 +57,4 @@
 .wk-table td, .wk-table th { vertical-align: top; }
 .wk-gettd { white-space: normal !important; min-width: 260px; }
 .wk-done { opacity: 0.55; }
+.wk-gets { display: flex; flex-wrap: wrap; gap: 6px; }

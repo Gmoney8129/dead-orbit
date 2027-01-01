@@ -177,3 +177,5 @@ body.ship-cursor [data-noshoot] { cursor: crosshair !important; }
 .nv-sosbox { border-color: rgba(255, 77, 94, 0.4); }
 .nv-soschip { border-color: #ff4d5e !important; color: #ffb3ba !important; background: rgba(255, 40, 60, 0.12) !important; }
 .nv-qr { display: flex; align-items: center; gap: 14px; margin: 10px 0; } .nv-qr-c { flex: none; width: 150px; height: 150px; border-radius: 8px; overflow: hidden; } .nv-qr-c svg { display: block; width: 100%; height: 100%; }
+/* category chips */
+.nv .nv-n { font-style: normal; opacity: 0.55; margin-left: 3px; font-size: 10px; } .nv .nv-cats, .nv .nv-has { margin-top: 6px; } .nv .nv-has small { color: var(--muted); align-self: center; margin-right: 2px; font-size: 11px; }

@@ -6,7 +6,7 @@
 Views.wikelo = (() => {
   const { esc } = UI;
   const D = window.SC_WIKELO || { at: 0, trades: [], items: {} };
-  const TRADES = D.trades.map((t, i) => ({ ...t, i, text: `${t.name} ${t.contract} ${t.reward} ${t.cat} ${t.items.map(([k]) => (D.items[k] || {}).name || k).join(' ')}`.toLowerCase() }));
+  const TRADES = D.trades.map((t, i) => ({ ...t, i, text: `${t.name} ${t.contract} ${t.reward} ${t.cat} ${(t.gets || []).map(([x]) => x).join(' ')} ${t.items.map(([k]) => (D.items[k] || {}).name || k).join(' ')}`.toLowerCase() }));
   const USED = {}; // item -> trades that ask for it
   for (const t of TRADES) for (const [k] of t.items) (USED[k] = USED[k] || []).push(t);
   const CATS = [...new Set(TRADES.map((t) => t.cat).filter(Boolean))];
@@ -124,7 +124,7 @@ Views.wikelo = (() => {
     const p = progress(t), on = tracked.has(t.slug);
     box.innerHTML = `
       <div class="mn-ore-head"><span class="wk-cat big c-${esc(t.cat.toLowerCase())}">${esc(t.cat.slice(0, 1))}</span>
-        <div class="grow"><h2>${esc(t.name)}</h2><div class="mn-tags"><span class="mn-tag">“${esc(t.contract)}” contract</span><span class="mn-tag">${esc(t.cat)}</span>${t.rank ? `<span class="mn-tag haz">Rank: ${esc(t.rank)}</span>` : ''}${t.game === 'added' ? '<span class="mn-tag">New in the game files</span>' : t.game === 'fixed' ? '<span class="mn-tag">Corrected from the game files</span>' : ''}</div></div>
+        <div class="grow"><h2>${esc(t.name)}</h2><div class="mn-tags"><span class="mn-tag">“${esc(t.contract)}” contract</span><span class="mn-tag">${esc(t.cat)}</span>${t.rank ? `<span class="mn-tag haz">Needs rank: ${esc(t.rank)}</span>` : ''}${t.game === 'added' ? '<span class="mn-tag">New in the game files</span>' : t.game === 'fixed' ? '<span class="mn-tag">Corrected from the game files</span>' : ''}</div></div>
         <button class="btn-secondary wk-track ${on ? 'on' : ''}" data-track="${esc(t.slug)}">${on ? '★ Tracking' : '☆ Track this trade'}</button>
       </div>
       <div class="mn-stats">
@@ -136,13 +136,14 @@ Views.wikelo = (() => {
       </div>
       ${t.prereq.length ? `<div class="mn-hint">Needs first: ${t.prereq.map(esc).join(', ')}</div>` : ''}
       <div class="wk-prog"><div class="wk-bar"><i style="width:${Math.round(p.pct * 100)}%"></i></div><span><b>${Math.round(p.pct * 100)}%</b> · ${p.done}/${p.total} items gathered</span></div>
+      ${t.gets ? `<div class="mn-sec"><div class="mn-sec-h">You get all of this</div><div class="wk-gets">${t.gets.map(([x, q]) => `<span class="wk-chip g">${q > 1 ? `${n0(q)}× ` : ''}${esc(x)}</span>`).join('')}</div></div>` : ''}
       <div class="mn-sec"><div class="mn-sec-h">To bring back <span class="count">counts are shared across trades: set what you're holding</span>
         ${t.game === 'added' ? '' : `<button class="btn-secondary mn-copy" data-open="${esc('https://www.citadelsc.com/en/wikelo/' + t.slug)}">Open on Citadel ↗</button>`}</div>
         ${t.items.map(([k, q]) => {
           const it = D.items[k] || { name: k, how: [], where: [], spots: [], src: [] };
           const h = have(k), left = Math.max(0, q - h), others = (USED[k] || []).filter((x) => x.slug !== t.slug);
           return `<div class="wk-item ${left ? '' : 'done'}">
-            <div class="wk-qty">×${n0(q)}</div>
+            <div class="wk-qty">${(t.scu || []).includes(k) ? `${n0(q)} SCU` : `×${n0(q)}`}</div>
             <div class="wk-item-main"><b>${esc(it.name)}</b>${getHtml(it)}
               ${others.length ? `<small class="wk-also">Also asked for in ${others.length} other trade${others.length === 1 ? '' : 's'}: ${others.slice(0, 4).map((x) => `<a data-pick="${esc(x.slug)}">${esc(x.name)}</a>`).join(', ')}${others.length > 4 ? '…' : ''}</small>` : ''}</div>
             <div class="wk-have"><small>I have</small>${stepper(k)}<span class="wk-left">${left ? `${n0(left)} left` : '✓ enough'}</span></div>

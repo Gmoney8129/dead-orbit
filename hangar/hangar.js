@@ -110,9 +110,9 @@ Views.hangar = (() => {
             </section>
             <section class="panel" style="--i:3">
               <div class="panel-title">Ships in the hangars</div>
-              <p class="hint">One reward ship per hangar, claimed by one player. The terminal draws from <b>${SHIPS.reduce((n, s) => n + s[4].length, 0)} builds</b> of ${SHIPS.length} ships; Military and Stealth builds are the same ship with different parts.</p>
-              <div class="exh-ships">${SHIPS.map((s) => `<div class="exh-ship"><div class="exh-ship-h"><b>${esc(s[0])}</b><em>${C.chance(s)}%</em></div><small>${esc(s[1])} · ${esc(s[2])}</small><div class="exh-builds">${s[4].map(([b, p]) => `<span>${esc(b)} <i>${p}%</i></span>`).join('')}</div></div>`).join('')}</div>
-              <p class="hint exh-credit">Ships: <b>Star Citizen Wiki</b> (starcitizen.tools) and <b>contestedzonetimers.com</b>. Builds and drop chances: <b>Citizen Starter Guide</b> (citizen-starter-guide.com, rechecked 8 Dec 2026). Timing: <b>Arkanis</b> (exec.arkanis.cc).</p>
+              <p class="hint">One reward ship per hangar, claimed by one player. The terminal gives one of <b>${SHIPS.length} ships</b>. ${SHIPS.filter((s) => s[4].length === 1).map((s) => `<b>${esc(s[0])}</b>`).join(', ').replace(/, ([^,]*)$/, ' and $1')} come as one build only; the others as Military or Stealth, the same ship with different parts.</p>
+              <div class="exh-ships">${SHIPS.map((s) => `<div class="exh-ship"><div class="exh-ship-h"><b>${esc(s[0])}</b><em>${C.chance(s)}%</em></div><small>${esc(s[1])} · ${esc(s[2])}</small><small>In game: ${esc(s[3])}</small><div class="exh-builds">${s[4].length === 1 ? `<span>${esc(C.buildText(s))}</span>` : s[4].map(([b, p]) => `<span>${esc(b)} <i>${p}%</i></span>`).join('')}</div></div>`).join('')}</div>
+              <p class="hint exh-credit">Ships, builds and drop chances: <b>Citizen Starter Guide</b> (citizen-starter-guide.com, 30 Dec 2026). Timing: <b>Arkanis</b> (exec.arkanis.cc).</p>
             </section>
           </div>
           <section class="panel exh-guide" style="--i:4">
@@ -128,6 +128,9 @@ Views.hangar = (() => {
               <div>
                 <div class="exh-sub">The contested zones</div>
                 <div class="exh-keys">${G.stations.map(([n, w, b]) => `<div class="exh-key"><b>${esc(n)}</b><small>${esc(w)} · ${esc(b)}</small></div>`).join('')}</div>
+                <div class="exh-sub">Room maps</div>
+                <p class="hint">Every room with its doors, printers, compboards and lifts. They open in your browser, on the <b>Citizen Starter Guide</b>.</p>
+                <div class="mn-chips exh-chips">${C.MAPS.map(([n, u]) => `<button class="mn-chip" data-cmap="${esc(u)}">${esc(n)} ↗</button>`).join('')}<button class="mn-chip" data-cmap="${esc(C.CSG)}">Their guide ↗</button></div>
                 <div class="exh-sub">The seven compboards</div>
                 <div class="exh-boards">${G.boards.map(([n, z, how, key]) => `<div class="exh-board"><span class="exh-bn">${n}</span><div><b>${esc(z)}${key ? ` <em class="exh-need">${esc(key)}</em>` : ''}</b><small>${esc(how)}</small></div></div>`).join('')}</div>
               </div>
@@ -191,8 +194,9 @@ Views.hangar = (() => {
   const until = (ms) => { const m = Math.max(0, Math.round(ms / 60e3)); return m >= 60 ? `${Math.floor(m / 60)}h ${pad(m % 60)}m` : `${m} min`; };
 
   function onClick(e) {
-    const t = e.target.closest('[data-alert],[data-atopen],[data-own],[data-resync]');
+    const t = e.target.closest('[data-alert],[data-atopen],[data-own],[data-resync],[data-cmap]');
     if (!t) return;
+    if (t.dataset.cmap) { if (App.S.boot && App.S.boot.platform === 'web') window.open(t.dataset.cmap, '_blank', 'noopener'); else App.call('app.openUrl', t.dataset.cmap).catch(() => {}); return; }
     if (t.dataset.alert != null) {
       st.alert = +t.dataset.alert; store('hangar.opt', st);
       root.querySelectorAll('[data-alert]').forEach((b) => b.classList.toggle('on', +b.dataset.alert === st.alert));

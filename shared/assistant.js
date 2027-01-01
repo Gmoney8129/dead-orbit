@@ -235,9 +235,10 @@ window.Assistant = (function AssistantModule() {
     wikelo(slug) {
       const t = SC_WIKELO.trades.find((x) => x.slug === slug);
       if (!t) return null;
-      const items = t.items.filter(([k]) => k !== 'wikelo-favor').map(([k, q]) => `${q}× ${esc(wkName(k))}`);
-      return `${t.reward && plain(t.reward) !== plain(t.name) ? `The <b>${esc(t.name)}</b> trade: W` : 'W'}ikelo gives the <b>${esc(t.reward || t.name)}</b> for <b>${n0(t.favors)} favors</b>${items.length ? ' plus ' + list(items.slice(0, 6)) + (items.length > 6 ? ` and ${items.length - 6} more` : '') : ''}.` +
-        `${t.rep ? ` It earns +${n0(t.rep)} reputation.` : ''}${(t.prereq || []).length ? ` Needs: ${esc(t.prereq.join(', '))}.` : ''}`;
+      const items = t.items.filter(([k]) => k !== 'wikelo-favor').map(([k, q]) => `${q}${(t.scu || []).includes(k) ? ' SCU of' : '×'} ${esc(wkName(k))}`);
+      const more = (t.gets || []).filter(([x]) => x !== t.reward).map(([x, q]) => `${q > 1 ? n0(q) + '× ' : ''}${esc(x)}`);
+      return `${t.reward && plain(t.reward) !== plain(t.name) ? `The <b>${esc(t.name)}</b> trade: W` : 'W'}ikelo gives the <b>${esc(t.reward || t.name)}</b> for ${t.favors ? `<b>${n0(t.favors)} favor${t.favors === 1 ? '' : 's'}</b>${items.length ? ' plus ' : ''}` : ''}${items.length ? list(items.slice(0, 6)) + (items.length > 6 ? ` and ${items.length - 6} more` : '') : ''}.` +
+        `${more.length ? ` You get ${/Armor Set$/.test(t.reward || '') ? '' : 'it with '}${list(more)}.` : ''}${t.rank ? ` It needs the rank <b>${esc(t.rank)}</b>.` : ''}${t.rep ? ` It earns +${n0(t.rep)} reputation.` : ''}${(t.prereq || []).length ? ` Needs: ${esc(t.prereq.join(', '))}.` : ''}`;
     },
     specs(slug) {
       const t = SC_WIKELO.trades.find((x) => x.slug === slug);
@@ -1161,6 +1162,7 @@ window.Assistant = (function AssistantModule() {
     parts: ['Component Finder', 'every ship component (guns, shields, coolers, power plants, quantum drives, missiles, paints…), its stats and every shop that sells it with the price', /\b(components?|parts?|shields?|coolers?|power plants?|quantum drives?)\b/],
     finder: ['Find It', 'every item UEX lists (armor, clothing, personal weapons and attachments, gadgets, medical, food, decorations, ship parts…): every shop that sells or buys it with the price, <b>Sold here</b> for everything else a shop has, a <b>Shopping list</b> that plans the fewest stops (or the cheapest buys), and <b>Loot &amp; drop spots</b>, which opens the Citizen Starter Guide item finder for it', /\b(find it|item finder|shopping list|loot spots?|drop spots?|where (it|items?) drops?)\b/],
     dps: ['DPS Calculator', 'pick a ship, swap its guns, missiles, shields, power plant, coolers, quantum drive and radar, and see alpha, sustained and burst DPS, missile damage, shield HP, what the changes cost and where to buy them (erkul.games maths)', /\b(dps|damage|loadouts?|fit(ting)?s?)\b/],
+    gear: ['Gear', 'handheld guns and armor: pick a gun, put attachments on it and see its damage at any distance and how many shots each body part takes, compare up to three guns, or build an armor set piece by piece in 3D with its protection, room and weight, and save your builds', /\b(gear|attachments?|armou?r (set|builder)|build (an? )?(armou?r|suit)|handheld|fps (guns?|weapons?)|time to kill)\b/],
     trade: ['Trade Routes', 'commodity prices: where to buy and sell each one (<b>Commodities</b>) and the most profitable runs for your ship, cargo space and budget (<b>Route planner</b>)', /\b(trade|trading|commodit\w*|cargo runs?|routes?|haul\w*)\b/],
     locations: ['Locations', 'every planet, moon and place in Stanton, Pyro and Nyx: a map of the system and of each planet or moon with day and night drawn on it, the lore, every place with its type, services (refuel, repair, shops, trade, clinic…), coordinates and its <b>local time</b> right now (night, starrise, morning, noon, evening, starset), plus <b>Coordinates</b> (type a lat/long or x, y, z for its local time and the nearest places), <b>Saved spots</b> (★) and <b>Distance</b> between two places with the quantum travel time; on the desktop it shows where the Game Log last saw you', /\b(locations?|places?|planets?|moons?|day ?time|night ?time|local time|day or night|verse ?guide|verse ?time|coordinates?|lat(itude)?|long(itude)?)\b/],
     hangar: ['Executive Hangar', 'the PYAM Executive Hangar timer: its five lights, whether it is open, the next open and close, the openings for the next two days, alerts before it opens and the ships it holds', /\b(exec(utive)? hangar|pyam|hangar timer)\b/],
@@ -1172,9 +1174,9 @@ window.Assistant = (function AssistantModule() {
     crew: ['Crew Roster', 'everyone in the crew as ID cards with their rank; Generals and Administrators change ranks and permissions there, make invite codes (<b>Generate invite code</b>) and add people (<b>Enlist</b>)', /\b(crew roster|members?|roster|ranks? and permissions|invite)\b/],
     settings: ['Command Console', 'the settings: themes, accent colour and background, display and controls, the tab bar, the in-game helper, notifications, LAN sync, the Internet Crew Link, ranks and the data vault', /\b(settings|options|preferences|config\w*)\b/],
   };
-  const TAB_NAME = /\b(locations tab|find it|item finder|game log|bug reports|challenges|mission control|navigation display|cargo manifest|comms|crew requests|mining survey|ship shops|shipyard|component finder|parts finder|dps calculator|trade routes|executive hangar|wikelo emporium|crafting|blueprints|my fleet|mission setup|crew roster|command console|settings|dashboard|countdown|supplies|requests|mining|trade|hangar|wikelo|parts|dps)\b/;
-  const TAB_OF = { 'home tab': 'home', home: 'home', 'locations tab': 'locations', locations: 'locations', 'bug reports': 'bugs', 'mission control': 'dashboard', dashboard: 'dashboard', 'navigation display': 'countdown', countdown: 'countdown', 'cargo manifest': 'supplies', supplies: 'supplies', comms: 'comms', 'crew requests': 'requests', requests: 'requests', challenges: 'challenges', challenge: 'challenges', duels: 'challenges', pvp: 'challenges', 'game log': 'gamelog', 'console log': 'gamelog', 'mining survey': 'mining', mining: 'mining', 'ship shops': 'shipyard', shipyard: 'shipyard', 'component finder': 'parts', 'parts finder': 'parts', 'find it': 'finder', 'item finder': 'finder', parts: 'parts', 'dps calculator': 'dps', dps: 'dps', 'trade routes': 'trade', trade: 'trade', 'executive hangar': 'hangar', hangar: 'hangar', 'wikelo emporium': 'wikelo', wikelo: 'wikelo', crafting: 'crafting', blueprints: 'blueprints', 'my fleet': 'fleet', 'mission setup': 'setup', 'crew roster': 'crew', 'command console': 'settings', settings: 'settings' };
-  const APP_TAB = /\b(locations tab|find it|item finder|game log|bug reports|challenges|mission control|navigation display|cargo manifest|comms|crew requests|mining survey|ship shops|shipyard|component finder|dps calculator|trade routes|wikelo emporium|mission setup|crew roster|command console|my fleet|settings)\b/;
+  const TAB_NAME = /\b(gear tab|armou?r builder|locations tab|find it|item finder|game log|bug reports|challenges|mission control|navigation display|cargo manifest|comms|crew requests|mining survey|ship shops|shipyard|component finder|parts finder|dps calculator|trade routes|executive hangar|wikelo emporium|crafting|blueprints|my fleet|mission setup|crew roster|command console|settings|dashboard|countdown|supplies|requests|mining|trade|hangar|wikelo|parts|dps)\b/;
+  const TAB_OF = { 'gear tab': 'gear', 'armor builder': 'gear', 'armour builder': 'gear', 'home tab': 'home', home: 'home', 'locations tab': 'locations', locations: 'locations', 'bug reports': 'bugs', 'mission control': 'dashboard', dashboard: 'dashboard', 'navigation display': 'countdown', countdown: 'countdown', 'cargo manifest': 'supplies', supplies: 'supplies', comms: 'comms', 'crew requests': 'requests', requests: 'requests', challenges: 'challenges', challenge: 'challenges', duels: 'challenges', pvp: 'challenges', 'game log': 'gamelog', 'console log': 'gamelog', 'mining survey': 'mining', mining: 'mining', 'ship shops': 'shipyard', shipyard: 'shipyard', 'component finder': 'parts', 'parts finder': 'parts', 'find it': 'finder', 'item finder': 'finder', parts: 'parts', 'dps calculator': 'dps', dps: 'dps', 'trade routes': 'trade', trade: 'trade', 'executive hangar': 'hangar', hangar: 'hangar', 'wikelo emporium': 'wikelo', wikelo: 'wikelo', crafting: 'crafting', blueprints: 'blueprints', 'my fleet': 'fleet', 'mission setup': 'setup', 'crew roster': 'crew', 'command console': 'settings', settings: 'settings' };
+  const APP_TAB = /\b(gear tab|armou?r builder|locations tab|find it|item finder|game log|bug reports|challenges|mission control|navigation display|cargo manifest|comms|crew requests|mining survey|ship shops|shipyard|component finder|dps calculator|trade routes|wikelo emporium|mission setup|crew roster|command console|my fleet|settings)\b/;
   const HOW = /\b(how (do|can|would|should) (i|we|you)|how to|where (do|can) (i|we)|where('s| is| are)|can (i|we)|is there (a|an)? ?(way|option|setting)|is it possible|i want to|i'?d like to|let me|help me)\b/;
   // "medical supplies", "agricultural supplies": commodities, not a mission's supply list
   const comSupplies = (q) => { const p = ' ' + plain(q) + ' '; return Object.values(tradeData().c).some((c) => /suppl/i.test(c[0]) && p.includes(' ' + plain(c[0].replace(/\s*\([^)]*\)/g, '')) + ' ')); };
@@ -1738,6 +1740,76 @@ window.Assistant = (function AssistantModule() {
   // ---- Mining lasers, salvage heads, tractor beams: "best mining laser for a mole",
   // "where can i buy a tractor beam". Lasers from the Mining tab's data (scminer.rocks),
   // shops from the Parts data (erkul.games).
+  // Handheld guns and armor (the Gear tab): "p4-ar dps", "gallant vs p4-ar", "best smg", "how many shots to kill
+  // with the gallant against heavy armor", "what attachments fit the p8-sc", "how much does heavy armor stop"
+  function kitQ(q) {
+    const C = window.GearCalc, K = window.SC_KIT; if (!C || !K) return null;
+    const t = ' ' + plain(q) + ' ';
+    if (/\b(buy|sell|sells|sold|price|prices|cost|costs|cheapest|cheap|aUEC|shops?|stores?|where|craft\w*|blueprints?|recipe|wikelo|ships?|missions?|ammo|magazines? for)\b/i.test(t)) return null;
+    const ARM = { no: 'none', without: 'none', undersuit: 'undersuit', light: 'light', medium: 'medium', heavy: 'heavy' };
+    const am = t.match(/\b(no|without|light|medium|heavy) (?:armou?r|suit)\b|\b(undersuit|unarmou?red)\b/), w = am && (am[1] || am[2]);
+    const armor = w ? ARM[w] || (/^unarm/.test(w) ? 'none' : null) : null, dm = t.match(/\b(\d{1,3}) ?(?:m|meters?|metres?)\b/), at = dm ? +dm[1] : 20;
+    const label = (a) => C.ARMORS.find((x) => x[0] === a)[1].toLowerCase();
+    const num = (v) => (v >= 100 ? n0(Math.round(v)) : String(+v.toFixed(1))), s2 = (v) => `${v.toFixed(2)} s`;
+    const src = 'From the game files, in the Gear tab: every pellet hits, 100 health, no overheating.';
+    const go = (p, name = 'Gear') => ({ kind: 'Page', name, go: ['go', 'gear', p], alt: [] });
+    // the guns named, longest name first; "Gallant" is enough for "Gallant Rifle"
+    const guns = []; let rest = t;
+    for (const [n, g] of K.guns.flatMap((g) => { const full = plain(g.n), short = full.replace(/ (twin |laser |energy |assault |sniper |frag |pulse |mod |grenade |rocket )*(rifle|pistol|smg|lmg|hmg|shotgun|crossbow|launcher|railgun)$/, ''); return [[full, g], [short, g]]; }).sort((a, b) => b[0].length - a[0].length)) {
+      if (n.length < 3 || !rest.includes(` ${n} `) || guns.includes(g)) continue; guns.push(g); rest = rest.replace(` ${n} `, ' ~ ');
+    }
+    guns.sort((a, b) => t.indexOf(plain(a.n).split(' ')[0]) - t.indexOf(plain(b.n).split(' ')[0]));
+    const shot = (g, a) => { const o = { at, who: 'player', armor: a, zone: 'torso' }, { i, r } = C.best(g, o); return { i, r, mode: g.m[i][0] }; };
+    const kills = (r) => (r.out ? `out of range at ${at} m` : r.beam ? `${s2(r.ttk)} of beam` : `${r.shots} shot${r.shots === 1 ? '' : 's'} (${s2(r.ttk)}${r.reload ? ' plus a reload' : ''})`);
+    if (guns.length >= 2 && /\b(vs|versus|or|better|compare|compared|against|than|and|difference)\b/.test(t)) {
+      const two = guns.slice(0, 2).map((g) => ({ g, ...shot(g, armor || 'medium') })), [a, b] = two, win = a.r.ttk <= b.r.ttk ? a : b;
+      return done(`${two.map((x) => `<b>${esc(x.g.n)}</b>: ${num(x.r.dps)} damage a second${!x.r.beam && x.r.burst > 1 && x.r.hold < x.r.dps - 0.5 ? ` (${num(x.r.hold)} with its pauses)` : ''}, ${kills(x.r)} to the torso in ${label(armor || 'medium')}`).join('; ')}. ${a.r.ttk === b.r.ttk ? 'They are as quick as each other' : `The <b>${esc(win.g.n)}</b> kills faster`} at ${at} m.`, [src], go({ gun: win.g.n, at }, win.g.n));
+    }
+    if (guns.length) {
+      const g = guns[0], x = shot(g, armor || 'medium'), r = x.r;
+      if (/\b(attachments?|scopes?|optics?|sights?|barrels?|suppressors?|silencers?|underbarrels?|compensators?|stabilizers?)\b/.test(t)) {
+        const kinds = [['br', 'barrel'], ['op', 'optic'], ['ub', 'underbarrel']].map(([k, l]) => [l, C.options(g, k)]), all = kinds.map(([l, o]) => (o.length ? `${o.length} ${l}${o.length === 1 ? '' : 's'} (${o.slice(0, 3).map((y) => esc(y.n)).join(', ')}${o.length > 3 ? '…' : ''})` : `no ${l}`));
+        return done(`The <b>${esc(g.n)}</b> takes ${list(all)}. The Gear tab shows what each one changes.`, [src], go({ gun: g.n }, g.n));
+      }
+      if (/\b(shots?|kill|kills|killing|ttk|bullets?|hits?)\b/.test(t) && !/\b(a|per) shot\b/.test(t)) {
+        const on = armor ? [armor] : ['none', 'light', 'medium', 'heavy'];
+        return done(`With the <b>${esc(g.n)}</b> at ${at} m, a player's torso takes ${list(on.map((a) => `${kills(shot(g, a).r)} in ${label(a)}`))}.`, [src], go({ gun: g.n, at, ...(armor ? { armor } : {}) }, g.n));
+      }
+      if (/\b(dps|damage|stats?|rpm|rate of fire|fire rate|fires?|spread|velocity|range|magazine|mag|rounds|hold|holds|strong|good|hard)\b/.test(t)) {
+        return done(`The <b>${esc(g.n)}</b> (${esc(x.mode)}) does <b>${num(r.dps)} damage a second</b>${r.beam ? '' : `: ${num(r.per)} a shot at ${n0(Math.round(r.rpm))} rounds a minute`}. ${n0(r.cap)} in the magazine${g.er ? `, effective to ${g.er} m` : ''}${r.drop ? `, weaker after ${n0(r.drop)} m` : ''}. In ${label(armor || 'medium')} the torso takes ${kills(r)}.`, [src], go({ gun: g.n }, g.n));
+      }
+      return null;
+    }
+    // the best of a kind
+    const kind = [['SMG', /\b(smgs?|submachine guns?)\b/], ['LMG', /\b(lmgs?|light machine guns?)\b/], ['Sniper', /\b(snipers?|sniper rifles?)\b/], ['Shotgun', /\bshotguns?\b/], ['Pistol', /\b(pistols?|sidearms?|handguns?)\b/], ['Rifle', /\b(rifles?|assault rifles?)\b/]].find(([, re]) => re.test(t));
+    const hand = /\b(fps|handheld|hand held|personal|on foot) (guns?|weapons?)\b/.test(t);
+    if ((kind || hand) && /\b(best|strongest|highest|most damage|most powerful|top|deadliest|fastest|quickest)\b/.test(t)) {
+      const sec = /\b(dps|damage a second|damage per second)\b/.test(t), l = K.guns.filter((g) => (kind ? g.t === kind[0] : g.t !== 'Launcher')).map((g) => ({ g, ...shot(g, armor || 'medium') })).sort((a, b) => (sec ? b.r.dps - a.r.dps : a.r.ttk - b.r.ttk || b.r.dps - a.r.dps)).slice(0, 3);
+      return done(`${sec ? 'Most damage a second' : `Quickest to kill a player in ${label(armor || 'medium')}`}${kind ? ` of the ${kind[0] === 'SMG' || kind[0] === 'LMG' ? kind[0] : kind[0].toLowerCase()}s` : ''} at ${at} m: ${list(l.map((x) => `<b>${esc(x.g.n)}</b> (${sec ? `${num(x.r.dps)} DPS` : kills(x.r)})`))}.`, [src], go({ gun: l[0].g.n, at, view: 'guns' }, l[0].g.n));
+    }
+    if (/\b(build|building|put together|plan|design|try on)\b.{0,12}\b(armou?r( sets?)?|suits?|outfits?)\b/.test(t) && !itemNamed(q)) return done('On the <b>Gear</b> tab, press <b>Armor</b>: pick a helmet, core, arms, legs, undersuit and backpack on the left (<b>Whole set</b> puts on everything that matches). You see it in 3D with its protection per body part, room and weight, and <b>Save</b> keeps it.', ['From the app’s own Gear tab.'], go({ view: 'armor' }), 'about');
+    // what armor does
+    if (/\barmou?r\b/.test(t) && !itemNamed(q) && /\b(protect\w*|stops?|stop|reduce\w*|reduction|less damage|damage resist\w*|difference|better)\b/.test(t) && /\b(light|medium|heavy)\b/.test(t))
+      return done(`Armor lets less damage through to the body part it covers: ${list(C.ARMORS.filter((a) => a[2] < 1).map((a) => `${esc(a[1].toLowerCase().replace(' only', ''))} stops <b>${Math.round((1 - a[2]) * 100)}%</b>`))}. Put a set together in the Gear tab to see it per body part.`, ['From the game files.'], go({ view: 'armor' }));
+    return null;
+  }
+  // "onyx facilities on hurston", "how many security posts on microtech", "where are the wikelo emporiums": a kind of place
+  function placeKindQ(q) {
+    const NC = window.NavCats; if (!NC || !window.SC_NAV || /\b(mine|ores?|buy|sell|missions?|ships?|blueprints?)\b/.test(plain(q))) return null;
+    const one = (s) => s.replace(/ies\b/g, 'y').replace(/(us|ss)\b/g, '$1_').replace(/s\b/g, '').replace(/_/g, ''), t = ' ' + one(plain(q)) + ' ';
+    const WORDS = { gateway: ['jump gateway', 'jump gate', 'jump point'], onyx: ['onyx facility', 'asd facility', 'onyx'], security: ['security post'], shelter: ['aid shelter', 'emergency shelter'], cave: ['cave'], race: ['racetrack', 'race track'], comm: ['comm array'], scrap: ['salvage yard', 'scrapyard'], laser: ['orbital laser platform', 'orbital laser'], align: ['alignment facility'], data: ['data center'], asteroid: ['asteroid base'] };
+    const c = NC.LIST.find(([k, l]) => k !== 'sight' && k !== 'outpost' && (WORDS[k] || [one(plain(l))]).some((w) => t.includes(` ${w} `))); if (!c) return null;
+    let left = t; for (const w of WORDS[c[0]] || [one(plain(c[1]))]) left = left.replace(` ${w} `, ' ');
+    const S = SC_NAV.systems.map((s) => s.n), sys = S.find((n) => left.includes(` ${n.toLowerCase()} `)), all = SC_NAV.places.filter((p) => NC.of(p) === c[0]);
+    const body = [...new Set(all.map((p) => p.b))].concat((SC_NAV.bodies || []).map((b) => b.n)).filter((b) => b && !S.includes(b) && left.includes(` ${one(plain(b))} `)).sort((a, b) => b.length - a.length)[0];
+    for (const n of [body && one(plain(body)), sys && sys.toLowerCase()]) if (n) left = left.replace(` ${n} `, ' ');
+    if (left.replace(/\b(where|what|which|how|many|much|i|are|there|the|a|an|all|any|of|on|in|at|around|near|can|do|we|find|show|me|list|every|system|moon|planet|located?|have|has|got|doe)\b/g, '').trim()) return null; // something else is asked
+    const l = all.filter((p) => (!body || p.b === body) && (!sys || p.sys === sys)), at = body || sys, name = c[1].toLowerCase().replace(/^(wikelo|onyx)/, (x) => x[0].toUpperCase() + x.slice(1));
+    if (!l.length) return done(`The app has no ${esc(name)} ${body ? 'on ' : 'in '}${esc(at)}. There are ${all.length} elsewhere.`, ['From the Locations tab.'], { kind: 'Page', name: 'Locations', go: ['go', 'locations', { cat: c[0] }], alt: [] }, 'about');
+    const per = Object.entries(l.reduce((o, p) => ({ ...o, [p.b || p.sys]: (o[p.b || p.sys] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]);
+    const what = l.length <= 8 ? list(l.map((p) => `<b>${esc(p.n)}</b>${body ? '' : ` (${esc(p.b && p.b !== p.sys ? `${p.b}, ${p.sys}` : p.sys)})`}`)) : body ? `${list(l.slice(0, 6).map((p) => `<b>${esc(p.n)}</b>`))} and ${l.length - 6} more` : `${list(per.slice(0, 6).map(([b, n]) => `<b>${esc(b)}</b> ${n}`))}${per.length > 6 ? `, and ${per.length - 6} more places` : ''}`;
+    return done(`The app’s map has ${l.length} ${esc(l.length === 1 ? name.replace(/ies$/, 'y').replace(/s$/, '') : name)}${at ? ` ${body ? 'at' : 'in'} ${esc(at)}` : ''}: ${what}.`, ['From the Locations tab, where the category chips show them on the map.'], { kind: 'Page', name: 'Locations', go: ['go', 'locations', { cat: c[0], ...(body ? { q: body } : sys ? { sys } : {}) }], alt: [] }, 'about');
+  }
   function gearQuery(q) {
     const t = ' ' + plain(q.replace(/\bs(\d+)\b/gi, 'size $1')) + ' ';
     const kind = /\bmining (lasers?|heads?)\b|\blasers? (for|to) min\w+\b|\b(mole|prospector|golem) lasers?\b|\bbest laser for (a |an |the )?(prospector|mole|golem)\b/.test(t) ? 'laser' : /\bsalvage (heads?|lasers?|beams?)\b/.test(t) ? 'salvage' : /\btractor ?beams?\b/.test(t) ? 'tractor' : null;
@@ -2901,16 +2973,16 @@ window.Assistant = (function AssistantModule() {
     // How to get in (Star Citizen Wiki guide): one compboard, the keycards, the steps, where it is
     const G = C.GUIDE, x4 = (n) => { const b = G && G.boards.find((x) => x[0] === n); return b && b[3] ? `; needs ${b[3]}` : ''; }, wiki = ['From the Star Citizen Wiki (Guide: Executive Hangars), on the Executive Hangar tab.'];
     // one reward ship and its drop chance: "what are the odds of the guardian in the exec hangar"
-    const pct = (x) => `${x[4].map(([b, p]) => `${esc(b)} ${p}%`).join(', ')}`;
-    const odds = ['Drop chances: Citizen Starter Guide (from the game files, rechecked 8 December 2026). The 13 builds add up to 100%.'];
-    const HULL = [[/\bmeteor\b/, 'Meteor'], [/\bguardian\b/, 'Guardian MX'], [/\bscorpius\b/, 'Scorpius'], [/\bf7a\b|\bhornet\b/, 'F7A'], [/\bf8c\b|\blightning\b/, 'F8C'], [/\bcutlass\b/, 'Cutlass Black'], [/\bcorsair\b/, 'Corsair'], [/\bsyulen\b/, 'Syulen']];
+    const pct = (x) => esc(C.buildText(x));
+    const odds = ['Drop chances: Citizen Starter Guide (30 December 2026, Star Citizen 5.0).'];
+    const HULL = [[/\bmeteor\b/, 'Meteor'], [/\bguardian\b/, 'Guardian MX'], [/\bscorpius\b/, 'Scorpius'], [/\bm ?-?80\b/, 'M80'], [/\bf7a\b|\bhornet\b/, 'F7A'], [/\bf8c\b|\blightning\b/, 'F8C'], [/\bcutlass\b/, 'Cutlass Black'], [/\bcorsair\b/, 'Corsair'], [/\bsyulen\b/, 'Syulen']];
     const named = (C.SHIPS || []).find((x) => HULL.some(([re, n]) => re.test(t) && x[0].startsWith(n)));
-    if (named && C.chance) return done(`The <b>${esc(named[0])}</b> <small>(${esc(named[1])}, ${esc(named[2])})</small> is one of the Executive Hangar's reward ships: a <b>${C.chance(named)}%</b> chance (${pct(named)}).`, odds, hit, 'about');
+    if (named && C.chance) return done(`The <b>${esc(named[0])}</b> <small>(${esc(named[1])}, ${esc(named[2])})</small> is one of the Executive Hangar's reward ships: a <b>${C.chance(named)}%</b> chance (${pct(named)}). In the game it is called ${esc(named[3])}.`, odds, hit, 'about');
     if (C.chance && /\b(chances?|odds|percent\w*|%|drop rates?|likely|rarest|rare|common|weights?)\b/.test(t)) {
       const list = [...C.SHIPS].sort((a, b) => C.chance(b) - C.chance(a));
       return done(`Executive Hangar drop chances: ${list.map((x) => `<b>${esc(x[0])}</b> ${C.chance(x)}% <small>(${pct(x)})</small>`).join('; ')}.`, odds, hit, 'about');
     }
-    if (G && G.stations && /\bcontested zones?\b/.test(t) && !/\b(?:comp ?)?boards? (?:#|no\.? ?|number )?[1-7]\b/.test(t)) return done(`The Pyro contested zones: ${G.stations.map(([n, w, b]) => `<b>${esc(n)}</b> ${esc(w)} (${esc(b)})`).join('; ')}. The Executive Hangars themselves are at PYAM-EXHANG-0-1, near the Pyro star.`, wiki, hit, 'about');
+    if (G && G.stations && /\bcontested zones?\b/.test(t) && !/\b(?:comp ?)?boards? (?:#|no\.? ?|number )?[1-7]\b/.test(t)) return done(`The Pyro contested zones: ${G.stations.map(([n, w, b]) => `<b>${esc(n)}</b> ${esc(w)} (${esc(b)})`).join('; ')}. The Executive Hangars themselves are at PYAM-EXHANG-0-1, near the Pyro star. The Exec Hangar tab has buttons for room maps of each.`, wiki, hit, 'about');
     if (G) {
       const bn = t.match(/\b(?:comp ?)?boards? (?:#|no\.? ?|number )?([1-7])\b/);
       if (bn) { const b = G.boards.find((x) => x[0] === +bn[1]); return done(`Compboard <b>${b[0]}</b> is at <b>${esc(b[1])}</b>, ${esc(b[2])}.${b[3] ? ` Needs: <b>${esc(b[3])}</b>${/timer/i.test(b[3]) ? ' (wait for it to open)' : /\+/.test(b[3]) ? ' keycards' : ' keycard'}.` : ''}`, wiki, hit, 'about'); }
@@ -2925,7 +2997,7 @@ window.Assistant = (function AssistantModule() {
     // the ships in it
     if (/\b(ships?|vehicles?|rewards?|loot|prizes?|win|inside|in it|what is in|what's in)\b/.test(t) && !/\bopen|close|timer|when|alerts?|notif\w*\b/.test(t)) {
       const list = C.SHIPS || [];
-      if (list.length) return done(`The Executive Hangars give one of <b>${list.length} ships</b>: ${list.map((x) => `<b>${esc(x[0])}</b> <small>(${esc(x[1])}${C.chance ? `, ${C.chance(x)}%` : ''})</small>`).join(', ')}. The terminal draws from 13 Military and Stealth builds of them, and one player claims the ship.`, wiki.concat(odds), hit, 'about');
+      if (list.length) return done(`The Executive Hangars give one of <b>${list.length} ships</b>: ${list.map((x) => `<b>${esc(x[0])}</b> <small>(${esc(x[1])}${C.chance ? `, ${C.chance(x)}%` : ''})</small>`).join(', ')}. ${list.filter((x) => x[4].length === 1).map((x) => esc(x[0])).join(', ').replace(/, ([^,]*)$/, ' and $1')} come as one build only, the others as Military or Stealth. One player claims the ship.`, wiki.concat(odds), hit, 'about');
     }
     // how the cycle works
     if (/\bhow (long|does|do)\b|\bcycle\b|\bhow it works\b|\bexplain\b/.test(t) && !/\bwhen\b|\bnext\b|\bnow\b|\buntil\b/.test(t)) {
@@ -3319,7 +3391,7 @@ window.Assistant = (function AssistantModule() {
     // a place of two or more words asked on its own ("rod's fuel 'n supplies") is that place, not the crew's supplies
     { const pq = plain(q), pn = window.SC_NAV && navIn(pq);
       if (pn && pn.w === pq && pq.includes(' ') && !Search.query(q, 8).some((h) => h.kind !== 'Location' && plain(h.name) === pq)) { const r = await navQ('where is ' + pq); if (r) return r; } }
-    for (const f of [scanQ, bookmarkQ, crewActQ, timerQ, crewLocQ, navGo, ...first, arithmetic, aboutApp, appGuide, execHangar, navQ, crewData, craftQ, blueprintRep, myFleet, shipDps, partQuery, gearQuery, fuelQ, oreQ, shipsAt, placeTrade, wikeloTrade, wikeloAbout, wikeloShips, trips, cargoWhere, tradeRuns, tradeMath, shopMath, compare, shipFact, shipQuery]) {
+    for (const f of [scanQ, bookmarkQ, crewActQ, timerQ, crewLocQ, navGo, ...first, kitQ, placeKindQ, arithmetic, aboutApp, appGuide, execHangar, navQ, crewData, craftQ, blueprintRep, myFleet, shipDps, partQuery, gearQuery, fuelQ, oreQ, shipsAt, placeTrade, wikeloTrade, wikeloAbout, wikeloShips, trips, cargoWhere, tradeRuns, tradeMath, shopMath, compare, shipFact, shipQuery]) {
       if (ctx.public && (f === crewData || f === myFleet)) continue; // Discord: game data only, never the crew's own
       const r = await (f === navGo || f === bookmarkQ || f === crewLocQ || f === crewActQ || f === timerQ ? f(q, ctx, q0) : f(q, ctx));
       if (r) return r;
