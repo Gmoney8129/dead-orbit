@@ -33,14 +33,17 @@ void main() {
   vec3 air = mix(uTint, c, 0.35);
   o = vec4(lit + uTint * g + air * rim * (0.20 + 0.75 * day) * uAir + uTint * uSmall * 0.25, 1.0); o.rgb *= uGlow;
 }`;
-  const SHIP_V = HEAD + 'layout(location=0) in vec3 aPos; uniform vec3 uAt, uMid, uHalf; uniform mat3 uTurn, uView; uniform float uK; out vec3 vP; void main() { vec3 v = uAt + uView * (uTurn * ((aPos * uHalf + uMid) * uK)); vP = v; gl_Position = lens(v); }';
-  const SHIP_F = FRAG + `in vec3 vP; uniform vec3 uCol; uniform float uLine, uDim, uPulse;
+  const SHIP_V = HEAD + 'layout(location=0) in vec3 aPos; uniform vec3 uAt, uMid, uHalf; uniform mat3 uTurn, uView; uniform float uK; out vec3 vP, vA; void main() { vec3 v = uAt + uView * (uTurn * ((aPos * uHalf + uMid) * uK)); vP = v; vA = aPos * uHalf; gl_Position = lens(v); }';
+  const SHIP_F = FRAG + `in vec3 vP, vA; uniform vec3 uCol; uniform float uLine, uDim, uPulse;
+uniform int uIlls; uniform vec4 uIll[40]; uniform vec4 uIllCol[40]; // systems in trouble: place and size on the ship, color and strength
+vec4 ill() { vec4 a = vec4(0.0); for (int i = 0; i < uIlls; i++) { float d = distance(vA, uIll[i].xyz) / uIll[i].w; if (d < 1.0) { float k = (1.0 - d * d) * uIllCol[i].w; if (k > a.w) a = vec4(uIllCol[i].rgb, k); } } return a; }
 void main() {
   if (uLine > 0.0) { o = vec4(mix(uCol, vec3(1.0), 0.3) * uLine * uDim, uLine * uDim); return; }
   vec3 q = vP / max(1e-9, length(dFdx(vP)) + length(dFdy(vP))); vec3 n = normalize(cross(dFdx(q), dFdy(q)));
   float rim = 1.0 - abs(n.z), key = max(0.0, dot(n, normalize(vec3(-0.45, 0.75, 0.48)))), scan = 0.90 + 0.10 * sin(gl_FragCoord.y * 1.4 - uTime * 4.0);
   vec3 c = mix(uCol, vec3(0.75, 0.82, 0.88), 0.42) * (0.16 + 0.62 * key + 0.30 * abs(n.z)) + uCol * pow(rim, 2.4) * 0.9;
-  o = vec4(c * scan * uDim * uPulse, 1.0);
+  vec4 sick = uIlls > 0 ? ill() : vec4(0.0); c = mix(c * uPulse, sick.rgb * (0.55 + 0.45 * key + 0.35 * rim), sick.w);
+  o = vec4(c * scan * uDim, 1.0);
 }`;
   const DOME_V = HEAD + 'layout(location=0) in vec3 aN; uniform vec3 uAt, uSize; uniform mat3 uTurn, uView; out vec3 vN, vD; void main() { vec3 v = uAt + uView * (uTurn * (aN * uSize)); vN = uView * (uTurn * (aN / uSize)); vD = aN; gl_Position = lens(v); }';
   const DOME_F = FRAG + `in vec3 vN, vD; uniform vec3 uGood, uWarn, uBad; uniform float uLevel[4], uDim; uniform int uFaces;
@@ -201,7 +204,10 @@ void main() {
         if (g) {
           if (back) gl.disable(gl.DEPTH_TEST);
           const u = P.ship.u; use(P.ship); gl.bindVertexArray(g.vao); gl.uniform3fv(u.uAt, v); gl.uniform3fv(u.uMid, [0, 0, 0]); gl.uniform3fv(u.uHalf, g.raw.half); gl.uniformMatrix3fv(u.uTurn, false, turn); gl.uniform1f(u.uK, K); gl.uniform3fv(u.uCol, s.hurt ? (s.hurt === 'bad' ? col.bad : col.warn) : c); gl.uniform1f(u.uDim, dim);
-          gl.uniform1f(u.uPulse, s.hurt === 'bad' && !still ? 0.75 + 0.25 * Math.sin(t * 6) : 1); gl.uniform1f(u.uLine, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.tb); if (!s.size) gl.disable(gl.DEPTH_TEST); else gl.enable(gl.DEPTH_TEST);
+          gl.uniform1f(u.uPulse, s.hurt === 'bad' && !still ? 0.75 + 0.25 * Math.sin(t * 6) : 1); gl.uniform1f(u.uLine, 0);
+          const ills = (s.ills || []).slice(0, 40), mid = g.raw.mid || [0, 0, 0]; gl.uniform1i(u.uIlls, ills.length); // where its damage sits: amber steady, red beating
+          if (ills.length) { gl.uniform4fv(u.uIll, ills.flatMap((k) => [k.p[0] - mid[0], k.p[1] - mid[1], k.p[2] - mid[2], g.big * 0.26])); gl.uniform4fv(u.uIllCol, ills.flatMap((k) => [...(k.bad ? col.bad : col.warn), k.bad && !still ? 0.75 + 0.25 * Math.sin(t * 6) : 0.85])); }
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.tb); if (!s.size) gl.disable(gl.DEPTH_TEST); else gl.enable(gl.DEPTH_TEST);
           // small on the map: drawn over the globe it is on, but with its own depth kept right
           if (!s.size) { gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT); }
           gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);

@@ -4,7 +4,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const key = new URLSearchParams(location.search).get('k') || '';
   const NG = window.NavGuide, NT = window.NavTime;
-  const PAGES = [['deck', 'Deck'], ['screens', 'Screens'], ['map', 'Map'], ['crew', 'Crew'], ['flight', 'Flight'], ['power', 'Power'], ['ship', 'Ship'], ['combat', 'Combat'], ['vitals', 'On foot'], ['route', 'GPS'], ['pins', 'Mining'], ['contract', 'Contract']];
+  const PAGES = [['deck', 'Deck'], ['screens', 'Screens'], ['map', 'Map'], ['crew', 'Crew'], ['party', 'Party'], ['flight', 'Flight'], ['power', 'Power'], ['ship', 'Ship'], ['combat', 'Combat'], ['vitals', 'On foot'], ['route', 'GPS'], ['pins', 'Mining'], ['contract', 'Contract']];
   // a window opened for one page (right-click a tab, or Dead Orbit's cockpit window) starts on it
   const askedPage = new URLSearchParams(location.search).get('page');
   const isMy = (p) => /^my[1-4]$/.test(p); // the pages you put together (layout.js)
@@ -400,6 +400,33 @@
   }
   const shapeAsked = new Map(); // other ships' shapes, each read once
   const shape = (cls, name) => { const k = cls + '|' + name; if (!shapeAsked.has(k)) shapeAsked.set(k, fetch(`ship-model?k=${encodeURIComponent(key)}&cls=${encodeURIComponent(cls)}&name=${encodeURIComponent(name)}`).then((r) => (r.status === 200 ? r.arrayBuffer() : null)).then((b) => (b ? Holo3D.unpack(b) : null)).catch(() => { shapeAsked.delete(k); return null; })); return shapeAsked.get(k); };
+  // where someone's ship glows: the places of every system of theirs in trouble, read once for each ship
+  const placesAsked = new Map();
+  function illsOf(p) {
+    const sick = [...(p.bad || []).map((s) => [s, true]), ...(p.warn || []).map((s) => [s, false])]; if (!sick.length || !p.cls) return [];
+    if (!placesAsked.has(p.cls)) { placesAsked.set(p.cls, null); fetch(`ship-places?k=${encodeURIComponent(key)}&cls=${encodeURIComponent(p.cls)}&name=${encodeURIComponent(p.ship || '')}`).then((r) => (r.ok ? r.json() : null)).then((x) => { placesAsked.set(p.cls, x); soon(); }).catch(() => { setTimeout(() => placesAsked.delete(p.cls), 30000); }); }
+    const at = placesAsked.get(p.cls) || {}; return sick.flatMap(([s, bad]) => (at[s] || []).map((q) => ({ p: q, bad })));
+  }
+  // someone else's ship in 3D on the Party page: one view, given the ship of whoever is picked
+  const hulls = new Map(); let oneShip = null;
+  function shipOf(at, p) {
+    if (views.off === true || !window.Holo3D) return;
+    const cls = p.foot ? p.had.cls : p.cls, name = (p.foot ? p.had.name : p.ship) || '', id = cls + '|' + name;
+    if (!hulls.has(id)) {
+      if (hulls.size > 12) hulls.delete(hulls.keys().next().value);
+      hulls.set(id, null); fetch(`ship-model?k=${encodeURIComponent(key)}&cls=${encodeURIComponent(cls)}&name=${encodeURIComponent(name)}`).then((r) => (r.status === 200 ? r.arrayBuffer() : null)).then((b) => { if (b) Holo3D.unpack(b); hulls.set(id, b); soon(); }).catch(() => { setTimeout(() => hulls.delete(id), 30000); });
+    }
+    if (!oneShip) {
+      const c = document.createElement('canvas'); let h = null; try { h = Holo3D.create(c, { controls: true, clear: true }); } catch (e) { console.warn('3D hologram: ' + e.message); }
+      if (!h) { views.off = true; return; }
+      oneShip = { c, h, id: '' };
+    }
+    const w = oneShip, buf = hulls.get(id); if (w.c.parentNode !== at) at.replaceChildren(w.c);
+    if (w.id !== (buf ? id : '')) { w.id = buf ? id : ''; w.ill = ''; w.h.load(buf || null); }
+    if (!buf) return;
+    const ills = p.foot ? [] : illsOf(p), ill = JSON.stringify(ills); if (w.ill !== ill) { w.ill = ill; w.h.ills(ills); }
+    w.h.set({ faces: p.foot ? [] : p.faces && p.faces.length ? p.faces : p.shields != null ? [p.shields] : [], level: p.foot ? null : p.shields, hull: p.foot ? null : p.hull, colors: lookColors() });
+  }
   // you, the way the crew gets the others (crew-live.js), but from this second's reading
   function myself() {
     const v = frame && frame.vehicle && frame.vehicle.state, a = frame && frame.actor; if (!frame || (!v && !a) || status.state !== 'connected') return null;
@@ -409,8 +436,8 @@
       hdg: f.heading, spd: null, mode: (v && v.master_mode && v.master_mode.mode) || '', dest: (q.destination && q.destination.name) || '', left: jump ? q.distance_m || 0 : null, eta: jump ? q.eta_seconds || 0 : null, updated: Date.now(), you: frame.you || null };
   }
   const contractText = () => { const c = frame && frame.actor && frame.actor.state && frame.actor.state.contract, d = c && c.details; return d ? [d.title, d.objective && d.objective.text].filter(Boolean).join('. ') : ''; };
-  const crewApi = { esc, km, pct, ago: (t) => ago(t), patchHtml: (el, h) => patchHtml(el, h), shape, act: crewAct, colors: () => { const c = lookColors(); return { good: c[0], warn: c[1], bad: c[2] }; } };
-  const mapPage = MfdMap.create(crewApi), fleetPage = MfdCrew.create({ ...crewApi, foot: () => foot2, map: (id) => { page = 'map'; draw(); mapPage.pick(id); } });
+  const crewApi = { esc, km, pct, ago: (t) => ago(t), patchHtml: (el, h) => patchHtml(el, h), shape, ills: illsOf, act: crewAct, colors: () => { const c = lookColors(); return { good: c[0], warn: c[1], bad: c[2] }; } };
+  const mapPage = MfdMap.create(crewApi), toMap = (id) => { page = 'map'; draw(); mapPage.pick(id); }, partyPage = MfdParty.create({ ...crewApi, foot: () => foot2, ship3d: shipOf, map: toMap }), fleetPage = MfdCrew.create({ ...crewApi, map: toMap, party: (id) => { partyPage.pick(id); page = 'party'; draw(); } });
   setInterval(() => { if ((page === 'map' || page === 'crew') && !document.hidden) soon(); }, 1000); // ships between two readings
   // the line along the bottom: the worst thing going on, or all clear
   function alerts(v) {
@@ -462,7 +489,8 @@
 
   // the On foot page and the small screens side by side
   const keyOf = (id) => btn(id);
-  const foot2 = MfdFoot.create({ esc, pct, n0, gauge, time, tile, kb, colors: lookColors, key, redraw: () => soon(), btns: () => buttons, note: () => keyNote, logRows: () => logRows(12) });
+  const foot2 = MfdFoot.create({ esc, pct, n0, gauge, time, tile, kb, colors: lookColors, key, redraw: () => soon(), btns: () => buttons, note: () => keyNote, logRows: () => logRows(12),
+    treated: (part, at) => crewAct({ do: 'treated', part, at }), post: (path, body) => fetch(`${path}?k=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Dead-Orbit': '1' }, body: JSON.stringify(body) }).then((r) => (r.status === 200 ? r.arrayBuffer() : null)) });
   const powerDeck = MfdPower.create({ esc, pct, kb, tile, keyOf: (id) => btn(id), note: () => keyNote }), SYSTEMS = MfdPower.SYSTEMS;
   const lampRow = (v) => { const l = (v && v.lights) || {}; return `<div class="flags">${LIGHTS.map(([k, n]) => { const x = l[k] || ''; return `<span class="flag ${/MAJOR/.test(x) ? 'major' : /MINOR/.test(x) ? 'minor' : x === 'NOMINAL' ? 'on' : ''} ${/FLASHING/.test(x) ? 'blink' : ''}">${n}</span>`; }).join('')}</div>`; };
   const noShip = '<div class="none mid">Not in a ship.</div>', sw = (rows, set, plain) => MfdScreens.switches(rows, set, { keyOf, esc }, plain) + (buttons && rows.some((r) => r[2] && (btn(r[2]) || {}).problem) ? '<div class="none">Tap a switch with a key to flip it. The others have no key in Star Citizen: give them one in Options › Keybindings.</div>' : '');
@@ -520,12 +548,12 @@
     wantModel(v); wantPips(v);
     head();
     if (!isMy(cur)) document.body.classList.remove('my-bare');
-    if (cur !== 'deck' && cur !== 'vitals' && cur !== 'screens' && cur !== 'map' && cur !== 'crew' && !isMy(cur)) rail(v); // the deck and your own pages have the whole width
+    if (cur !== 'deck' && cur !== 'vitals' && cur !== 'screens' && cur !== 'map' && cur !== 'crew' && cur !== 'party' && !isMy(cur)) rail(v); // the deck and your own pages have the whole width
     foot(v);
     if (cur === 'deck' && conn) { staticSig = ''; return deck.draw($('page'), { v, frame, status, buttons, favorites }); }
-    if ((cur === 'map' || cur === 'crew') && conn) {
+    if ((cur === 'map' || cur === 'crew' || cur === 'party') && conn) {
       staticSig = '';
-      return (cur === 'map' ? mapPage : fleetPage).draw($('page'), { me: myself(), gear, party, target, contract: contractText(), ready: !!frame || status.state !== 'connected' });
+      return (cur === 'map' ? mapPage : cur === 'party' ? partyPage : fleetPage).draw($('page'), { me: myself(), gear, party, target, contract: contractText(), ready: !!frame || status.state !== 'connected' });
     }
     if (isMy(cur) && conn) {
       staticSig = '';
@@ -581,12 +609,12 @@
   const es = new EventSource('/events?k=' + encodeURIComponent(key));
   es.addEventListener('open', () => { conn = true; soon(); });
   es.addEventListener('error', () => { conn = false; soon(); });
-  es.addEventListener('state', (e) => { const s = JSON.parse(e.data); frame = s.frame && s.frame.frames ? s.frame : null; status = s.status || {}; target = s.target; buttons = s.buttons || null; favorites = s.favorites || null; pins = s.pins || []; gear = s.gear || null; if (!sent) my.set(s.boards); fix(s.location); conn = true; soon(); });
+  es.addEventListener('state', (e) => { const s = JSON.parse(e.data); frame = s.frame && s.frame.frames ? s.frame : null; status = s.status || {}; target = s.target; buttons = s.buttons || null; favorites = s.favorites || null; pins = s.pins || []; gear = s.gear || null; if (!sent) my.set(s.boards); fix(s.location); conn = true; foot2.sync(gear); soon(); });
   es.addEventListener('buttons', (e) => { buttons = JSON.parse(e.data) || null; my.buttons(); soon(); });
   es.addEventListener('favorites', (e) => { favorites = JSON.parse(e.data) || null; soon(); });
   es.addEventListener('telemetry', (e) => { frame = JSON.parse(e.data); track.frame(frame); watch(frame); soon(); });
   es.addEventListener('crew', (e) => { const c = JSON.parse(e.data) || {}; crewSeen(c.crew || []); crew = c.crew || []; timers = c.timers || []; soon(); });
-  es.addEventListener('party', (e) => { party = JSON.parse(e.data) || party; if (page === 'map' || page === 'crew') soon(); });
+  es.addEventListener('party', (e) => { party = JSON.parse(e.data) || party; if (page === 'map' || page === 'crew' || page === 'party') soon(); });
   es.addEventListener('voice', (e) => { appVoice = JSON.parse(e.data) || null; useVoice(); $('head').dataset.h = ''; soon(); });
   es.addEventListener('telemetry-status', (e) => { status = JSON.parse(e.data) || {}; soon(); });
   es.addEventListener('nav-target', (e) => { target = JSON.parse(e.data); soon(); });
@@ -595,7 +623,7 @@
   es.addEventListener('gear', (e) => {
     const was = (gear && gear.hurt) || {}; gear = JSON.parse(e.data) || null;
     for (const [k, h] of Object.entries((gear && gear.hurt) || {})) if ((!was[k] || was[k].at !== h.at) && Date.now() - h.at < 20e3) logEvent(`Tier ${h.tier} injury: ${(MfdFoot.PARTS.find((p) => p[0] === k) || ['', k])[1].toLowerCase()}`, h.tier === 3 ? 'warn' : 'bad', 'inj' + h.tier + k);
-    soon();
+    foot2.sync(gear); soon();
   });
   es.addEventListener('showlocation', (e) => { fix(JSON.parse(e.data)); soon(); });
   // keep the phone's screen on while it's open, where the browser allows it

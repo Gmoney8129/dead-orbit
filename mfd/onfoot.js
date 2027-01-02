@@ -12,7 +12,7 @@ window.MfdFoot = (() => {
   const KEYS = ['helmet', 'flashlight', 'holster', 'meds', 'inventory', 'mobiglas', 'starmap', 'visor'];
   const isEmote = (id) => /^emo_/.test(id);
 
-  // api: what mfd.js lends: esc, pct, n0, gauge, words, time, tile, kb, colors, note, key, redraw, logRows, btns()
+  // api: what mfd.js lends: esc, pct, n0, gauge, words, time, tile, kb, colors, note, key, redraw, logRows, btns(), treated(part, at), post(path, body)
   function create(api) {
     const { esc, pct, n0, gauge, tile } = api;
     // injuries the person has tapped away, by where and when: the game never says one was treated
@@ -23,8 +23,12 @@ window.MfdFoot = (() => {
       const h = g && g.hurt[k]; if (!h) return;
       gone = [...gone.filter((x) => x !== id(k, h)), id(k, h)].slice(-40);
       try { localStorage.setItem('mfd.treated', JSON.stringify(gone)); } catch {}
-      api.redraw();
+      tell(k, h); api.redraw();
     }
+    // Dead Orbit itself has to know, so the crew and your other screens see it treated too
+    const told = new Set();
+    function tell(k, h) { if (api.treated && !told.has(id(k, h))) { told.add(id(k, h)); api.treated(k, h.at); } }
+    function sync(g) { for (const [k, h] of Object.entries((g && g.hurt) || {})) if (gone.includes(id(k, h))) tell(k, h); } // tapped away before the app knew
 
     // ---- the hologram: the shapes come one by one from the game files on Dead Orbit's PC
     const shapes = new Map(), views = {}; // class -> shape, null (none) or a promise; place on the page -> its view
@@ -38,7 +42,23 @@ window.MfdFoot = (() => {
       return s && s.pos ? s : null;
     }
     const canDraw = () => !!(window.Suit3D && window.Holo3D && views.off !== true);
-    function show(root, where, g) {
+    // the real look of the pieces (paint3d.js), over the hologram once it is here: the painted shape, its materials, their pictures
+    const looks = new Map(), ask = (refs, max) => api.post('suit-pics', { refs, max });
+    const lookOf = (cls) => { if (!looks.has(cls)) looks.set(cls, fetch(`suit-look?k=${encodeURIComponent(api.key)}&cls=${encodeURIComponent(cls)}`).then((r) => (r.status === 200 ? r.arrayBuffer() : null)).then((b) => { if (!b) return null; const n = new DataView(b).getUint32(0, true); return { mats: JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), shape: Paint3D.unpack(b.slice(4 + n)) }; }).catch(() => null)); return looks.get(cls); };
+    async function paint(w) {
+      const { v } = w, coat = v.paint(); if (!coat) return;
+      const fine = [];
+      for (const [k, { cls }] of Object.entries(w.on)) {
+        if (v.dressed(k) === cls) continue;
+        const r = await lookOf(cls); if (!r) continue;
+        const now = () => w.on[k] && w.on[k].cls === cls && coat === v.paint();
+        if (!now() || !await Paint3D.fetch(coat, [r.mats], ask, now, Paint3D.FIRST) || !now()) continue;
+        v.dress(k, cls, r.shape, r.mats); fine.push(r.mats);
+      }
+      if (fine.length) await Paint3D.fetch(coat, fine, ask, () => coat === v.paint(), 512, () => v.wake());
+      if (looks.size > 40) for (const c of [...looks.keys()].slice(0, 20)) looks.delete(c);
+    }
+    function show(root, where, g, real = false) {
       const at = root.querySelector('.gl-suit');
       if (!at || !canDraw()) return;
       const worn = {}, items = (g && g.items) || {};
@@ -50,10 +70,14 @@ window.MfdFoot = (() => {
         const c = document.createElement('canvas'); let v = null;
         try { v = Suit3D.create(c); } catch (e) { console.warn('suit hologram: ' + e.message); }
         if (!v) { views.off = true; return; }
-        w = views[where] = { c, v };
+        w = views[where] = { c, v }; c.addEventListener('paint-gone', () => { views[where].key = ''; api.redraw(); });
       }
       if (w.c.parentNode !== at) at.replaceChildren(w.c);
       w.v.wear(worn); w.v.set({ hurt: hurtOf(g), colors: api.colors() });
+      if (real && window.Paint3D) {
+        w.on = worn; const key = Object.entries(worn).map(([k, x]) => k + x.cls).join();
+        if (w.key !== key) { w.key = key; w.job = (w.job || Promise.resolve()).then(() => paint(w)).catch((e) => console.warn('suit paint: ' + e.message)); } // one at a time
+      }
     }
 
     // ---- the parts of the page
@@ -124,7 +148,7 @@ window.MfdFoot = (() => {
     }
     // for a pane of the Screens page or a card on My layout
     const parts = { suit: stage, carry: carried, wear, injuries, body, around };
-    return { html, show, treated, parts, hurtOf };
+    return { html, show, treated, sync, parts, hurtOf };
   }
   return { create, PARTS, WORN, CARRY };
 })();

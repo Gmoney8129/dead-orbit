@@ -5,13 +5,14 @@
   'use strict';
   const VS = `#version 300 es
 precision highp float;
-uniform vec3 uMid, uHalf; uniform mat3 uRot; uniform vec4 uView; uniform float uDepth;
+uniform vec3 uMid, uHalf; uniform mat3 uRot; uniform vec4 uView; uniform float uLift;
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aN; layout(location=2) in float aPart; out vec3 vPos, vAt, vN; out float vHurt; uniform float uHurt[6]; uniform int uKind;
-void main() { vN = uRot * aN; vHurt = uKind == 5 ? 0.0 : uHurt[uKind == 1 ? 0 : uKind == 4 && aPart > 3.5 ? 1 : int(aPart + 0.5)]; vAt = aPos * uHalf + uMid; vec3 q = uRot * (vAt - vec3(0.0, 0.0, 0.94)); vPos = q; float w = 1.0 - q.z * 0.16; gl_Position = vec4(q.x * uView.x, (q.y - uView.w * w) * uView.y, -q.z * 0.4 * w, w); }`;
+void main() { vN = uRot * aN; vHurt = uKind == 5 ? 0.0 : uHurt[uKind == 1 ? 0 : uKind == 4 && aPart > 3.5 ? 1 : int(aPart + 0.5)]; vAt = aPos * uHalf + uMid; vec3 q = uRot * (vAt - vec3(0.0, 0.0, 0.94)); vPos = q; float w = 1.0 - q.z * 0.16; gl_Position = vec4(q.x * uView.x, (q.y - uView.w * w) * uView.y, -q.z * 0.4 * w - uLift * w, w); }`;
   const FS = `#version 300 es
 precision highp float;
-in vec3 vPos, vAt, vN; in float vHurt; out vec4 o; uniform vec3 uCol, uWarn, uBad; uniform float uTime, uSweep;
+in vec3 vPos, vAt, vN; in float vHurt; out vec4 o; uniform vec3 uCol, uWarn, uBad; uniform float uTime, uSweep, uLift;
 void main() {
+  if (uLift > 0.0 && vHurt < 0.03) discard; // over the real colors: only what is hurt
   vec3 n = normalize(vN); if (!gl_FrontFacing && n.z < 0.0) n = -n;
   float rim = 1.0 - clamp(abs(n.z), 0.0, 1.0), light = max(0.0, dot(n, normalize(vec3(-0.45, 0.7, 0.62)))), back = max(0.0, dot(n, normalize(vec3(0.8, 0.1, 0.25))));
   // hurt parts fade into the healthy ones next to them
@@ -21,6 +22,7 @@ void main() {
   float beat = 1.0 + hurt * 0.25 * sin(uTime * 4.0), scan = 0.93 + 0.07 * sin(vAt.z * 420.0);
   float sweep = uSweep < 0.0 ? 0.0 : exp(-pow((vAt.z - uSweep) * 14.0, 2.0));
   float s = (0.09 + 0.46 * light * light + 0.14 * light + 0.10 * back + 0.62 * pow(rim, 2.6)) * scan * beat + sweep * 0.22;
+  if (uLift > 0.0) { o = vec4(sore * (0.16 + 0.5 * light + 0.5 * rim) * beat * hurt, 0.5 * hurt); return; }
   o = vec4(c * s + vec3(pow(rim, 6.0) * 0.14 + pow(light, 24.0) * 0.12), 0.94);
 }`;
   // the rings it stands on
@@ -121,7 +123,7 @@ void main() {
         gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
         gl.useProgram(prog.p); const u = prog.u;
         gl.uniformMatrix3fv(u.uRot, false, rot); gl.uniform4fv(u.uView, view); gl.uniform3fv(u.uCol, look.colors[0]); gl.uniform3fv(u.uWarn, look.colors[1]); gl.uniform3fv(u.uBad, look.colors[2]);
-        gl.uniform1f(u.uTime, t); gl.uniform1f(u.uSweep, still ? -1 : ((now / 1000) % 5) * 0.5 - 0.1);
+        gl.uniform1f(u.uLift, 0); gl.uniform1f(u.uTime, t); gl.uniform1f(u.uSweep, still ? -1 : ((now / 1000) % 5) * 0.5 - 0.1);
         gl.uniform1fv(u.uHurt, PARTS.map((p) => { const h = look.hurt[p]; return h ? 4 - h.tier : 0; }));
         for (const pass of [0, 1]) { // where it is first, then its light: nothing shines through from behind
           gl.colorMask(!!pass, !!pass, !!pass, !!pass);
@@ -129,6 +131,11 @@ void main() {
         }
         gl.colorMask(true, true, true, true); gl.bindVertexArray(null);
         if (coat && paintOn && painted.size) coat.paint({ rot, fit: [view[0], view[1], 0.4], move: [0, 0], k: 0.16, col: look.colors[0] }, (fn) => { for (const k of shapes.keys()) { const q = inPaint(k); if (q) fn(q.mesh, q.mats, { at: [0, 0, -0.94], turn: [1, 0, 0, 0, 1, 0, 0, 0, 1] }); } });
+        if (coat && paintOn && painted.size && Object.keys(look.hurt).length) {
+          gl.useProgram(prog.p); gl.uniform1f(u.uLift, 0.016); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          for (const pass of [0, 1]) { gl.colorMask(!!pass, !!pass, !!pass, !!pass); for (const [k, m] of shapes) if (m.vao && inPaint(k)) { gl.uniform3fv(u.uMid, m.mid); gl.uniform3fv(u.uHalf, m.half); gl.uniform1i(u.uKind, KIND[k]); gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n); } }
+          gl.colorMask(true, true, true, true); gl.bindVertexArray(null);
+        }
       }
       if (!still || held) { if (held) poke(); else nap = setTimeout(poke, q === 'low' ? 42 : 26); } // about 30 a second, 20 on Low
     }

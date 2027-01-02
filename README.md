@@ -2,7 +2,7 @@
 
 Dead Orbit is a space-themed desktop app for a Star Citizen crew. It plans missions and counts down to them, tracks who brings which supplies, and has crew chat, private messages, announcements, requests and PvP challenges. It reads Star Citizen's own log and telemetry live while you play (with an overlay over the game, a phone or tablet second screen with buttons, and /showlocation), and it also has a set of offline Star Citizen tools: trade routes, mining, crafting, blueprints, ship parts, a DPS calculator, the Executive Hangar timer and Wikelo trades. A built-in AI answers questions about all of it, and a small helper window can show over the game.
 
-**Current version: 1.91.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
+**Current version: 1.92.** Download it from the [Releases page](https://github.com/Gmoney8129/dead-orbit/releases/latest) (Windows: `DeadOrbit-Windows.exe`, Linux: `DeadOrbit-linux-x64.tar.gz`).
 
 Questions or ideas? Join the [Dead Orbit Discord](https://discord.gg/G2WUBvhUda). Members of the Dead Orbit Discord can type `/code` there to get the code to join the crew in the app (only they see it). Invite codes last 24 hours, then a new one is made. Dead Orbit is free; if you want to chip in, there is a [donation page](https://www.paypal.com/pool/9vioxWbB61).
 
@@ -10,6 +10,7 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 
 **Contents**
 
+- [What's new in 1.92](#whats-new-in-192): a Party page in the cockpit, real armor colors, ship damage that glows
 - [What's new in 1.91](#whats-new-in-191): see your party's armor, gear and ships in the cockpit
 - [What's new in 1.90](#whats-new-in-190): fixes for small windows and phones, and the AI knows where you are
 - [What's new in 1.89](#whats-new-in-189): the Wikelo and Executive Hangar ships with their own parts and paint, and faster 3D ships
@@ -110,6 +111,18 @@ It runs on Windows and Linux ([what Linux players need](#what-linux-players-need
 - [For developers](#for-developers)
 
 ---
+
+## What's new in 1.92
+
+A Party page for the cockpit, and a fix so your party shows up at all:
+
+- **Fixed: nobody's armor, injuries or gear showed.** Star Citizen 5.0 changed how its log says who you are, so 1.91 couldn't tell who was in your party. Everyone in the party needs 1.92.
+- **New Party page in the cockpit (Ctrl+Shift+J):** your whole party across the top with health, hull and shields. Tap someone to see their character, their ship, their injuries and their gear, big.
+- **Real armor colors:** characters wear their armor as it looks in the game, and injured parts glow. The colors need Star Citizen on the PC that runs Dead Orbit.
+- **Ship damage you can see:** the systems in trouble glow on your party's ships, amber for a warning and red for failing. The game doesn't say which engine or cooler it is, so all of that system's parts glow together.
+- **Treated injuries:** tap Treated on your own injury and it clears for your party too, and stays gone after a restart.
+- **Who is missing:** people in your party who can't be shown are listed, with what they need to do.
+- **Sturdier:** the party is also read from the game's own party markers, so it still works after you restart the game or the app in the middle of a party.
 
 ## What's new in 1.91
 

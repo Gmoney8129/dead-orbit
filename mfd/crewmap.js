@@ -168,10 +168,10 @@ window.MfdMap = (() => {
       // ---- everyone, with their jump
       for (const p of people) {
         const w = p.w; if (!w || w.sys !== sys) continue;
-        const c = hex(p.color), hurt = p.bad && p.bad.length ? 'bad' : p.hull != null && p.hull < 0.25 ? 'bad' : p.hull != null && p.hull < 0.6 ? 'warn' : '', bars = p.foot ? '' : `<span class="hb"><u style="--v:${Math.round((p.hull || 0) * 100)}%" class="${hurt}"></u>${p.shields == null ? '' : `<u style="--v:${Math.round(p.shields * 100)}%" class="sh"></u>`}</span>`;
+        const c = hex(p.color), ills = p.foot ? [] : api.ills(p), hurt = p.bad && p.bad.length && !ills.length ? 'bad' : p.hull != null && p.hull < 0.25 ? 'bad' : p.hull != null && p.hull < 0.6 ? 'warn' : '', bars = p.foot ? '' : `<span class="hb"><u style="--v:${Math.round((p.hull || 0) * 100)}%" class="${hurt}"></u>${p.shields == null ? '' : `<u style="--v:${Math.round(p.shields * 100)}%" class="sh"></u>`}</span>`;
         const label = `<b style="${c ? 'color:' + p.color : ''}">${esc(p.mine ? 'You' : p.name)}</b><small>${esc(p.foot ? 'On foot' : p.ship || 'Ship')}</small>${bars}`;
         if (p.foot || (!p.cls && !p.ship)) scene.marks.push({ id: p.id, p: w.g, label: `<i></i>${label}`, cls: 'who walk' + (p.mine ? ' me' : ''), order: p.mine ? 99 : 96 });
-        else scene.ships.push({ id: p.id, cls: p.cls, ship: p.ship, p: w.g, up: w.up, fwd: w.fwd, px: p.mine ? 40 : 34, col: c || undefined, hurt, faces: p.faces && p.faces.length ? p.faces : p.shields != null ? [p.shields] : [], label, tag: 'who' + (p.mine ? ' me' : ''), order: p.mine ? 99 : 96, old: !p.mine && now - (p.updated || now) > 90e3 });
+        else scene.ships.push({ id: p.id, cls: p.cls, ship: p.ship, p: w.g, up: w.up, fwd: w.fwd, px: p.mine ? 40 : 34, col: c || undefined, hurt, ills, faces: p.faces && p.faces.length ? p.faces : p.shields != null ? [p.shields] : [], label, tag: 'who' + (p.mine ? ' me' : ''), order: p.mine ? 99 : 96, old: !p.mine && now - (p.updated || now) > 90e3 });
         if (w.from && w.how === 'jump') scene.lines.push({ pts: [w.from, w.g], alpha: 0.25, col: c || undefined }); // the way behind it
         if (w.to) scene.lines.push({ pts: Array.from({ length: 65 }, (_, i) => S.add(w.g, S.sub(w.to.g, w.g), i / 64)), alpha: p.mine ? 0.9 : 0.55, dash: 26, run: w.how === 'jump' ? 0.9 : 0.15, col: c || undefined });
       }
